@@ -13,15 +13,18 @@
       {% endif %}
       <dt>{% translate "Invoice total" %}</dt><dd class="num">₹ <span class="inr-abs" data-value="{{ sale.total_amount }}">{{ sale.total_amount }}</span></dd>
       {% if s.unloaded %}<dt>{% translate "Value on received qty" %}</dt><dd class="num">₹ <span class="inr-abs" data-value="{{ s.party_value }}">{{ s.party_value }}</span></dd>{% endif %}
-      {% if s.cash_discount %}<dt>{% blocktranslate with pct=sale.cash_discount_percent %}Cash discount ({{ pct }}%){% endblocktranslate %}</dt><dd class="num">− ₹ <span class="inr-abs" data-value="{{ s.cash_discount }}">{{ s.cash_discount }}</span></dd>{% endif %}
+      {% if s.cash_discount %}<dt>{% if sale.cash_discount_type == 'percent' %}{% blocktranslate with pct=sale.cash_discount_percent|qty %}Cash discount ({{ pct }}%){% endblocktranslate %}{% elif sale.cash_discount_type == 'per_ton' %}{% blocktranslate with rate=sale.cash_discount_percent|qty %}Cash discount (₹ {{ rate }}/ton){% endblocktranslate %}{% else %}{% translate "Cash discount (fixed)" %}{% endif %}</dt><dd class="num">− ₹ <span class="inr-abs" data-value="{{ s.cash_discount }}">{{ s.cash_discount }}</span></dd>{% endif %}
       {% if s.brokerage_cut %}<dt>{% translate "Brokerage (party pays broker)" %}</dt><dd class="num">− ₹ <span class="inr-abs" data-value="{{ s.brokerage_cut }}">{{ s.brokerage_cut }}</span></dd>{% endif %}
       {% if s.other_deductions %}<dt>{% translate "Other deductions" %}{% if sale.other_deductions_note %} <span class="muted">({{ sale.other_deductions_note }})</span>{% endif %}</dt><dd class="num">− ₹ <span class="inr-abs" data-value="{{ s.other_deductions }}">{{ s.other_deductions }}</span></dd>{% endif %}
-      {% if s.freight_adjustment %}
+      {% if sale.freight_borne_by == 'advance' %}
+        {% if sale.freight_advance_recover and s.freight_paid_by_us %}<dt>{% translate "Your freight advance, charged to party" %}</dt><dd class="num">+ ₹ <span class="inr-abs" data-value="{{ s.freight_paid_by_us }}">{{ s.freight_paid_by_us }}</span></dd>{% endif %}
+        {% if s.freight_outstanding %}<dt class="text-danger">{% translate "Outstanding freight (party did not pay the driver)" %}</dt><dd class="num text-danger">+ ₹ <span class="inr-abs" data-value="{{ s.freight_outstanding }}">{{ s.freight_outstanding }}</span></dd>{% endif %}
+      {% elif s.freight_adjustment %}
         <dt>{% if s.freight_adjustment < 0 %}{% translate "Freight the party paid the driver" %}{% else %}{% translate "Your freight advance, charged to party" %}{% endif %}</dt>
         <dd class="num">{% if s.freight_adjustment < 0 %}− ₹ <span class="inr-abs" data-value="{{ s.freight_paid_by_party }}">{{ s.freight_paid_by_party }}</span>{% else %}+ ₹ <span class="inr-abs" data-value="{{ s.freight_adjustment }}">{{ s.freight_adjustment }}</span>{% endif %}</dd>
       {% endif %}
     </dl>
-    <div class="grand-total"><span>{% translate "Party owes in all" %}</span><span class="num">₹ <span class="inr-abs" data-value="{{ s.net_receivable }}">{{ s.net_receivable }}</span></span></div>
+    <div class="grand-total"><span>{% translate "Net amount to receive (after CD, brokerage, freight)" %}</span><span class="num">₹ <span class="inr-abs" data-value="{{ s.net_receivable }}">{{ s.net_receivable }}</span></span></div>
   </div>
 
   <div class="truck-col">
@@ -39,6 +42,7 @@
         <span>{% if profit.profit < 0 %}{% translate "Loss" %}{% else %}{% translate "Profit" %}{% endif %} <small>({{ profit.margin_percent }}%)</small></span>
         <span class="num">₹ <span class="inr-abs" data-value="{{ profit.profit }}">{{ profit.profit }}</span></span>
       </div>
+      {% if profit.freight_outstanding %}<p class="field-hint text-danger" style="margin-top:6px;">{% blocktranslate with amount=profit.freight_outstanding %}₹ {{ amount }} of freight is still to come from the party. Profit counts as earned only as their money comes in; if it is never recovered, profit falls by this amount.{% endblocktranslate %}</p>{% endif %}
       {% if not s.unloaded %}<p class="field-hint" style="margin-top:6px;">{% translate "Estimate on the qty sent. Record the unloading to get the final figure." %}</p>{% endif %}
     {% else %}
       <p class="muted small">{% translate "This sale has no stock-lot data, so its cost is unknown. Edit and save it once." %}</p>

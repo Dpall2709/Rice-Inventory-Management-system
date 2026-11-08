@@ -54,7 +54,7 @@ class ListScreenTests(TestCase):
 
     def test_lists_render_their_cards_and_filters(self):
         self.add_bills(self.mill_a, 1)
-        for name, text in (("purchase_list", "Bill BILL-001"), ("mill_list", "Supplier A"), ("sale_list", "Sale bills")):
+        for name, text in (("purchase_list", "Bill PUR-"), ("mill_list", "Supplier A"), ("sale_list", "Sale bills")):
             page = self.client.get(reverse(name))
             self.assertContains(page, text)
             self.assertContains(page, "data-filter-form")

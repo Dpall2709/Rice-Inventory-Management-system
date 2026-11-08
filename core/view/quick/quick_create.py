@@ -45,7 +45,7 @@ def customer_payload(company, customer):
 
 
 def supplier_payload(company, mill):
-    from core.services.invoice_number import peek_supplier_bill_no
+    from core.services.invoice_number import peek_purchase_ref
     from core.services.purchase_service import suggested_tax_type
 
     return {
@@ -53,7 +53,7 @@ def supplier_payload(company, mill):
         "gst": mill.gst_number,
         "state": mill.state,
         "tax_type": suggested_tax_type(company, mill),
-        "next_bill_no": peek_supplier_bill_no(mill),
+        "next_bill_no": peek_purchase_ref(company),
     }
 
 

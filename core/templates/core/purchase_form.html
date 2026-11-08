@@ -109,7 +109,8 @@
             <th style="min-width:200px;">{% translate "Product" %}</th>
             <th style="width:70px;">{% translate "HSN" %}</th>
             <th style="width:130px;">{% translate "Pack size" %}</th>
-            <th style="width:120px;">{% translate "Qty" %}</th>
+            <th style="width:120px;">{% translate "Qty (paid)" %}</th>
+            <th style="width:100px;" title="{% translate 'Free quantity from a scheme - goes into stock, not charged' %}">{% translate "Free qty" %}</th>
             <th style="width:140px;">{% translate "Rate" %}</th>
             <th class="right">{% translate "Total units" %}</th>
             <th class="right">{% translate "Taxable" %}</th>
@@ -140,6 +141,10 @@
                 {{ item_form.bag_count }}
                 {% for error in item_form.bag_count.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
               </td>
+              <td data-label="{% translate 'Free qty' %}">
+                {{ item_form.free_bags }}
+                {% for error in item_form.free_bags.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+              </td>
               <td data-label="{% translate 'Rate' %}">
                 {{ item_form.purchase_price }}
                 {% for error in item_form.purchase_price.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
@@ -158,7 +163,7 @@
         </tbody>
         <tfoot>
           <tr>
-            <td colspan="5">{% translate "Totals" %}</td>
+            <td colspan="6">{% translate "Totals" %}</td>
             <td class="right num" data-total="kg">0</td>
             <td class="right num" data-total="taxable">0.00</td>
             <td></td>
@@ -183,6 +188,7 @@
         <td data-label="{% translate 'HSN' %}"><span class="muted" data-cell="hsn">—</span></td>
         <td data-label="{% translate 'Pack size' %}">{{ formset.empty_form.bag_weight }}</td>
         <td data-label="{% translate 'Qty' %}">{{ formset.empty_form.bag_count }}</td>
+        <td data-label="{% translate 'Free qty' %}">{{ formset.empty_form.free_bags }}</td>
         <td data-label="{% translate 'Rate' %}">{{ formset.empty_form.purchase_price }}</td>
         <td data-label="{% translate 'Quantity' %}" class="right num" data-cell="kg">0</td>
         <td data-label="{% translate 'Taxable' %}" class="right num" data-cell="taxable">0.00</td>
@@ -262,6 +268,21 @@
         {% endblocktranslate %}
       </div>
 
+      <div class="form-section-title">🎁 {% translate "Scheme / bonus from the supplier" %}</div>
+      <p class="field-hint" style="margin:-4px 0 10px;">{% translate "Free quantity goes in the “Free qty” column of each line: it is added to stock but not charged, so your cost per unit drops." %}</p>
+      <div class="form-grid">
+        {% for field in form %}
+          {% if field.name|one_of:"scheme_note,scheme_discount,bonus_value" %}
+            <div class="field {% if field.errors %}has-error{% endif %}">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+
       <div class="form-section-title">{% translate "Paid to the supplier now" %}</div>
       <div class="form-grid">
         {% for field in form %}
@@ -300,8 +321,12 @@
 
         <dt data-billline="freight">{% translate "Transport (on bill)" %}</dt><dd class="num" data-billline="freight">+ ₹ <span data-sum="freight">0.00</span></dd>
         <dt data-billline="labour">{% translate "Labour (on bill)" %}</dt><dd class="num" data-billline="labour">+ ₹ <span data-sum="labour">0.00</span></dd>
+        <dt data-show-scheme>{% translate "Scheme discount" %}</dt><dd class="num text-success" data-show-scheme>− ₹ <span data-sum="scheme">0.00</span></dd>
         <dt>{% translate "Round off" %}</dt><dd class="num"><span data-sum="round">0.00</span></dd>
       </dl>
+      <label class="check-line" style="margin:6px 0 4px;">{{ form.round_off_enabled }} {{ form.round_off_enabled.label }}</label>
+      <input type="hidden" name="round_off_shown" value="1">
+      <div class="field-hint" data-show-free>🎁 {% translate "Free goods" %}: <span data-sum="free_qty">0</span> · {% translate "worth" %} ₹ <span data-sum="free_value">0.00</span></div>
 
       <div class="grand-total">
         <span>{% translate "Total payable to supplier" %}</span>
@@ -322,7 +347,7 @@
 
         <dl class="kv summary">
           <dt>{% translate "Bill rate" %}</dt><dd class="num">₹ <span data-sum="bill_rate">0.00</span> / {% translate "unit" %}</dd>
-          <dt>{% translate "Your expenses" %}</dt><dd class="num">+ ₹ <span data-sum="extra_per_kg">0.00</span> / {% translate "unit" %}</dd>
+          <dt>{% translate "Your expenses less scheme" %}</dt><dd class="num">₹ <span data-sum="extra_per_kg">0.00</span> / {% translate "unit" %}</dd>
         </dl>
 
         <div class="cost-line">
@@ -429,7 +454,7 @@
 {% block extra_js %}
 <script>
   window.PRODUCT_TAX = {{ product_tax_json|safe }};
-  // "Leave empty for BILL-004": each supplier's next automatic bill number.
+  // "Leave empty for PUR-2026-0004": the number a bill without its own number gets.
   (function () {
     var next = {{ next_bill_numbers|default:"{}"|safe }};
     // A supplier added from the pop-up brings its own next number.

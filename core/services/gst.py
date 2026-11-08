@@ -78,18 +78,30 @@ def saved_manual_values(obj):
     return row or (None, None, None)
 
 
-def record_adjustment(obj, before, calculated, user=None):
+def saved_manual_taxable(obj):
+    """The typed taxable amount as stored in the database (purchases only)."""
+    if not obj.pk or not hasattr(obj, "manual_taxable"):
+        return None
+    return type(obj).objects.filter(pk=obj.pk).values_list("manual_taxable", flat=True).first()
+
+
+def record_adjustment(obj, before, calculated, user=None, taxable_before=None, taxable_calculated=None):
     """
-    Write a TaxAdjustment row when the manual GST on `obj` changed in this save.
+    Write a TaxAdjustment row when the manual GST (or, on a purchase, the
+    typed taxable amount) on `obj` changed in this save.
 
     `before` is manual_values(obj) as it was before the save; `calculated` is
-    the (cgst, sgst, igst) the app worked out.
+    the (cgst, sgst, igst) the app worked out. `taxable_before` is the typed
+    taxable amount before the save and `taxable_calculated` the amount from
+    the lines.
     """
     from core.models import Purchase, TaxAdjustment
 
     after = manual_values(obj)
+    taxable_after = getattr(obj, "manual_taxable", None)
     norm = lambda values: tuple(None if v is None else money(v) for v in values)
-    if norm(before) == norm(after):
+    one = lambda v: None if v is None else money(v)
+    if norm(before) == norm(after) and one(taxable_before) == one(taxable_after):
         return None
 
     is_purchase = isinstance(obj, Purchase)
@@ -104,5 +116,9 @@ def record_adjustment(obj, before, calculated, user=None):
         entered_cgst=after[0],
         entered_sgst=after[1],
         entered_igst=after[2],
-        reason=obj.gst_adjust_reason or ("Reset to automatic" if not any(v is not None for v in after) else ""),
+        calculated_taxable=taxable_calculated if (taxable_after is not None or taxable_before is not None) else None,
+        entered_taxable=taxable_after,
+        reason=obj.gst_adjust_reason or (
+            "Reset to automatic" if not any(v is not None for v in after) and taxable_after is None else ""
+        ),
     )

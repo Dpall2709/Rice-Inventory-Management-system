@@ -13,12 +13,21 @@ Layout (A4, 12 mm margins all round):
 
     Original for recipient | TAX INVOICE / BILL OF SUPPLY | invoice no.
     seller: name, address, contact, GSTIN / PAN
-    invoice details        | transport details
+    invoice details        | dispatch details (vehicle, broker, quantity)
     bill to                | ship to
-    item lines (one row per rice line)
-    amount in words, bank, QR | taxable, CGST/SGST or IGST, total, received, due
-    TRANSPORT / FREIGHT box: what we paid the driver, what you pay (not in the total)
+    item lines: product, HSN, quantity, rate, amount, GST, total
+    amount in words, bank, QR | taxable, CGST/SGST or IGST, freight*, round off, total
     terms                  | for <company> / authorised signatory
+
+The customer's copy is kept clean on purpose: cash discount, brokerage and
+the freight settlement (advance, what the buyer pays the driver, balances)
+are never printed. They are worked out in the app for settlement and profit
+(sale page, settlement statement). The broker's NAME is printed when there
+is one.
+
+* Freight appears only when it is part of this invoice's total (buyer pays
+  freight on the invoice, or the buyer's share of shared freight) - without
+  it the total would not add up.
 """
 
 from decimal import Decimal
@@ -368,16 +377,14 @@ def build_invoice_pdf(company, sale):
     invoice_pairs.append(("Place of Supply", _with_state_code(sale.place_of_supply, sale.customer_gst)))
     invoice_pairs.append(("Reverse Charge", "No"))
 
-    transport_pairs = [
-        ("Vehicle No.", sale.vehicle_number or "-"),
-        ("Driver", " / ".join(x for x in [sale.driver_name, sale.driver_mobile] if x) or "-"),
-        ("Transporter", sale.transporter_name or "-"),
-        ("Quantity", _quantity_text(sale)),
-    ]
+    dispatch_pairs = [("Vehicle No.", sale.vehicle_number or "-")]
+    if sale.broker_id:
+        dispatch_pairs.append(("Broker", sale.broker.broker_name))
+    dispatch_pairs.append(("Quantity", _quantity_text(sale)))
 
     story.append(_box(
         [[[_p("Invoice Details", st["bold"]), Spacer(1, 3), kv_table(invoice_pairs, inner)],
-          [_p("Transport Details", st["bold"]), Spacer(1, 3), kv_table(transport_pairs, inner)]]],
+          [_p("Dispatch Details", st["bold"]), Spacer(1, 3), kv_table(dispatch_pairs, inner)]]],
         [half, half],
     ))
 
@@ -402,24 +409,24 @@ def build_invoice_pdf(company, sale):
     ))
 
     # ---- item lines --------------------------------------------------------
-    widths_mm = [8, 50, 15, 12, 18, 15, 22, 11, 16, 19]       # = 186 mm
+    # Product, quantity, rate, amount and GST - nothing else.
+    widths_mm = [8, 52, 15, 24, 20, 22, 11, 17, 17]       # = 186 mm
     widths = [w * mm for w in widths_mm]
-    head = ["#", "Item Description", "HSN", "Qty", "Units", "Rate", "Taxable", "GST%", "GST", "Amount"]
+    head = ["#", "Product", "HSN", "Quantity", "Rate", "Amount", "GST%", "GST", "Total"]
     rows = [[_p(h, st["th"] if i < 3 else st["th_right"]) for i, h in enumerate(head)]]
 
     for index, item in enumerate(items, start=1):
         product = item.product
-        description = [_p(product.name, st["bold"])]
+        # "10 bag" with "500 kg" under it when the rate is per kg.
+        quantity = [_p(f"{qty_str(item.bag_count)} {product.unit_label}", st["right"])]
         if Decimal(item.bag_weight or 1) != 1 or product.unit_label != product.rate_unit_label:
-            # e.g. "10 bag x 50 kg" or "5 ctn x 24 pcs"
-            description.append(_p(f"{qty_str(item.bag_count)} {product.unit_label} x "
-                                  f"{qty_str(item.bag_weight)} {product.rate_unit_label}", st["small"]))
+            quantity.append(_p(f"{qty_str(item.total_weight)} {product.rate_unit_label}",
+                               ParagraphStyle("qs", parent=st["small"], alignment=TA_RIGHT)))
         rows.append([
             _p(index, st["base"]),
-            description,
+            _p(product.name, st["bold"]),
             _p(product.hsn_code or "-", st["base"]),
-            _p(f"{qty_str(item.bag_count)} {product.unit_label}", st["right"]),
-            _p(qty_str(item.total_weight), st["right"]),
+            quantity,
             _p(f"{qty_str(item.rate_per_kg)}/{product.rate_unit_label}", st["right"]),
             _p(_rs(item.amount), st["right"]),
             _p(f"{item.gst_percent:g}" if item.gst_percent else "-", st["right"]),
@@ -428,12 +435,11 @@ def build_invoice_pdf(company, sale):
         ])
 
     if not items:
-        rows.append(["", _p("No lines", st["base"])] + [""] * 8)
+        rows.append(["", _p("No lines", st["base"])] + [""] * 7)
 
     rows.append([
         "", _p("Total", st["bold"]), "",
         _p(qty_str(sale.total_bags), st["right_bold"]),
-        _p(qty_str(sale.total_quantity_kg), st["right_bold"]),
         "",
         _p(_rs(sale.taxable_amount), st["right_bold"]),
         "",
@@ -456,12 +462,6 @@ def build_invoice_pdf(company, sale):
         ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
     ]))
     story.append(item_table)
-
-    transport = _transport_box(sale, st)
-    if transport is not None:
-        story.append(Spacer(1, 4))
-        story.append(transport)
-        story.append(Spacer(1, 4))
 
     # ---- words, bank, QR | totals -----------------------------------------
     left_w = WIDTH * 0.56
@@ -503,34 +503,19 @@ def build_invoice_pdf(company, sale):
         total_rows.append(("SGST", _rs(sale.sgst_amount)))
     if sale.igst_amount:
         total_rows.append(("IGST", _rs(sale.igst_amount)))
+    # Freight only when it is part of this invoice's total (B, C).
     if sale.freight_on_invoice:
-        total_rows.append(("Freight charges", _rs(sale.freight_on_invoice)))
+        total_rows.append(("Freight", _rs(sale.freight_on_invoice)))
     if sale.round_off:
         total_rows.append(("Round Off", f"{sale.round_off:+.2f}"))
     grand_index = len(total_rows)
     total_rows.append(("Invoice Total (Rs.)", _rs(sale.total_amount)))
-    # What the party pays US against this invoice: the invoice total, less the
-    # freight balance they pay the driver for us (or plus our advance when the
-    # freight is theirs). Cash discount and brokerage are settled later and
-    # belong on the settlement statement, not on the invoice.
-    from ..services.sale_service import settlement as _settlement
-
-    figures = _settlement(sale)
-    you_pay_driver = max(figures["freight_total"] - figures["freight_paid_by_us"], Decimal("0"))
-    payable = Decimal(sale.total_amount or 0)
-    # Freight the buyer pays the transporter directly comes off what they pay
-    # us - except when it is billed separately (D) or not in our books.
-    if sale.freight_borne_by not in (sale.FREIGHT_BILL, sale.FREIGHT_SEPARATE) and you_pay_driver:
-        total_rows.append(("Less: freight you pay the transporter", "- " + _rs(you_pay_driver)))
-        payable -= you_pay_driver
-    if payable != Decimal(sale.total_amount or 0):
-        total_rows.append(("Payable to us (Rs.)", _rs(payable)))
-    total_rows.append(("Received", _rs(status["paid"])))
-    total_rows.append(("Balance Due (Rs.)", _rs(max(payable - status["paid"], Decimal("0")))))
+    # No CD, brokerage, freight settlement, received or balance lines: those
+    # are settled inside the app and shown on the settlement statement.
 
     totals = Table(
-        [[_p(k, st["bold"] if i in (grand_index, len(total_rows) - 1) else st["base"]),
-          _p(v, st["right_bold"] if i in (grand_index, len(total_rows) - 1) else st["right"])]
+        [[_p(k, st["bold"] if i == grand_index else st["base"]),
+          _p(v, st["right_bold"] if i == grand_index else st["right"])]
          for i, (k, v) in enumerate(total_rows)],
         colWidths=[right_w * 0.55, right_w * 0.45],
     )
@@ -547,8 +532,6 @@ def build_invoice_pdf(company, sale):
                           ("TOPPADDING", (1, 0), (1, 0), 0)])
 
     bottom = [summary]
-
-    # The broker is internal and is never printed on the customer's invoice.
 
     # ---- terms | signature -------------------------------------------------
     if (company.invoice_terms or "").strip():
@@ -599,13 +582,21 @@ def build_invoice_pdf(company, sale):
 
 def build_transport_invoice_pdf(company, sale):
     """
-    Scenario D: the freight billed on its own invoice, separate from the
-    goods invoice. Returns the PDF as bytes.
+    The freight for one trip on its own page. Returns the PDF as bytes.
+
+    D (separate transport invoice): a TRANSPORT INVOICE billing the freight
+    to the buyer. Every other arrangement: a TRANSPORT SLIP - printed only if
+    the user wants it - with the trip, the total freight and who pays what
+    (FOR: all by us; advance: our advance and the balance the buyer pays the
+    driver). The figures are in the app either way.
     """
     from ..services.sale_service import settlement
 
     st = _styles()
     figures = settlement(sale)
+    is_invoice = sale.freight_borne_by == sale.FREIGHT_BILL
+    if not is_invoice:
+        return _transport_slip(company, sale, figures, st)
     amount = figures["freight_customer_share"]
     paid_direct = figures["freight_paid_by_party"]
     half = WIDTH / 2
@@ -674,14 +665,96 @@ def build_transport_invoice_pdf(company, sale):
     return out.getvalue()
 
 
+def _transport_slip(company, sale, figures, st):
+    """A record of the trip's freight for arrangements other than D."""
+    half = WIDTH / 2
+    story = []
+    number = sale.transport_invoice_no or "-"
+    story.append(_box(
+        [[_p("Transport record", st["small"]), _p("TRANSPORT SLIP", st["title"]),
+          _p(number, ParagraphStyle("r", parent=st["small"], alignment=TA_RIGHT))]],
+        [WIDTH * 0.3, WIDTH * 0.4, WIDTH * 0.3],
+        extra=[("VALIGN", (0, 0), (-1, -1), "MIDDLE")],
+    ))
+    seller = [_p(company.company_name, st["company"])]
+    if company.gst_number:
+        seller.append(_p(f"GSTIN: {company.gst_number}", st["center"]))
+    story.append(_box([[seller]], [WIDTH]))
+
+    left = [_p("CONSIGNEE", st["label"]), _p(sale.customer_name, st["bold"])]
+    if sale.shipping_address or sale.billing_address:
+        left.append(_p(sale.shipping_address or sale.billing_address, st["base"]))
+    right = [
+        _p(f"Slip No.: {number}", st["bold"]),
+        _p(f"Date: {sale.sale_date:%d-%m-%Y}", st["base"]),
+        _p(f"Goods invoice: {sale.invoice_no}", st["base"]),
+        _p(f"Vehicle: {sale.vehicle_number or '-'}", st["base"]),
+        _p("Driver: " + (" / ".join(x for x in [sale.driver_name, sale.driver_mobile] if x) or "-"), st["base"]),
+        _p(f"Transporter: {sale.transporter_name or '-'}", st["base"]),
+        _p(f"Quantity: {_quantity_text(sale)}", st["base"]),
+    ]
+    story.append(_box([[left, right]], [half, half]))
+
+    total = figures["freight_total"]
+    rows = [[_p("Freight", st["th"]), _p("Amount (Rs.)", st["th_right"])]]
+    description = f"Total freight for this trip ({sale.get_freight_borne_by_display()})"
+    if sale.transport_rate_per_ton:
+        description += f" - {figures['dispatched_kg'] / Decimal('1000'):.3f} ton @ Rs. {_rs(sale.transport_rate_per_ton)}/ton"
+    rows.append([_p(description, st["base"]), _p(_rs(total), st["right_bold"])])
+    if sale.freight_borne_by == sale.FREIGHT_ADVANCE:
+        rows.append([_p("Advance paid by consignor to the driver", st["base"]), _p(_rs(figures["freight_paid_by_us"]), st["right"])])
+        rows.append([_p("Balance payable by consignee to the driver on delivery", st["bold"]),
+                     _p(_rs(figures["freight_payable_by_buyer"]), st["right_bold"])])
+    elif sale.freight_borne_by in (sale.FREIGHT_US, sale.FREIGHT_INCLUDED):
+        rows.append([_p("Freight is paid by the consignor. Nothing is payable by the consignee.", st["base"]), _p("-", st["right"])])
+    else:
+        if figures["freight_paid_by_us"]:
+            rows.append([_p("Paid by consignor to the driver", st["base"]), _p(_rs(figures["freight_paid_by_us"]), st["right"])])
+        balance = max(total - figures["freight_paid_by_us"], Decimal("0"))
+        rows.append([_p("Balance payable to the driver", st["bold"]), _p(_rs(balance), st["right_bold"])])
+    table = Table(rows, colWidths=[WIDTH * 0.75, WIDTH * 0.25])
+    table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 0.8, BORDER),
+        ("INNERGRID", (0, 0), (-1, -1), 0.25, GRID),
+        ("BACKGROUND", (0, 0), (-1, 0), SHADE),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(table)
+    story.append(_box(
+        [[[_p("Driver's signature", st["label"]), Spacer(1, 14 * mm)],
+          [_p(f"For {company.company_name}", st["right_bold"]), Spacer(1, 14 * mm),
+           _p("Authorised Signatory", st["right"])]]],
+        [WIDTH * 0.5, WIDTH * 0.5],
+    ))
+
+    out = BytesIO()
+    doc = SimpleDocTemplate(
+        out, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN, topMargin=MARGIN, bottomMargin=MARGIN,
+        title=f"Transport slip {number}", author=company.company_name,
+    )
+    doc.build(story)
+    return out.getvalue()
+
+
 @login_required
 def sale_transport_invoice_pdf(request, sale_id):
+    """
+    The transport invoice (D) or, for any other trip with freight, an
+    optional transport slip. The TRN number is given the first time it is
+    printed.
+    """
     from django.http import Http404
+
+    from ..services.invoice_number import next_number
 
     company = company_of(request)
     sale = tenant_object_or_404(Sale.objects.select_related("customer"), request, sale_id)
-    if not sale.has_transport_invoice:
-        raise Http404("This sale has no separate transport invoice.")
+    if not sale.can_print_transport_slip:
+        raise Http404("This sale has no freight in your books.")
+    if not sale.transport_invoice_no:
+        sale.transport_invoice_no = next_number(company, "TRN", sale.sale_date)
+        sale.save(update_fields=["transport_invoice_no"])
 
     response = HttpResponse(build_transport_invoice_pdf(company, sale), content_type="application/pdf")
     disposition = "attachment" if request.GET.get("download") else "inline"
@@ -754,14 +827,25 @@ def build_statement_pdf(company, sale):
         ("Value on received weight (Rs.)", _rs(figures["party_value"])),
     ]
     if figures["cash_discount"]:
-        lines.append((f"Less: cash discount {sale.cash_discount_percent}%", "- " + _rs(figures["cash_discount"])))
+        if sale.cash_discount_type == sale.CD_PERCENT:
+            cd_label = f"Less: cash discount {qty_str(sale.cash_discount_percent)}%"
+        elif sale.cash_discount_type == sale.CD_PER_TON:
+            cd_label = f"Less: cash discount Rs. {qty_str(sale.cash_discount_percent)}/ton"
+        else:
+            cd_label = "Less: cash discount"
+        lines.append((cd_label, "- " + _rs(figures["cash_discount"])))
     if figures["brokerage_cut"]:
         lines.append(("Less: brokerage (paid by party to broker)", "- " + _rs(figures["brokerage_cut"])))
     if figures["other_deductions"]:
         note = f" ({sale.other_deductions_note})" if sale.other_deductions_note else ""
         lines.append((f"Less: other deductions{note}", "- " + _rs(figures["other_deductions"])))
     lines.append(("Goods payable (Rs.)", _rs(figures["goods_payable"])))
-    if figures["freight_adjustment"] < 0:
+    if sale.freight_borne_by == sale.FREIGHT_ADVANCE:
+        if sale.freight_advance_recover and figures["freight_paid_by_us"]:
+            lines.append(("Add: freight advance paid by us to the driver", "+ " + _rs(figures["freight_paid_by_us"])))
+        if figures["freight_outstanding"]:
+            lines.append(("Add: freight balance not paid to the driver", "+ " + _rs(figures["freight_outstanding"])))
+    elif figures["freight_adjustment"] < 0:
         lines.append(("Less: freight paid by party to the driver", "- " + _rs(figures["freight_paid_by_party"])))
     elif figures["freight_adjustment"] > 0:
         lines.append(("Add: freight advance paid by us", "+ " + _rs(figures["freight_adjustment"])))

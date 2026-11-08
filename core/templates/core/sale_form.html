@@ -223,10 +223,11 @@
       <!-- ===================== BROKER ===================== -->
       <div class="card">
         <div class="form-section-title">{% translate "Broker, CD & brokerage" %}</div>
+        <p class="field-hint" style="margin:-4px 0 10px;">🔒 {% translate "Only the broker's name is printed on the invoice. CD and brokerage stay inside the app, for settlement and profit." %}</p>
         <div class="form-grid">
           {% for field in form %}
-            {% if field.name|one_of:"broker,collect_from,broker_commission_type,broker_commission_rate,broker_paid_by,cash_discount_percent" %}
-              <div class="field {% if field.errors %}has-error{% endif %}" {% if field.name != 'broker' and field.name != 'cash_discount_percent' %}data-broker-only{% endif %}>
+            {% if field.name|one_of:"broker,collect_from,broker_commission_type,broker_commission_rate,broker_paid_by,cash_discount_type,cash_discount_percent" %}
+              <div class="field {% if field.errors %}has-error{% endif %}" {% if not field.name|one_of:'broker,cash_discount_type,cash_discount_percent' %}data-broker-only{% endif %}>
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
                 {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
@@ -251,11 +252,15 @@
         </div>
         <div class="form-grid">
           {% for field in form %}
-            {% if field.name|one_of:"freight_amount,freight_customer_share,transport_rate_per_ton,transport_paid_by_dealer,transport_paid_by_customer,vehicle_number,driver_name,driver_mobile,transporter_name,loading_weight_kg,loading_charge" %}
+            {% if field.name|one_of:"freight_amount,freight_customer_share,freight_advance_recover,transport_rate_per_ton,transport_paid_by_dealer,transport_paid_by_customer,vehicle_number,driver_name,driver_mobile,transporter_name,loading_weight_kg,loading_charge" %}
               <div class="field {% if field.errors %}has-error{% endif %}" data-freight-field="{{ field.name }}">
-                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {% if field.help_text and field.name|one_of:"freight_amount,freight_customer_share,transport_paid_by_customer" %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+                {% if field.name == 'freight_advance_recover' %}
+                  <label class="check-line">{{ field }} {{ field.label }}</label>
+                {% else %}
+                  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                  {{ field }}
+                {% endif %}
+                {% if field.help_text and field.name|one_of:"freight_amount,freight_customer_share,transport_paid_by_customer,freight_advance_recover" %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
                 {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
               </div>
             {% endif %}
@@ -264,6 +269,9 @@
         <dl class="kv summary" style="margin-top:12px;">
           <dt>{% translate "Total weight" %}</dt><dd class="num"><span data-sum="ton">0.000</span> {% translate "ton" %}</dd>
           <dt>{% translate "Total freight" %}</dt><dd class="num">₹ <span data-sum="freight">0.00</span></dd>
+          <dt data-show-advance>{% translate "Advance paid by you" %}</dt><dd class="num" data-show-advance>₹ <span data-sum="freight_paid_us">0.00</span></dd>
+          <dt data-show-advance>{% translate "Buyer pays the driver" %}</dt><dd class="num" data-show-advance>₹ <span data-sum="freight_payable_buyer">0.00</span></dd>
+          <dt data-show-advance>{% translate "Outstanding freight (buyer has not paid)" %}</dt><dd class="num text-danger" data-show-advance>₹ <span data-sum="freight_outstanding">0.00</span></dd>
           <dt>{% translate "Buyer's share" %}</dt><dd class="num">₹ <span data-sum="freight_share">0.00</span></dd>
           <dt>{% translate "Your freight cost" %}</dt><dd class="num">₹ <span data-sum="freight_cost_box">0.00</span></dd>
           <dt>{% translate "Freight still due to transporter" %}</dt><dd class="num text-danger">₹ <span data-sum="freight_due">0.00</span></dd>
@@ -306,6 +314,8 @@
         <dt data-show-freight-invoice>{% translate "Freight (on invoice)" %}</dt><dd class="num" data-show-freight-invoice>+ ₹ <span data-sum="freight_invoice">0.00</span></dd>
         <dt>{% translate "Round off" %}</dt><dd class="num"><span data-sum="round">0.00</span></dd>
       </dl>
+      <label class="check-line" style="margin:6px 0 10px;">{{ form.round_off_enabled }} {{ form.round_off_enabled.label }}</label>
+      <input type="hidden" name="round_off_shown" value="1">
       <div class="field-hint" data-show-transport-bill style="margin-bottom:8px;">🧾 {% translate "Freight is billed on a separate transport invoice" %}: ₹ <span data-sum="freight_bill">0.00</span></div>
 
       <div class="grand-total">
@@ -377,7 +387,8 @@
   "notEnough": "{% filter escapejs %}{% translate 'more than in stock' %}{% endfilter %}",
   "noLot": "{% filter escapejs %}{% translate 'No stock of this pack size' %}{% endfilter %}",
   "freight": {
-    "us": "{% filter escapejs %}{% translate 'A · You pay the whole freight (FOR delivery). The buyer pays only for the goods; freight is your expense.' %}{% endfilter %}",
+    "us": "{% filter escapejs %}{% translate 'A · You pay the whole freight (FOR delivery). The buyer pays only for the goods; freight is your expense. A transport slip can still be printed for your records.' %}{% endfilter %}",
+    "advance": "{% filter escapejs %}{% translate 'F · You pay the driver an advance at loading; the buyer pays the driver the balance on delivery. Anything the buyer does not pay is outstanding freight, added to what they owe.' %}{% endfilter %}",
     "customer": "{% filter escapejs %}{% translate 'B · The buyer pays all the freight. It is added to this invoice.' %}{% endfilter %}",
     "shared": "{% filter escapejs %}{% translate 'C · Freight is split. The buyer’s share is added to this invoice; the rest is your expense.' %}{% endfilter %}",
     "bill": "{% filter escapejs %}{% translate 'D · The buyer pays the freight on a separate transport invoice, printed from the sale page.' %}{% endfilter %}",

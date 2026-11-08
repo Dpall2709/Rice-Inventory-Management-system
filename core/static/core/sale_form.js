@@ -8,9 +8,10 @@
        CGST/SGST or IGST from the chosen tax type (or as typed by hand)
        freight        = typed total, else weight / 1000 x rate per ton,
                         else what was paid to the transporter
-       buyer's share  = by the freight arrangement (A-E, see freight_figures)
-       invoice total  = goods + GST + freight on the invoice, rounded
-       commission     = per pack / per unit / per 100 units / % of taxable
+       buyer's share  = by the freight arrangement (A-F, see freight_figures)
+       invoice total  = goods + GST + freight on the invoice, rounded when round-off is on
+       commission     = per pack / per unit / per quintal / per ton / % of taxable
+       CD             = % of goods / fixed rupees / rupees per ton
 
    The server recalculates everything on save, and checks the stock - this is
    only so the person typing sees the invoice add up as they go.
@@ -268,16 +269,22 @@
     freightBy = freightBy ? freightBy.value : "us";
 
     var share = 0;
+    var recoverBox = form.querySelector("[data-advance-recover]");
     if (freightBy === "customer" || freightBy === "bill") share = freight;
     else if (freightBy === "shared") share = Math.min(num(form.querySelector('[data-transport="share"]')), freight);
+    else if (freightBy === "advance") share = (recoverBox && !recoverBox.checked) ? Math.max(freight - paidByUs, 0) : freight;
     var inBooks = freightBy !== "separate";
+    // F: the buyer pays the driver what is left after our advance.
+    var payableByBuyer = freightBy === "advance" ? Math.max(freight - paidByUs, 0) : share;
+    var freightOutstanding = freightBy === "advance" ? Math.max(payableByBuyer - paidByParty, 0) : 0;
     var freightOnInvoice = (freightBy === "customer" || freightBy === "shared") ? share : 0;
     var freightAdj = inBooks ? share - paidByParty : 0;
     var freightCost = inBooks ? freight - share : 0;
 
     var goodsBeforeRound = taxable + cgst + sgst + igst;
     var beforeRound = goodsBeforeRound + freightOnInvoice;
-    var total = Math.round(beforeRound);
+    var roundBox = form.querySelector("[data-round-off]");
+    var total = (!roundBox || roundBox.checked) ? Math.round(beforeRound) : Math.round(beforeRound * 100) / 100;
     var goodsTotal = total - freightOnInvoice;
     var advance = num(form.querySelector("[data-advance]"));
 
@@ -316,6 +323,12 @@
     // Only the boxes that matter for this arrangement are shown.
     var shareBox = form.querySelector('[data-freight-field="freight_customer_share"]');
     if (shareBox) shareBox.style.display = freightBy === "shared" ? "" : "none";
+    var recoverField = form.querySelector('[data-freight-field="freight_advance_recover"]');
+    if (recoverField) recoverField.style.display = freightBy === "advance" ? "" : "none";
+    setAll('[data-sum="freight_payable_buyer"]', inr(payableByBuyer));
+    setAll('[data-sum="freight_outstanding"]', inr(freightOutstanding));
+    setAll('[data-sum="freight_paid_us"]', inr(paidByUs));
+    form.querySelectorAll("[data-show-advance]").forEach(function (el) { el.style.display = freightBy === "advance" ? "" : "none"; });
     var explain = form.querySelector("[data-freight-explain]");
     if (explain && text.freight) explain.textContent = text.freight[freightBy] || "";
 
@@ -328,6 +341,7 @@
       if (type === "per_kg") commission = rate * kg;
       else if (type === "per_bag") commission = rate * bags;
       else if (type === "per_quintal") commission = rate * kg / 100;
+      else if (type === "per_ton") commission = rate * kg / 1000;
       else if (type === "percent") commission = taxable * rate / 100;
     }
     form.querySelectorAll("[data-broker-only]").forEach(function (el) {
@@ -336,8 +350,13 @@
     setAll('[data-sum="commission"]', inr(commission));
 
     // What the party will actually pay, and your profit on the truck.
-    var cdPct = num(form.querySelector("[data-cd]"));
-    var cd = Math.round(goodsTotal * cdPct) / 100;
+    var cdRate = num(form.querySelector("[data-cd]"));
+    var cdTypeEl = form.querySelector("[data-cd-type]");
+    var cdType = cdTypeEl ? cdTypeEl.value : "percent";
+    var cd;
+    if (cdType === "fixed") cd = Math.min(cdRate, goodsTotal);
+    else if (cdType === "per_ton") cd = Math.round(cdRate * ton * 100) / 100;
+    else cd = Math.round(goodsTotal * cdRate) / 100;
     var brokerPaidBy = form.querySelector("[data-broker-paid-by]");
     var collectFrom = form.querySelector("[data-collect-from]");
     var brokerCollects = hasBroker && collectFrom && collectFrom.value === "broker";
@@ -394,7 +413,8 @@
 
     var cdInput = form.querySelector("[data-cd]");
     var viaBroker = brokerSelect && brokerSelect.value;
-    if (fillTax && cdInput && !cdInput.dataset.touched && !viaBroker) {
+    var cdIsPercent = !form.querySelector("[data-cd-type]") || form.querySelector("[data-cd-type]").value === "percent";
+    if (fillTax && cdInput && !cdInput.dataset.touched && !viaBroker && cdIsPercent) {
       cdInput.value = customer.cd || 0;
     }
 
@@ -408,6 +428,9 @@
     var broker = brokerSelect && data.brokers ? data.brokers[brokerSelect.value] : null;
     var collectFrom = form.querySelector("[data-collect-from]");
     var cdInput = form.querySelector("[data-cd]");
+    var cdTypeSel = form.querySelector("[data-cd-type]");
+    // Saved CD defaults are percentages - only filled while CD is a percentage.
+    if (cdInput && cdTypeSel && cdTypeSel.value !== "percent") cdInput = null;
     if (fill) {
       if (broker) {
         if (commissionType) commissionType.value = broker.type;

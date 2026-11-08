@@ -265,7 +265,7 @@ def _save(company, form, formset, mode, user=None):
             # The number is taken inside the same transaction, so a sale that
             # fails the stock check does not burn an invoice number.
             with transaction.atomic():
-                sale.invoice_no = next_sale_invoice_no(company)
+                sale.invoice_no = next_sale_invoice_no(company, sale.sale_date)
                 save_sale(sale, items, company)
         else:
             save_sale(sale, items, company)

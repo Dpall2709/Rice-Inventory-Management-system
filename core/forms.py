@@ -451,6 +451,24 @@ class MillForm(forms.ModelForm):
 # ==========================================
 # Purchase (bill received from a mill)
 # ==========================================
+def _round_off_choice(form, cleaned):
+    """
+    The round-off tick box. The page sends a `round_off_shown` marker with
+    it, so an unticked box means "off". A post without the marker (an older
+    screen, a script) keeps the current setting, or the company default for
+    a new bill.
+    """
+    if "round_off_enabled" not in form.fields:
+        return
+    if form.data.get("round_off_shown") or form.data.get(form.add_prefix("round_off_enabled")):
+        return
+    if form.instance.pk:
+        cleaned["round_off_enabled"] = form.instance.round_off_enabled
+    else:
+        company = getattr(form, "company", None)
+        cleaned["round_off_enabled"] = getattr(company, "default_round_off", True)
+
+
 class ManualGSTMixin:
     """
     Manual CGST / SGST / IGST on a sale or purchase form. Leave a box empty to
@@ -469,6 +487,13 @@ class ManualGSTMixin:
                 "class": "input", "step": "0.01", "min": "0",
                 "placeholder": _("auto"), "data-manual-gst": name.split("_")[1],
             })
+        if "manual_taxable" in self.fields:
+            self.fields["manual_taxable"].required = False
+            self.fields["manual_taxable"].label = _("Taxable amount as on the bill (₹)")
+            self.fields["manual_taxable"].widget = forms.NumberInput(attrs={
+                "class": "input", "step": "0.01", "min": "0",
+                "placeholder": _("auto"), "data-manual-taxable": "1",
+            })
         self.fields["gst_adjust_reason"].label = _("Reason for the change")
         self.fields["gst_adjust_reason"].widget = forms.TextInput(attrs={
             "class": "input", "data-manual-gst-reason": "1",
@@ -476,12 +501,13 @@ class ManualGSTMixin:
         })
 
     def clean_manual_gst(self, cleaned):
-        typed = [cleaned.get(name) for name in self.GST_FIELDS]
-        for name, value in zip(self.GST_FIELDS, typed):
+        names = [n for n in ("manual_taxable",) + self.GST_FIELDS if n in self.fields]
+        typed = [cleaned.get(name) for name in names]
+        for name, value in zip(names, typed):
             if value is not None and value < 0:
                 self.add_error(name, _("Cannot be negative."))
         if any(v is not None for v in typed) and not (cleaned.get("gst_adjust_reason") or "").strip():
-            self.add_error("gst_adjust_reason", _("Say why the GST was changed - it is kept in the audit trail."))
+            self.add_error("gst_adjust_reason", _("Say why the figures were changed - it is kept in the audit trail."))
         return cleaned
 
 
@@ -557,10 +583,15 @@ class PurchaseForm(ManualGSTMixin, forms.ModelForm):
             "purchase_date",
             "tax_type",
             "discount_amount",
+            "manual_taxable",
             "manual_cgst",
             "manual_sgst",
             "manual_igst",
             "gst_adjust_reason",
+            "round_off_enabled",
+            "scheme_note",
+            "scheme_discount",
+            "bonus_value",
             "notes",
         ]
         widgets = {
@@ -571,9 +602,17 @@ class PurchaseForm(ManualGSTMixin, forms.ModelForm):
             "purchase_date": forms.DateInput(attrs={"class": "input", "type": "date"}),
             "tax_type": forms.Select(attrs={"class": "select", "data-tax-type": "1"}),
             "discount_amount": forms.NumberInput(attrs={"class": "input", "step": "0.01", "placeholder": "0.00", "data-charge": "discount"}),
+            "round_off_enabled": forms.CheckboxInput(attrs={"data-round-off": "1"}),
+            "scheme_note": forms.TextInput(attrs={"class": "input", "placeholder": _("e.g. Buy 100 get 2 free, Diwali cashback")}),
+            "scheme_discount": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0", "placeholder": "0.00", "data-scheme": "discount"}),
+            "bonus_value": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0", "placeholder": "0.00", "data-scheme": "bonus"}),
             "notes": forms.Textarea(attrs={"class": "textarea", "rows": 2, "placeholder": _("Anything to remember about this bill")}),
         }
         labels = {
+            "round_off_enabled": _("Round the total to whole rupees"),
+            "scheme_note": _("Scheme / offer"),
+            "scheme_discount": _("Scheme discount / cashback (₹)"),
+            "bonus_value": _("Other bonus received (₹)"),
             "mill": _("Supplier"),
             "invoice_no": _("Supplier's bill number"),
             "purchase_date": _("Bill date"),
@@ -581,13 +620,19 @@ class PurchaseForm(ManualGSTMixin, forms.ModelForm):
             "discount_amount": _("Discount (₹)"),
         }
         help_texts = {
-            "invoice_no": _("Type the number printed on the supplier's bill. No number on the bill? Leave it empty - this supplier's next number is given automatically."),
+            "invoice_no": _("Type the number printed on the supplier's bill. No number on the bill? Leave it empty - it is filed under our own number (PUR-2026-0001...)."),
             "tax_type": _("Choose 'No GST' for a kacha bill."),
+            "scheme_discount": _("Cashback, target discount or credit note against this bill. Comes off what you owe the supplier and off your cost."),
+            "bonus_value": _("A benefit not on the bill (gift, cash incentive). Lowers your cost only; the supplier's balance does not change."),
         }
 
     def __init__(self, *args, company=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.company = company
+        for name in ("scheme_note", "scheme_discount", "bonus_value", "round_off_enabled"):
+            self.fields[name].required = False
+        if company is not None and not self.is_bound and not self.instance.pk:
+            self.initial.setdefault("round_off_enabled", company.default_round_off)
 
         # Only this company's active mills may be chosen.
         self.fields["mill"].queryset = Mill.objects.filter(
@@ -613,9 +658,15 @@ class PurchaseForm(ManualGSTMixin, forms.ModelForm):
     def clean_discount_amount(self):
         return self.cleaned_data.get("discount_amount") or 0
 
+    def clean_scheme_discount(self):
+        return self.cleaned_data.get("scheme_discount") or 0
+
+    def clean_bonus_value(self):
+        return self.cleaned_data.get("bonus_value") or 0
+
     def clean_invoice_no(self):
-        # Empty is allowed: the bill then gets the supplier's next automatic
-        # number (BILL-001, BILL-002, ... per supplier) when it is saved.
+        # Empty is allowed: the bill is then filed under our own yearly
+        # reference (PUR-2026-0001...) when it is saved.
         return (self.cleaned_data.get("invoice_no") or "").strip()
 
     def clean(self):
@@ -648,6 +699,7 @@ class PurchaseForm(ManualGSTMixin, forms.ModelForm):
         if paid and not cleaned.get("payment_mode"):
             self.add_error("payment_mode", _("Choose how you paid."))
 
+        _round_off_choice(self, cleaned)
         return self.clean_manual_gst(cleaned)
 
 
@@ -656,11 +708,12 @@ class PurchaseItemForm(forms.ModelForm):
 
     class Meta:
         model = PurchaseItem
-        fields = ["product", "bag_weight", "bag_count", "purchase_price", "gst_percent"]
+        fields = ["product", "bag_weight", "bag_count", "free_bags", "purchase_price", "gst_percent"]
         widgets = {
             "product": forms.Select(attrs={"class": "select", "data-product": "1", "data-quick-kind": "product"}),
             "bag_weight": forms.NumberInput(attrs={"class": "input", "min": "0.001", "step": "0.001", "inputmode": "decimal", "data-cell": "bag_weight"}),
             "bag_count": forms.NumberInput(attrs={"class": "input", "min": "0", "step": "0.001", "inputmode": "decimal", "data-cell": "bag_count"}),
+            "free_bags": forms.NumberInput(attrs={"class": "input", "min": "0", "step": "0.001", "inputmode": "decimal", "data-cell": "free", "placeholder": "0"}),
             "purchase_price": forms.NumberInput(attrs={"class": "input", "min": "0", "step": "0.001", "inputmode": "decimal", "data-cell": "rate"}),
             "gst_percent": forms.NumberInput(attrs={"class": "input", "min": "0", "max": "100", "step": "0.01", "data-cell": "gst"}),
         }
@@ -677,6 +730,13 @@ class PurchaseItemForm(forms.ModelForm):
         # Filled from the product's own pack size when one is chosen.
         if not self.instance.pk:
             self.fields["bag_weight"].initial = 1
+        else:
+            # The model keeps packs received (paid + free); the form shows
+            # the paid quantity and the free quantity side by side.
+            self.initial["bag_count"] = self.instance.paid_quantity
+
+        self.fields["bag_count"].label = _("Qty (paid)")
+        self.fields["free_bags"].label = _("Free qty")
 
         for name in self.fields:
             self.fields[name].required = False
@@ -689,22 +749,31 @@ class PurchaseItemForm(forms.ModelForm):
 
         product = cleaned.get("product")
         bags = cleaned.get("bag_count") or 0
+        free = cleaned.get("free_bags") or 0
+        if free < 0:
+            self.add_error("free_bags", _("Cannot be negative."))
+            free = 0
         weight = cleaned.get("bag_weight") or 0
         rate = cleaned.get("purchase_price") or 0
 
         # A completely empty row is simply ignored.
-        if not product and not bags and not rate:
+        if not product and not bags and not rate and not free:
             return cleaned
 
         if not product:
             self.add_error("product", _("Choose which product this line is for."))
-        if bags <= 0:
+        # A line can be entirely free (bonus packs): then no rate is needed.
+        if bags <= 0 and free <= 0:
             self.add_error("bag_count", _("Enter the quantity."))
         if weight <= 0:
             self.add_error("bag_weight", _("Enter the pack size (1 if bought per unit)."))
-        if rate <= 0:
+        if rate <= 0 and bags > 0:
             self.add_error("purchase_price", _("Enter the rate."))
 
+        # Stored as packs received: paid + free.
+        cleaned["purchase_price"] = rate
+        cleaned["free_bags"] = free
+        cleaned["bag_count"] = bags + free
         return cleaned
 
 
@@ -861,13 +930,16 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
             "freight_borne_by",
             "freight_amount",
             "freight_customer_share",
+            "freight_advance_recover",
             "transport_rate_per_ton",
             "transport_paid_by_dealer",
             "transport_paid_by_customer",
             "loading_weight_kg",
             "loading_charge",
             "broker_paid_by",
+            "cash_discount_type",
             "cash_discount_percent",
+            "round_off_enabled",
             "advance_received",
             "advance_mode",
             "manual_cgst",
@@ -898,7 +970,10 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
             "loading_weight_kg": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0", "data-loading-weight": "1"}),
             "collect_from": forms.Select(attrs={"class": "select", "data-collect-from": "1"}),
             "broker_paid_by": forms.Select(attrs={"class": "select", "data-broker-paid-by": "1"}),
-            "cash_discount_percent": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0", "max": "100", "data-cd": "1"}),
+            "cash_discount_type": forms.Select(attrs={"class": "select", "data-cd-type": "1"}),
+            "cash_discount_percent": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0", "data-cd": "1"}),
+            "round_off_enabled": forms.CheckboxInput(attrs={"data-round-off": "1"}),
+            "freight_advance_recover": forms.CheckboxInput(attrs={"data-advance-recover": "1"}),
             "advance_received": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0", "data-advance": "1"}),
             "advance_mode": forms.Select(attrs={"class": "select"}, choices=PAYMENT_MODE_CHOICES),
             "notes": forms.Textarea(attrs={"class": "textarea", "rows": 2, "placeholder": _("Anything to remember about this sale")}),
@@ -918,14 +993,17 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
             "transport_rate_per_ton": _("Freight rate per ton (₹)"),
             "freight_amount": _("Total freight (₹)"),
             "freight_customer_share": _("Buyer's share of freight (₹)"),
-            "transport_paid_by_dealer": _("Freight paid by you to the transporter (₹)"),
+            "transport_paid_by_dealer": _("Freight / advance paid by you to the transporter (₹)"),
             "transport_paid_by_customer": _("Freight the buyer paid the transporter (₹)"),
             "freight_borne_by": _("Freight arrangement"),
             "loading_charge": _("Loading / handling charge (₹)"),
             "loading_weight_kg": _("Weighbridge weight at loading (kg)"),
             "collect_from": _("Who pays us"),
             "broker_paid_by": _("Who pays the broker"),
-            "cash_discount_percent": _("Cash discount (CD) %"),
+            "cash_discount_type": _("Cash discount (CD) is"),
+            "cash_discount_percent": _("CD rate"),
+            "round_off_enabled": _("Round the total to whole rupees"),
+            "freight_advance_recover": _("Recover our advance from the buyer"),
             "advance_received": _("Received now (₹)"),
             "advance_mode": _("Received by"),
             "notes": _("Notes"),
@@ -942,7 +1020,8 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
             "freight_customer_share": _("Only for shared freight: the part the buyer pays. It is added to the invoice."),
             "transport_paid_by_customer": _("Money the buyer paid the transporter on your behalf - cut from what they owe you."),
             "collect_from": _("Through a broker, he usually collects from the party, keeps his brokerage, cuts the CD and pays you the rest."),
-            "cash_discount_percent": _("The discount the party cuts when paying, e.g. 1.5. Filled from the customer."),
+            "cash_discount_percent": _("% (e.g. 1.5), rupees, or rupees per ton - as chosen above. Never printed on the invoice."),
+            "freight_advance_recover": _("Ticked: all freight is the buyer's, so the advance you paid is added to what they owe. Unticked: the advance is your share."),
         }
 
     def __init__(self, *args, company=None, **kwargs):
@@ -972,13 +1051,20 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
         for name in ("transport_rate_per_ton", "transport_paid_by_dealer",
                      "transport_paid_by_customer", "advance_received", "broker_commission_rate",
                      "loading_charge", "cash_discount_percent", "freight_borne_by", "broker_paid_by",
-                     "collect_from", "loading_weight_kg", "freight_amount", "freight_customer_share"):
+                     "collect_from", "loading_weight_kg", "freight_amount", "freight_customer_share",
+                     "cash_discount_type", "round_off_enabled", "freight_advance_recover"):
             self.fields[name].required = False
+
+        if company is not None and not self.is_bound and not self.instance.pk:
+            self.initial.setdefault("round_off_enabled", company.default_round_off)
 
         self.setup_manual_gst()
 
     def clean_freight_borne_by(self):
         return self.cleaned_data.get("freight_borne_by") or Sale.FREIGHT_US
+
+    def clean_cash_discount_type(self):
+        return self.cleaned_data.get("cash_discount_type") or Sale.CD_PERCENT
 
     def clean_broker_paid_by(self):
         return self.cleaned_data.get("broker_paid_by") or Sale.BROKER_PAID_BY_US
@@ -1019,7 +1105,7 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
         if sale_date and due_date and due_date < sale_date:
             self.add_error("due_date", _("The due date cannot be before the invoice date."))
 
-        if (cleaned.get("cash_discount_percent") or 0) > 100:
+        if cleaned.get("cash_discount_type") == Sale.CD_PERCENT and (cleaned.get("cash_discount_percent") or 0) > 100:
             self.add_error("cash_discount_percent", _("Cannot be more than 100%."))
 
         # Only a broker can collect; a direct sale is always paid by the customer.
@@ -1038,6 +1124,7 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
         if cleaned.get("freight_borne_by") != Sale.FREIGHT_SHARED:
             cleaned["freight_customer_share"] = 0
 
+        _round_off_choice(self, cleaned)
         return self.clean_manual_gst(cleaned)
 
 
@@ -1173,6 +1260,7 @@ class SettlementForm(forms.ModelForm):
         fields = [
             "unload_date",
             "received_weight_kg",
+            "cash_discount_type",
             "cash_discount_percent",
             "broker_commission_type",
             "broker_commission_rate",
@@ -1186,7 +1274,8 @@ class SettlementForm(forms.ModelForm):
             "broker_commission_rate": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0"}),
             "unload_date": forms.DateInput(attrs={"class": "input", "type": "date"}, format="%Y-%m-%d"),
             "received_weight_kg": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0", "data-received": "1"}),
-            "cash_discount_percent": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0", "max": "100", "data-cd": "1"}),
+            "cash_discount_type": forms.Select(attrs={"class": "select", "data-cd-type": "1"}),
+            "cash_discount_percent": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0", "data-cd": "1"}),
             "broker_paid_by": forms.Select(attrs={"class": "select"}),
             "transport_paid_by_customer": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0"}),
             "other_deductions": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0"}),
@@ -1195,7 +1284,8 @@ class SettlementForm(forms.ModelForm):
         labels = {
             "unload_date": _("Unloaded on"),
             "received_weight_kg": _("Weight the party received (kg)"),
-            "cash_discount_percent": _("Cash discount (CD) %"),
+            "cash_discount_type": _("Cash discount (CD) is"),
+            "cash_discount_percent": _("CD rate"),
             "broker_commission_type": _("Brokerage charged"),
             "broker_commission_rate": _("Brokerage rate"),
             "broker_paid_by": _("Who pays the broker"),
@@ -1216,7 +1306,8 @@ class SettlementForm(forms.ModelForm):
         self.fields["received_weight_kg"].required = True
         self.fields["broker_commission_type"].choices = Broker.COMMISSION_TYPES
         for name in ("cash_discount_percent", "transport_paid_by_customer", "other_deductions",
-                     "broker_commission_type", "broker_commission_rate", "broker_paid_by"):
+                     "broker_commission_type", "broker_commission_rate", "broker_paid_by",
+                     "cash_discount_type"):
             self.fields[name].required = False
         if not self.instance.broker_id:
             for name in ("broker_commission_type", "broker_commission_rate", "broker_paid_by"):
@@ -1238,7 +1329,9 @@ class SettlementForm(forms.ModelForm):
             elif value < 0:
                 self.add_error(name, _("Cannot be negative."))
 
-        if (cleaned.get("cash_discount_percent") or 0) > 100:
+        if not cleaned.get("cash_discount_type"):
+            cleaned["cash_discount_type"] = self.instance.cash_discount_type or Sale.CD_PERCENT
+        if cleaned["cash_discount_type"] == Sale.CD_PERCENT and (cleaned.get("cash_discount_percent") or 0) > 100:
             self.add_error("cash_discount_percent", _("Cannot be more than 100%."))
         if "broker_commission_type" in self.fields and not cleaned.get("broker_commission_type"):
             cleaned["broker_commission_type"] = self.instance.broker_commission_type or Broker.PER_KG

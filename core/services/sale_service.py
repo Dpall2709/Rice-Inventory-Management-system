@@ -6,7 +6,7 @@ Sale money maths and stock, in one place.
     tax split           CGST + SGST (same state) / IGST (other state) / none
                         (or the figures typed in by hand - see services/gst.py)
     + freight           only when the buyer pays it on this invoice (B, C)
-    round off           grand total rounded to whole rupees
+    round off           grand total rounded to whole rupees (when switched on)
     = invoice total     what the customer owes you
 
 How freight is carried is chosen per sale - see Sale.FREIGHT_CHOICES and
@@ -69,13 +69,14 @@ def suggested_tax_type(company, customer):
     return Sale.CGST_SGST
 
 
-def compute_totals(items, tax_type, freight=0, manual=(None, None, None)):
+def compute_totals(items, tax_type, freight=0, manual=(None, None, None), round_off=True):
     """
     Work out every total for one sale. Each SaleItem gets its computed fields
     filled in as a side effect, so the caller can just save them.
 
     `freight` is freight added to this invoice (scenarios B and C). `manual`
-    is the hand-typed (cgst, sgst, igst), None where automatic.
+    is the hand-typed (cgst, sgst, igst), None where automatic. With
+    `round_off` False the total is kept to the paisa.
     """
     from core.services.gst import apply_manual, split_gst
 
@@ -98,7 +99,7 @@ def compute_totals(items, tax_type, freight=0, manual=(None, None, None)):
 
     freight = money(freight)
     before_round = taxable + cgst + sgst + igst + freight
-    rounded = before_round.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    rounded = before_round.quantize(Decimal("1"), rounding=ROUND_HALF_UP) if round_off else money(before_round)
 
     # One rate across the bill is shown on old screens; mixed rates show 0.
     rates = {Decimal(item.gst_percent or 0) for item in items}
@@ -178,10 +179,30 @@ def broker_commission(commission_type, rate, bags, kg, taxable):
         return money(rate * Decimal(kg or 0))
     if commission_type == Broker.PER_QUINTAL:
         return money(rate * Decimal(kg or 0) / Decimal("100"))
+    if commission_type == Broker.PER_TON:
+        return money(rate * Decimal(kg or 0) / Decimal("1000"))
     if commission_type == Broker.PERCENT:
         return money(Decimal(taxable or 0) * rate / Decimal("100"))
 
     return Decimal("0.00")
+
+
+def cash_discount(cd_type, rate, party_value, received_kg):
+    """
+    The cash discount (CD) the party takes:
+
+        percent   rate % of the party value
+        fixed     the rate itself, in rupees
+        per_ton   rate x tons received
+    """
+    rate = Decimal(rate or 0)
+    if rate <= 0:
+        return Decimal("0.00")
+    if cd_type == Sale.CD_FIXED:
+        return min(money(rate), money(party_value))
+    if cd_type == Sale.CD_PER_TON:
+        return money(rate * Decimal(received_kg or 0) / Decimal("1000"))
+    return money(Decimal(party_value or 0) * rate / Decimal("100"))
 
 
 # --------------------------------------------------------------------------
@@ -392,14 +413,15 @@ def save_sale(sale, items, company):
 
         clear_unused_manual(sale)
         manual = manual_values(sale)
-        totals = compute_totals(items, sale.tax_type, manual=manual)
+        rounding = sale.round_off_enabled
+        totals = compute_totals(items, sale.tax_type, manual=manual, round_off=rounding)
         for field, value in totals.items():
             setattr(sale, field, value)
 
         # Freight on the invoice needs the weight, so it is added second.
         on_invoice = freight_figures(sale)["on_invoice"]
         if on_invoice:
-            totals = compute_totals(items, sale.tax_type, freight=on_invoice, manual=manual)
+            totals = compute_totals(items, sale.tax_type, freight=on_invoice, manual=manual, round_off=rounding)
             for field, value in totals.items():
                 setattr(sale, field, value)
 
@@ -454,10 +476,22 @@ def freight_figures(sale, dispatched_kg=None):
         total freight    = the amount typed in, else weight x rate per ton,
                            else what was paid to the driver
         buyer's share    = A, E: 0 · B, D: all of it · C: the share typed in
+                           F: all of it when the seller's advance is recovered
+                              from the buyer, else total - advance
         on the invoice   = the buyer's share for B and C (D gets its own bill)
         adjustment       = buyer's share - what the buyer paid the driver
                            (added to / cut from what the buyer owes you)
         your cost        = total freight - buyer's share
+
+    F (advance): the seller pays the driver an advance at loading
+    (transport_paid_by_dealer) and the buyer pays the driver the balance
+    on delivery (transport_paid_by_customer).
+
+        payable by buyer = total - advance          (to the driver)
+        outstanding      = payable by buyer - what the buyer actually paid
+                           (the seller has to cover it; it is added to what
+                           the buyer owes, and until recovered it holds back
+                           the profit earned on the sale)
 
     "Separate" freight is between the buyer and the truck: none of it is in
     your books.
@@ -482,14 +516,24 @@ def freight_figures(sale, dispatched_kg=None):
         return {
             "total": total, "paid_by_us": paid_by_us, "paid_by_party": paid_by_party,
             "customer_share": zero, "on_invoice": zero, "adjustment": zero, "cost": zero,
+            "payable_by_buyer": zero, "outstanding": zero,
         }
 
     if mode in (Sale.FREIGHT_CUSTOMER, Sale.FREIGHT_BILL):
         share = total
     elif mode == Sale.FREIGHT_SHARED:
         share = min(money(sale.freight_customer_share), total)
+    elif mode == Sale.FREIGHT_ADVANCE:
+        share = total if sale.freight_advance_recover else max(total - paid_by_us, zero)
     else:   # seller pays (A) or freight is inside the rate (E)
         share = zero
+
+    if mode == Sale.FREIGHT_ADVANCE:
+        payable_by_buyer = max(total - paid_by_us, zero)
+        outstanding = max(payable_by_buyer - paid_by_party, zero)
+    else:
+        payable_by_buyer = share
+        outstanding = zero
 
     return {
         "total": total,
@@ -499,6 +543,8 @@ def freight_figures(sale, dispatched_kg=None):
         "on_invoice": share if mode in Sale.FREIGHT_ON_INVOICE else zero,
         "adjustment": money(share - paid_by_party),
         "cost": money(total - share),
+        "payable_by_buyer": money(payable_by_buyer),
+        "outstanding": money(outstanding),
     }
 
 
@@ -509,7 +555,8 @@ def settlement(sale):
 
         party value      = invoice value on the weight the party RECEIVED
                            (transit shortage is your loss, not theirs)
-      - cash discount    = CD % of the party value
+      - cash discount    = CD as agreed: % of the party value, a fixed amount,
+                           or per ton received
       - brokerage        = only when the party pays the broker and cuts it
       - other deductions
       = what the party pays for the goods
@@ -547,13 +594,13 @@ def settlement(sale):
     )
     brokerage_cut = commission if party_pays_broker else Decimal("0.00")
 
-    cash_discount = money(party_value * Decimal(sale.cash_discount_percent or 0) / Decimal("100"))
+    cd = cash_discount(sale.cash_discount_type, sale.cash_discount_percent, party_value, received)
     other = money(sale.other_deductions)
 
     collected_by_broker = bool(sale.broker_id) and sale.collect_from == Sale.COLLECT_FROM_BROKER
     freight = freight_figures(sale, dispatched)
 
-    goods_payable = party_value - cash_discount - brokerage_cut - other
+    goods_payable = party_value - cd - brokerage_cut - other
     net_receivable = money(goods_payable + freight["adjustment"])
 
     return {
@@ -563,7 +610,7 @@ def settlement(sale):
         "unloaded": sale.received_weight_kg is not None,
         "party_value": party_value,
         "party_taxable": party_taxable,
-        "cash_discount": cash_discount,
+        "cash_discount": cd,
         "commission": commission,
         "party_pays_broker": party_pays_broker,
         "brokerage_cut": brokerage_cut,
@@ -576,6 +623,8 @@ def settlement(sale):
         "freight_on_invoice": freight["on_invoice"],
         "freight_adjustment": freight["adjustment"],
         "freight_cost": freight["cost"],
+        "freight_payable_by_buyer": freight["payable_by_buyer"],
+        "freight_outstanding": freight["outstanding"],
         "net_receivable": net_receivable,
         "collected_by_broker": collected_by_broker,
     }
@@ -624,6 +673,7 @@ def sale_profit(sale):
         "income": money(income),
         "loading": loading,
         "freight_cost": figures["freight_cost"],
+        "freight_outstanding": figures["freight_outstanding"],
         "commission_we_pay": commission_we_pay,
     }
 

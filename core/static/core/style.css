@@ -1517,3 +1517,7 @@ body.auth { display: block; min-height: 100vh; min-height: 100dvh; }
 @media (max-width: 480px) { .filter-grid > .filter-wide { flex-basis: 100%; } }
 .stats.stats-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .stats.stats-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* A checkbox with its label on one line (round-off, advance recovery). */
+.check-line { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
+.check-line input { width: 18px; height: 18px; flex: 0 0 18px; }

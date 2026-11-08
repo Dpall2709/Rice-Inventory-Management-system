@@ -232,7 +232,7 @@ class BusinessProfileForm(forms.ModelForm):
             "bank_account_name", "bank_account_no", "bank_ifsc", "bank_name",
             "bank_branch", "upi_id",
             "invoice_prefix", "invoice_terms", "default_margin_percent", "default_loading_rate_per_kg",
-            "industry", "default_freight_mode",
+            "industry", "default_freight_mode", "numbering_year", "default_round_off",
         ]
         labels = {
             "company_name": _("Business name"),
@@ -257,18 +257,22 @@ class BusinessProfileForm(forms.ModelForm):
             "default_loading_rate_per_kg": _("Loading charge per kg (₹)"),
             "industry": _("Type of business"),
             "default_freight_mode": _("Usual freight arrangement"),
+            "numbering_year": _("Invoice numbers restart every"),
+            "default_round_off": _("Round invoice and bill totals to whole rupees"),
         }
         help_texts = {
             "gst_number": _("Optional. Filling it sets your state and PAN automatically."),
             "pan_number": _("Optional. Format: ABCDE1234F"),
             "logo": _("PNG, JPG or WEBP, up to 2 MB."),
             "upi_id": _("Optional, e.g. sharmarice@okicici. Printed with a QR on invoices."),
-            "invoice_prefix": _("2-6 capital letters or digits, e.g. SRT gives SRT-20260927-0001."),
+            "invoice_prefix": _("2-6 capital letters or digits, e.g. SRT gives SRT-2026-0001."),
             "invoice_terms": _("For example: Goods once sold will not be taken back."),
             "default_margin_percent": _("Used to suggest a selling price from your cost."),
             "default_loading_rate_per_kg": _("e.g. 0.10 - each truck's loading charge is filled as weight × this rate."),
             "industry": _("Only used to suggest starting categories. Every feature works for every business."),
             "default_freight_mode": _("New sales start with this; it can be changed on each sale."),
+            "numbering_year": _("Sales: PREFIX-2026-0001; purchases: PUR-2026-0001. The financial year runs April to March and is named by the year it starts."),
+            "default_round_off": _("New sales and purchases start with this; switch it off on any one bill."),
             "bank_ifsc": _("11 characters, e.g. SBIN0001234. Printed on the invoice."),
         }
         widgets = {
@@ -317,6 +321,8 @@ class BusinessProfileForm(forms.ModelForm):
             initial=self.instance.default_freight_mode,
         )
         self.fields["industry"].required = False
+        self.fields["numbering_year"].required = False
+        self.fields["default_round_off"].required = False
 
         if read_only:
             for field in self.fields.values():
@@ -462,6 +468,9 @@ class BusinessProfileForm(forms.ModelForm):
 
     def clean_default_freight_mode(self):
         return self.cleaned_data.get("default_freight_mode") or "us"
+
+    def clean_numbering_year(self):
+        return self.cleaned_data.get("numbering_year") or self.instance.numbering_year or "fy"
 
     def clean_industry(self):
         return self.cleaned_data.get("industry") or self.instance.industry or "general"

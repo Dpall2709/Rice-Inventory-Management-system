@@ -136,6 +136,8 @@
         {% include "accounts/_field.html" with field=form.default_loading_rate_per_kg hint=True %}
         {% include "accounts/_field.html" with field=form.industry hint=True %}
         {% include "accounts/_field.html" with field=form.default_freight_mode hint=True %}
+        {% include "accounts/_field.html" with field=form.numbering_year hint=True %}
+        {% include "accounts/_field.html" with field=form.default_round_off hint=True %}
         {% include "accounts/_field.html" with field=form.invoice_terms full=True hint=True %}
       </div>
     </section>
@@ -174,7 +176,7 @@
         </div>
       </div>
       <div class="inv-body">
-        <span>{% translate "Invoice no." %} <b id="pv-number">{{ company.invoice_prefix }}-{% now "Ymd" %}-0001</b></span>
+        <span>{% translate "Invoice no." %} <b id="pv-number">{{ company.invoice_prefix }}-{% now "Y" %}-0001</b></span>
         <span>{% now "d/m/Y" %}</span>
       </div>
       <div class="inv-bank">
@@ -250,7 +252,7 @@
       el.hidden = !value(el.getAttribute("data-pv-wrap"));
     });
     var prefix = value("invoice_prefix") || "SAL";
-    document.getElementById("pv-number").textContent = prefix + "-" + today + "-0001";
+    document.getElementById("pv-number").textContent = prefix + "-" + new Date().getFullYear() + "-0001";
 
     var missing = required.filter(function (n) { return !value(n); });
     var pct = Math.round(100 * (required.length - missing.length) / required.length);

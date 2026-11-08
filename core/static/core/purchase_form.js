@@ -3,12 +3,13 @@
 
    This mirrors core/services/purchase_service.py exactly:
 
-       goods            = sum(bags x bag weight x rate)
+       goods            = sum(paid qty x pack size x rate)   (free qty not charged)
        discount         = spread across lines by value
-       taxable          = goods - discount
+       taxable          = goods - discount  (or the figure typed from the bill,
+                          spread over the lines; GST follows it)
        GST              = per line, on its discounted value
        CGST/SGST or IGST depending on the chosen tax type
-       + freight + labour, then rounded to whole rupees
+       + freight + labour - scheme discount, rounded when round-off is on
 
    The server always recalculates on save - this is only so the person typing
    sees the bill add up as they go.
@@ -69,6 +70,8 @@
 
   function recalculate() {
     var lines = [];
+    var freeQty = 0;
+    var freeValue = 0;
     var goods = 0;
     var bags = 0;
     var kg = 0;
@@ -82,15 +85,19 @@
 
       var weight = num(row.querySelector('[data-cell="bag_weight"]'));
       var count = num(row.querySelector('[data-cell="bag_count"]'));
+      var free = num(row.querySelector('[data-cell="free"]'));
       var rate = num(row.querySelector('[data-cell="rate"]'));
       var gstPct = num(row.querySelector('[data-cell="gst"]'));
 
-      var lineKg = weight * count;
-      var lineGoods = lineKg * rate;
+      // Stock gets paid + free; only the paid packs are charged.
+      var lineKg = weight * (count + free);
+      var lineGoods = weight * count * rate;
 
-      bags += count;
+      bags += count + free;
       kg += lineKg;
       goods += lineGoods;
+      freeQty += free;
+      freeValue += weight * free * rate;
 
       lines.push({ row: row, kg: lineKg, goods: lineGoods, gstPct: gstPct });
     });
@@ -121,7 +128,26 @@
     lines.forEach(function (line) {
       var share = goods ? (line.goods / goods) * discount : 0;
       // Each line is rounded to paise, as the server does.
-      var lineTaxable = Math.round(Math.max(line.goods - share, 0) * 100) / 100;
+      line.taxable = Math.round(Math.max(line.goods - share, 0) * 100) / 100;
+    });
+    var calculatedTaxable = lines.reduce(function (sum, line) { return sum + line.taxable; }, 0);
+    setText(form, '[data-calculated-gst="taxable"]', money(calculatedTaxable));
+
+    // Taxable amount typed from the supplier's bill: spread over the lines.
+    var typedTaxableInput = form.querySelector("[data-manual-taxable]");
+    if (typedTaxableInput && typedTaxableInput.value !== "" && lines.length) {
+      var target = num(typedTaxableInput);
+      var spread = 0;
+      lines.forEach(function (line) {
+        line.taxable = calculatedTaxable > 0 ? Math.round(line.taxable * target / calculatedTaxable * 100) / 100 : 0;
+        spread += line.taxable;
+      });
+      var biggest = lines.reduce(function (a, b) { return b.taxable > a.taxable ? b : a; }, lines[0]);
+      biggest.taxable = Math.round((biggest.taxable + target - spread) * 100) / 100;
+    }
+
+    lines.forEach(function (line) {
+      var lineTaxable = line.taxable;
       var lineGst = taxType === "none" ? 0 : Math.round(lineTaxable * line.gstPct) / 100;
 
       taxable += lineTaxable;
@@ -143,8 +169,11 @@
     var taxes = manualGst(taxType, cgst, sgst, igst);
     cgst = taxes.cgst; sgst = taxes.sgst; igst = taxes.igst;
 
-    var beforeRound = taxable + cgst + sgst + igst + freight + labour;
-    var total = Math.round(beforeRound);
+    var scheme = num(form.querySelector('[data-scheme="discount"]'));
+    var bonus = num(form.querySelector('[data-scheme="bonus"]'));
+    var beforeRound = taxable + cgst + sgst + igst + freight + labour - scheme;
+    var roundBox = form.querySelector("[data-round-off]");
+    var total = (!roundBox || roundBox.checked) ? Math.round(beforeRound) : Math.round(beforeRound * 100) / 100;
     var roundOff = total - beforeRound;
 
     var paid = num(form.querySelector('[name="amount_paid_now"]'));
@@ -158,7 +187,7 @@
       labourCharge.mine +
       num(form.querySelector('[data-expense="other"]'));
 
-    var landed = taxable + freight + labour + ownExpenses;
+    var landed = taxable + freight + labour + ownExpenses - scheme - bonus;
     var costPerKg = kg ? landed / kg : 0;
     var billRatePerKg = kg ? taxable / kg : 0;
     var extraPerKg = costPerKg - billRatePerKg;
@@ -193,6 +222,11 @@
     setText(form, '[data-sum="freight"]', inr(freight));
     setText(form, '[data-sum="labour"]', inr(labour));
     setText(form, '[data-sum="round"]', (roundOff >= 0 ? "+ " : "− ") + money(Math.abs(roundOff)));
+    setText(form, '[data-sum="scheme"]', inr(scheme));
+    setText(form, '[data-sum="free_qty"]', qty(freeQty));
+    setText(form, '[data-sum="free_value"]', inr(freeValue));
+    form.querySelectorAll("[data-show-scheme]").forEach(function (el) { el.style.display = scheme ? "" : "none"; });
+    form.querySelectorAll("[data-show-free]").forEach(function (el) { el.style.display = freeQty ? "" : "none"; });
     setText(form, '[data-sum="total"]', inr(total));
     setText(form, '[data-sum="paid"]', inr(paid));
     setText(form, '[data-sum="due"]', inr(due));

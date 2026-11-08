@@ -25,7 +25,8 @@
   </div>
   <div class="page-actions">
     <a class="btn btn-outline" href="{% url 'sale_invoice_pdf' sale.id %}">📄 {% translate "Invoice PDF" %}</a>
-    {% if sale.has_transport_invoice %}<a class="btn btn-outline" href="{% url 'sale_transport_invoice_pdf' sale.id %}">🚚 {% translate "Transport invoice" %} {{ sale.transport_invoice_no }}</a>{% endif %}
+    {% if sale.has_transport_invoice %}<a class="btn btn-outline" href="{% url 'sale_transport_invoice_pdf' sale.id %}">🚚 {% translate "Transport invoice" %} {{ sale.transport_invoice_no }}</a>
+    {% elif sale.can_print_transport_slip %}<a class="btn btn-outline" href="{% url 'sale_transport_invoice_pdf' sale.id %}" title="{% translate 'Optional - for your records or the driver' %}">🚚 {% translate "Transport slip" %}</a>{% endif %}
     <a class="btn btn-outline" href="{% url 'sale_print' sale.id %}" target="_blank" rel="noopener">🖨 {% translate "Print" %}</a>
     {% if sale.unload_date %}<a class="btn btn-outline" href="{% url 'sale_statement_pdf' sale.id %}" target="_blank" rel="noopener">🧾 {% translate "Settlement statement" %}</a>{% endif %}
     {% if sale.customer and sale.customer.whatsapp_number %}
@@ -233,8 +234,18 @@
       <dt>{% translate "Weight" %}</dt><dd>{{ sale.total_ton|floatformat:3 }} {% translate "ton" %}</dd>
       <dt>{% translate "Total freight" %}</dt><dd>₹ {{ sale.transport_charge }}{% if sale.transport_rate_per_ton %} <span class="muted">(₹ {{ sale.transport_rate_per_ton|qty }} / {% translate "ton" %})</span>{% endif %}</dd>
       {% if sale.freight_borne_by == 'shared' %}<dt>{% translate "Buyer's share" %}</dt><dd>₹ {{ sale.freight_customer_share }}</dd>{% endif %}
+      {% with s=profit.settlement %}
+      {% if sale.freight_borne_by == 'advance' %}
+      <dt>{% translate "Advance paid by you" %}</dt><dd>₹ {{ sale.transport_paid_by_dealer }}</dd>
+      <dt>{% translate "Buyer to pay the driver" %}</dt><dd>₹ {{ s.freight_payable_by_buyer }}</dd>
+      <dt>{% translate "Buyer actually paid" %}</dt><dd>₹ {{ sale.transport_paid_by_customer }}</dd>
+      <dt>{% translate "Outstanding freight" %}</dt><dd class="{% if s.freight_outstanding %}text-danger bold{% endif %}">₹ {{ s.freight_outstanding }}</dd>
+      {% else %}
       <dt>{% translate "Paid by you" %}</dt><dd>₹ {{ sale.transport_paid_by_dealer }}</dd>
       <dt>{% translate "Paid by customer" %}</dt><dd>₹ {{ sale.transport_paid_by_customer }}</dd>
+      {% endif %}
+      <dt>{% translate "Your freight cost" %}</dt><dd>₹ {{ s.freight_cost }}</dd>
+      {% endwith %}
       <dt>{% translate "Still due to transporter" %}</dt><dd class="{% if sale.transport_due > 0 %}text-danger{% endif %}">₹ {{ sale.transport_due }}</dd>
     </dl>
     <p class="field-hint" style="margin-top:8px;">

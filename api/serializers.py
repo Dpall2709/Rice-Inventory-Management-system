@@ -15,7 +15,7 @@ from django.db import transaction
 from rest_framework import serializers
 
 from core.models import (
-    Customer, Mill, Payment, Product, ProductCategory, Purchase, PurchaseItem,
+    Broker, Customer, Mill, Payment, Product, ProductCategory, Purchase, PurchaseItem,
     Sale, SaleItem, Unit,
 )
 
@@ -154,7 +154,7 @@ class ManualGSTFields(serializers.Serializer):
     gst_adjust_reason = serializers.CharField(required=False, allow_blank=True, max_length=200)
 
     def check_manual_gst(self, attrs):
-        typed = [attrs.get(name) for name in ("manual_cgst", "manual_sgst", "manual_igst")]
+        typed = [attrs.get(name) for name in ("manual_taxable", "manual_cgst", "manual_sgst", "manual_igst")]
         if any(v is not None for v in typed) and not (attrs.get("gst_adjust_reason") or "").strip():
             raise serializers.ValidationError(
                 {"gst_adjust_reason": "Say why the GST was changed - it is kept in the audit trail."}
@@ -171,21 +171,29 @@ class PurchaseItemSerializer(serializers.ModelSerializer):
     unit = serializers.CharField(source="product.unit_label", read_only=True)
     rate_unit = serializers.CharField(source="product.rate_unit_label", read_only=True)
     pack_size = serializers.DecimalField(source="bag_weight", **QTY)
+    # Paid quantity. Free packs (scheme) go in free_quantity; stock gets both.
     quantity = serializers.DecimalField(source="bag_count", **QTY)
+    free_quantity = serializers.DecimalField(source="free_bags", required=False, **QTY)
     rate = serializers.DecimalField(source="purchase_price", **QTY)
     total_units = serializers.DecimalField(source="total_kg", max_digits=14, decimal_places=3, read_only=True)
 
     class Meta:
         model = PurchaseItem
         fields = [
-            "id", "product", "product_name", "unit", "rate_unit", "pack_size", "quantity", "rate",
-            "gst_percent", "total_units", "taxable_amount", "gst_amount", "line_total",
+            "id", "product", "product_name", "unit", "rate_unit", "pack_size", "quantity", "free_quantity",
+            "rate", "gst_percent", "total_units", "taxable_amount", "gst_amount", "line_total",
         ]
         read_only_fields = ["taxable_amount", "gst_amount", "line_total"]
         extra_kwargs = {"gst_percent": {"required": False}}
 
+    def to_representation(self, item):
+        data = super().to_representation(item)
+        data["quantity"] = f"{item.paid_quantity:.3f}"
+        return data
+
 
 class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
+    manual_taxable = serializers.DecimalField(**MONEY, required=False, allow_null=True, min_value=Decimal("0"))
     supplier = serializers.PrimaryKeyRelatedField(source="mill", queryset=Mill.objects.all())
     supplier_name = serializers.CharField(source="mill.mill_name", read_only=True)
     items = PurchaseItemSerializer(many=True, source="purchaseitem_set")
@@ -199,8 +207,9 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
         fields = [
             "id", "purchase_ref", "invoice_no", "supplier", "supplier_name", "purchase_date", "tax_type",
             "goods_amount", "discount_amount", "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount",
-            "freight_charge", "labour_charge", "round_off", "total_amount", "paid_amount", "due_amount",
-            "manual_cgst", "manual_sgst", "manual_igst", "gst_adjust_reason", "notes", "items",
+            "freight_charge", "labour_charge", "round_off", "round_off_enabled", "total_amount",
+            "paid_amount", "due_amount", "manual_taxable", "manual_cgst", "manual_sgst", "manual_igst",
+            "gst_adjust_reason", "scheme_note", "scheme_discount", "bonus_value", "notes", "items",
             "amount_paid_now", "payment_mode", "created_at",
         ]
         read_only_fields = [
@@ -214,14 +223,19 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
 
     def validate_items(self, items):
         company = _company(self)
-        real = [i for i in items if i.get("bag_count")]
+        real = [i for i in items if i.get("bag_count") or i.get("free_bags")]
         if not real:
             raise serializers.ValidationError("Add at least one product line.")
         for item in real:
             if item["product"].company_id != company.id:
                 raise serializers.ValidationError("Unknown product.")
-            if item["bag_weight"] <= 0 or item["bag_count"] <= 0 or item["purchase_price"] <= 0:
+            paid = item.get("bag_count") or Decimal("0")
+            free = item.get("free_bags") or Decimal("0")
+            if item["bag_weight"] <= 0 or paid < 0 or free < 0 or (paid > 0 and item["purchase_price"] <= 0):
                 raise serializers.ValidationError("Pack size, quantity and rate must be more than zero.")
+            # Stored as packs received: paid + free.
+            item["free_bags"] = free
+            item["bag_count"] = paid + free
         return real
 
     def validate(self, attrs):
@@ -231,8 +245,8 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
 
     def create(self, data):
         from core.services.gst import record_adjustment
-        from core.services.invoice_number import next_purchase_ref, next_supplier_bill_no
-        from core.services.purchase_service import apply_totals, calculated_gst
+        from core.services.invoice_number import next_purchase_ref
+        from core.services.purchase_service import apply_totals, calculated_gst, calculated_taxable
 
         company = _company(self)
         lines = data.pop("purchaseitem_set")
@@ -243,7 +257,7 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
             purchase = Purchase(company=company, total_amount=0, **data)
             purchase.purchase_ref = next_purchase_ref(company, purchase.purchase_date)
             if not purchase.invoice_no:
-                purchase.invoice_no = next_supplier_bill_no(purchase.mill)
+                purchase.invoice_no = purchase.purchase_ref
             purchase.save()
 
             items = []
@@ -261,10 +275,12 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
                 item.save()
             purchase.save()
 
+            discount = purchase.discount_amount or 0
             record_adjustment(
                 purchase, (None, None, None),
-                calculated_gst(items, purchase.tax_type, purchase.discount_amount or 0),
+                calculated_gst(items, purchase.tax_type, discount, taxable_override=purchase.manual_taxable),
                 self.context["request"].user,
+                taxable_calculated=calculated_taxable(items, purchase.tax_type, discount),
             )
 
             if paid_now > 0:
@@ -316,13 +332,14 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
         fields = [
             "id", "invoice_no", "customer", "customer_name", "customer_gst", "billing_address",
             "shipping_address", "place_of_supply", "sale_date", "due_date", "tax_type",
-            "freight_mode", "freight_mode_label", "freight_amount", "freight_customer_share",
+            "freight_mode", "freight_mode_label", "freight_amount", "freight_customer_share", "freight_advance_recover",
             "transport_rate_per_ton", "transport_paid_by_dealer", "transport_paid_by_customer",
             "transport_charge", "freight_on_invoice", "transport_invoice_no",
             "vehicle_number", "driver_name", "driver_mobile", "transporter_name", "loading_charge",
             "total_quantity", "total_units", "taxable_amount", "cgst_amount", "sgst_amount",
-            "igst_amount", "gst_amount", "round_off", "total_amount", "cash_discount_percent",
-            "cash_discount_amount", "net_receivable", "advance_received", "advance_mode",
+            "igst_amount", "gst_amount", "round_off", "round_off_enabled", "total_amount",
+            "cash_discount_type", "cash_discount_percent", "cash_discount_amount",
+            "broker", "broker_commission_type", "broker_commission_rate", "broker_commission", "net_receivable", "advance_received", "advance_mode",
             "balance_amount", "payment_status", "manual_cgst", "manual_sgst", "manual_igst",
             "gst_adjust_reason", "notes", "items", "created_at",
         ]
@@ -331,7 +348,9 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
             "place_of_supply", "transport_charge", "freight_on_invoice", "transport_invoice_no",
             "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount", "gst_amount", "round_off",
             "total_amount", "cash_discount_amount", "net_receivable", "balance_amount", "created_at",
+            "broker_commission",
         ]
+        extra_kwargs = {"cash_discount_percent": {"label": "CD rate (meaning depends on cash_discount_type)"}}
 
     def get_payment_status(self, sale):
         from core.services.customer_ledger import sale_payment_status
@@ -342,6 +361,9 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
 
     def validate_customer(self, value):
         return _own(self, Customer, value, "customer")
+
+    def validate_broker(self, value):
+        return _own(self, Broker, value, "broker") if value is not None else None
 
     def validate_items(self, items):
         company = _company(self)
@@ -390,7 +412,7 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
 
         try:
             with transaction.atomic():
-                sale.invoice_no = next_sale_invoice_no(company)
+                sale.invoice_no = next_sale_invoice_no(company, sale.sale_date)
                 save_sale(sale, items, company)
         except StockError as error:
             raise serializers.ValidationError({"items": error.messages})

@@ -42,7 +42,7 @@ class Company(models.Model):
     invoice_prefix = models.CharField(
         max_length=10,
         default="SAL",
-        help_text="Shown at the start of every sale invoice number, e.g. SAL-20260927-0001",
+        help_text="Shown at the start of every sale invoice number, e.g. SAL-2026-0001",
     )
 
     bank_account_name = models.CharField(max_length=150, blank=True)
@@ -90,6 +90,21 @@ class Company(models.Model):
 
     # The freight arrangement a new sale starts with (see Sale.FREIGHT_CHOICES).
     default_freight_mode = models.CharField(max_length=10, default="us")
+
+    # Document numbers run per year: SAL-2026-0001, PUR-2026-0001. "fy" is the
+    # Indian financial year (April-March, named by its starting year);
+    # "calendar" restarts on 1 January.
+    NUMBERING_FY = "fy"
+    NUMBERING_CALENDAR = "calendar"
+    NUMBERING_CHOICES = [
+        (NUMBERING_FY, _("Financial year (April to March)")),
+        (NUMBERING_CALENDAR, _("Calendar year (January to December)")),
+    ]
+    numbering_year = models.CharField(max_length=10, choices=NUMBERING_CHOICES, default=NUMBERING_FY)
+
+    # Whether new invoices and bills start with the total rounded to whole
+    # rupees. Each sale / purchase can still switch it on or off.
+    default_round_off = models.BooleanField(default=True)
 
     # Subscription (kept in step with the billing app's Subscription row)
     subscription_start = models.DateField()
@@ -414,8 +429,26 @@ class Purchase(models.Model):
     labour_charge = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
     round_off = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    # Off = the total is kept to the paisa, exactly as on the supplier's bill.
+    round_off_enabled = models.BooleanField(default=True)
 
     total_amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+    # The taxable value printed on the supplier's bill, when it differs from
+    # the lines. Spread over the lines in proportion to their value, and GST
+    # is worked out again on it (unless GST is typed in too). Empty = automatic.
+    manual_taxable = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+
+    # ---- supplier scheme / bonus ----
+    # Free quantity is entered per line (PurchaseItem.free_bags). These two are
+    # for the whole bill:
+    #   scheme_discount  cashback / target discount / credit note against this
+    #                    bill - comes off what you owe the supplier, and off cost
+    #   bonus_value      any other benefit not on the bill (gift, cash incentive)
+    #                    - lowers your cost only, the supplier's balance is unchanged
+    scheme_note = models.CharField(max_length=200, blank=True)
+    scheme_discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    bonus_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
     # Manual GST: the supplier's or customer's bill sometimes differs from the
     # calculated tax by a few paise. When filled, these replace the calculated
@@ -428,7 +461,10 @@ class Purchase(models.Model):
 
     @property
     def gst_is_manual(self):
-        return any(v is not None for v in (self.manual_cgst, self.manual_sgst, self.manual_igst))
+        """True when GST or the taxable amount was typed from the bill."""
+        return self.manual_taxable is not None or any(
+            v is not None for v in (self.manual_cgst, self.manual_sgst, self.manual_igst)
+        )
 
     notes = models.TextField(blank=True)
 
@@ -493,6 +529,29 @@ class Purchase(models.Model):
         """Freight and labour the mill charged on its own bill."""
         return self.freight_charge + self.labour_charge
 
+    @property
+    def free_quantity(self):
+        from django.db.models import Sum
+
+        return self.purchaseitem_set.aggregate(s=Sum("free_bags"))["s"] or 0
+
+    @property
+    def free_goods_value(self):
+        """What the free quantity would have cost at this bill's rates."""
+        total = Decimal("0")
+        for item in self.purchaseitem_set.all():
+            total += Decimal(item.free_bags or 0) * Decimal(item.bag_weight or 0) * Decimal(item.purchase_price or 0)
+        return total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    @property
+    def scheme_benefit(self):
+        """Everything the scheme saved you: free goods + scheme discount + bonus."""
+        return self.free_goods_value + Decimal(self.scheme_discount or 0) + Decimal(self.bonus_value or 0)
+
+    @property
+    def has_scheme(self):
+        return bool(self.scheme_discount or self.bonus_value or self.free_quantity or self.scheme_note)
+
 class PurchaseItem(models.Model):
     # This model has no company column of its own; it inherits the tenant of
     # its parent purchase. `company_path` tells TenantManager how to reach it.
@@ -503,7 +562,11 @@ class PurchaseItem(models.Model):
     # Pack size (rate units per pack, e.g. 50 kg per bag) and number of packs.
     # The names are from the rice days; they hold any unit now.
     bag_weight = models.DecimalField(max_digits=12, decimal_places=3)
+    # Packs received, INCLUDING any free ones - this is what goes into stock.
     bag_count = models.DecimalField(max_digits=12, decimal_places=3)
+    # The part of bag_count the supplier gave free (scheme / bonus). It is not
+    # charged, so the cost of the paid packs is spread over all of them.
+    free_bags = models.DecimalField(max_digits=12, decimal_places=3, default=0)
     purchase_price = models.DecimalField(max_digits=12, decimal_places=3)   # rate per rate unit
 
     # GST copied from the product when the bill is entered, so a later change to
@@ -521,6 +584,13 @@ class PurchaseItem(models.Model):
     def __str__(self):
         return f"{self.product.name} x {self.bag_count:g} {self.product.unit_label}"
 
+    @property
+    def paid_quantity(self):
+        """Packs actually charged for (received minus free)."""
+        from decimal import Decimal
+
+        return max(Decimal(self.bag_count or 0) - Decimal(self.free_bags or 0), Decimal("0"))
+
     def compute(self, discount_share=0):
         """
         Fill in the calculated fields from bags, weight and rate.
@@ -531,7 +601,7 @@ class PurchaseItem(models.Model):
         from decimal import Decimal
 
         self.total_kg = Decimal(self.bag_count or 0) * Decimal(self.bag_weight or 0)
-        goods = self.total_kg * Decimal(self.purchase_price or 0)
+        goods = self.paid_quantity * Decimal(self.bag_weight or 0) * Decimal(self.purchase_price or 0)
 
         two = Decimal("0.01")
         taxable = goods - Decimal(discount_share or 0)
@@ -554,13 +624,15 @@ class Broker(models.Model):
     PER_BAG = "per_bag"
     PER_KG = "per_kg"
     PER_QUINTAL = "per_quintal"
+    PER_TON = "per_ton"
     PERCENT = "percent"
 
     COMMISSION_TYPES = [
-        (PER_KG, _("₹ per rate unit (kg, litre, piece...)")),
-        (PER_BAG, _("₹ per pack (bag, box, carton...)")),
-        (PER_QUINTAL, _("₹ per 100 rate units (quintal)")),
+        (PER_BAG, _("₹ per bag / pack")),
+        (PER_QUINTAL, _("₹ per quintal (100 kg)")),
+        (PER_TON, _("₹ per ton (1000 kg)")),
         (PERCENT, _("% of sale value (before GST)")),
+        (PER_KG, _("₹ per kg / rate unit")),
     ]
 
     company = models.ForeignKey(
@@ -709,8 +781,10 @@ class Sale(models.Model):
     FREIGHT_BILL = "bill"
     FREIGHT_INCLUDED = "included"
     FREIGHT_SEPARATE = "separate"
+    FREIGHT_ADVANCE = "advance"
     FREIGHT_CHOICES = [
         (FREIGHT_US, _("A - Seller pays freight (FOR delivery)")),
+        (FREIGHT_ADVANCE, _("F - Seller pays an advance, buyer pays the balance")),
         (FREIGHT_CUSTOMER, _("B - Buyer pays freight (added to invoice)")),
         (FREIGHT_SHARED, _("C - Shared (buyer's share added to invoice)")),
         (FREIGHT_BILL, _("D - Separate transport invoice to buyer")),
@@ -730,6 +804,10 @@ class Sale(models.Model):
     freight_on_invoice = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     # Scenario D: the number of the separate transport invoice.
     transport_invoice_no = models.CharField(max_length=30, blank=True)
+    # Scenario F (advance): the seller's advance to the driver
+    # (transport_paid_by_dealer) is the buyer's freight too, and is recovered
+    # from them. Off = the advance is the seller's share of the freight.
+    freight_advance_recover = models.BooleanField(default=True)
 
     # Loading / hamali paid at the mill for this truck - your cost.
     loading_charge = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -757,6 +835,8 @@ class Sale(models.Model):
     igst_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     gst_amount = models.DecimalField(max_digits=12, decimal_places=2)
     round_off = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    # Off = the total is kept to the paisa.
+    round_off_enabled = models.BooleanField(default=True)
     total_amount = models.DecimalField(max_digits=12, decimal_places=2)  # goods + freight_on_invoice
 
     # Manual GST: the supplier's or customer's bill sometimes differs from the
@@ -777,7 +857,21 @@ class Sale(models.Model):
     # (CD) and, when they pay the broker themselves, cuts the brokerage.
     unload_date = models.DateField(null=True, blank=True)
     received_weight_kg = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
-    cash_discount_percent = models.DecimalField(max_digits=6, decimal_places=3, default=0)
+    # How the cash discount is worked out. The rate is in cash_discount_percent
+    # (name kept from when CD was always a percentage):
+    #   percent   rate % of the party value
+    #   fixed     rate is the discount in rupees
+    #   per_ton   rate x tons received
+    CD_PERCENT = "percent"
+    CD_FIXED = "fixed"
+    CD_PER_TON = "per_ton"
+    CD_TYPES = [
+        (CD_PERCENT, _("% of the bill")),
+        (CD_FIXED, _("Fixed amount (₹)")),
+        (CD_PER_TON, _("₹ per ton")),
+    ]
+    cash_discount_type = models.CharField(max_length=10, choices=CD_TYPES, default=CD_PERCENT)
+    cash_discount_percent = models.DecimalField(max_digits=12, decimal_places=3, default=0)   # the CD rate
     cash_discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
     BROKER_PAID_BY_US = "us"
@@ -831,6 +925,11 @@ class Sale(models.Model):
     @property
     def has_transport_invoice(self):
         return self.freight_borne_by == self.FREIGHT_BILL and (self.transport_charge or 0) > 0
+
+    @property
+    def can_print_transport_slip(self):
+        """A transport invoice / slip can be printed for any trip with freight in our books."""
+        return self.freight_borne_by != self.FREIGHT_SEPARATE and (self.transport_charge or 0) > 0
 
     @property
     def transport_due(self):
@@ -1140,6 +1239,9 @@ class TaxAdjustment(models.Model):
     entered_cgst = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     entered_sgst = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     entered_igst = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    # Purchases only: the taxable value, when it was typed in.
+    calculated_taxable = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    entered_taxable = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     reason = models.CharField(max_length=200, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
