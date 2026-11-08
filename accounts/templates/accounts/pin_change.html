@@ -1,0 +1,26 @@
+{% extends "core/auth/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Change Security PIN" %}{% endblock %}
+{% block extra_head %}{% include "accounts/partials/pin_style.html" %}{% endblock %}
+
+{% block content %}
+  <div class="auth-head">
+    <h1>🔒 {% translate "Change Security PIN" %}</h1>
+    <p>{% translate "Confirm with your current PIN or your password, then choose a new 4-digit PIN." %}</p>
+  </div>
+
+  <form method="post" class="auth-form" novalidate>
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {% include "accounts/_field.html" with field=form.current %}
+    <div class="pin-form auth-form">
+      {% include "accounts/_field.html" with field=form.pin %}
+      {% include "accounts/_field.html" with field=form.pin_confirm %}
+    </div>
+    <button type="submit" class="btn btn-primary btn-block btn-lg">{% translate "Save new PIN" %}</button>
+  </form>
+
+  <div class="auth-alt">
+    <a href="{{ next|default:'/' }}">← {% translate "Back" %}</a>
+  </div>
+{% endblock %}

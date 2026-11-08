@@ -8140,6 +8140,194 @@ msgid "“%(name)s” has %(count)d active product. Move it to another category 
 msgid_plural "“%(name)s” has %(count)d active products. Move them to another category or switch them off first."
 msgstr[0] "“%(name)s” में %(count)d चालू उत्पाद है। पहले उसे दूसरी श्रेणी में ले जाएँ या बंद करें।"
 msgstr[1] "“%(name)s” में %(count)d चालू उत्पाद हैं। पहले उन्हें दूसरी श्रेणी में ले जाएँ या बंद करें।"
+# Security PIN lock (accounts/pin*.py, accounts/templates/accounts/pin_*.html)
+msgid "security PIN"
+msgstr "सुरक्षा पिन"
+
+msgid "security PINs"
+msgstr "सुरक्षा पिन"
+
+msgid "PIN lock enabled"
+msgstr "पिन लॉक चालू"
+
+msgid "auto-lock after (minutes)"
+msgstr "इतने मिनट बाद अपने-आप लॉक"
+
+msgid "company security"
+msgstr "कंपनी सुरक्षा"
+
+msgid "PIN"
+msgstr "पिन"
+
+msgid "New 4-digit PIN"
+msgstr "नया 4 अंकों का पिन"
+
+msgid "Enter the PIN again"
+msgstr "पिन दोबारा डालें"
+
+msgid "Current PIN or password"
+msgstr "मौजूदा पिन या पासवर्ड"
+
+msgid "The PIN must be exactly 4 digits."
+msgstr "पिन ठीक 4 अंकों का होना चाहिए।"
+
+msgid "The two PINs do not match."
+msgstr "दोनों पिन मेल नहीं खाते।"
+
+msgid "That is not your current PIN or password."
+msgstr "यह आपका मौजूदा पिन या पासवर्ड नहीं है।"
+
+msgid "Ask for the PIN when the app is reopened, after inactivity and on Lock."
+msgstr "ऐप दोबारा खोलने पर, कुछ देर इस्तेमाल न होने पर और लॉक दबाने पर पिन माँगें।"
+
+msgid "Lock the screen after this many minutes without activity. 0 = never."
+msgstr "इतने मिनट तक कोई गतिविधि न हो तो स्क्रीन लॉक करें। 0 = कभी नहीं।"
+
+msgid "Choose at most 1440 minutes (24 hours)."
+msgstr "ज़्यादा से ज़्यादा 1440 मिनट (24 घंटे) चुनें।"
+
+msgid "For your security, please log in again."
+msgstr "आपकी सुरक्षा के लिए, कृपया दोबारा लॉगिन करें।"
+
+msgid "Your session was locked. Please log in again."
+msgstr "आपका सेशन लॉक हो गया था। कृपया दोबारा लॉगिन करें।"
+
+msgid "Your Security PIN is set. You'll need it when you reopen the app."
+msgstr "आपका सुरक्षा पिन सेट हो गया। ऐप दोबारा खोलने पर इसकी ज़रूरत होगी।"
+
+msgid "Too many wrong PINs. Log in with your password to continue."
+msgstr "बहुत बार गलत पिन डाला गया। आगे बढ़ने के लिए पासवर्ड से लॉगिन करें।"
+
+#, python-format
+msgid "Wrong PIN. %(left)d attempts left."
+msgstr "गलत पिन। %(left)d कोशिशें बाकी हैं।"
+
+msgid "Your Security PIN was changed."
+msgstr "आपका सुरक्षा पिन बदल दिया गया।"
+
+msgid "Log in with your password. If you can't remember your PIN, ask the owner to reset it."
+msgstr "अपने पासवर्ड से लॉगिन करें। पिन याद न हो तो मालिक से उसे रीसेट करवाएँ।"
+
+msgid "Security settings saved."
+msgstr "सुरक्षा सेटिंग सेव हो गई।"
+
+#, python-format
+msgid "PIN reset for %(name)s. They will choose a new PIN after logging in with their password."
+msgstr "%(name)s का पिन रीसेट हो गया। वे पासवर्ड से लॉगिन करके नया पिन चुनेंगे।"
+
+msgid "Create your Security PIN"
+msgstr "अपना सुरक्षा पिन बनाएँ"
+
+msgid "Choose a 4-digit PIN. You'll enter it when you reopen the app or after it locks itself, so nobody can use it while you are away."
+msgstr "4 अंकों का पिन चुनें। ऐप दोबारा खोलने पर या अपने-आप लॉक होने के बाद इसे डालना होगा, ताकि आपकी गैरमौजूदगी में कोई ऐप इस्तेमाल न कर सके।"
+
+msgid "Save PIN"
+msgstr "पिन सेव करें"
+
+msgid "Don't use your birth year or 1234."
+msgstr "अपना जन्म वर्ष या 1234 न रखें।"
+
+msgid "Enter your PIN"
+msgstr "अपना पिन डालें"
+
+msgid "The app is locked"
+msgstr "ऐप लॉक है"
+
+msgid "Enter your 4-digit Security PIN to continue."
+msgstr "आगे बढ़ने के लिए अपना 4 अंकों का सुरक्षा पिन डालें।"
+
+msgid "Unlock"
+msgstr "अनलॉक करें"
+
+msgid "Forgot PIN?"
+msgstr "पिन भूल गए?"
+
+msgid "Log in with password"
+msgstr "पासवर्ड से लॉगिन करें"
+
+msgid "Change Security PIN"
+msgstr "सुरक्षा पिन बदलें"
+
+msgid "Confirm with your current PIN or your password, then choose a new 4-digit PIN."
+msgstr "मौजूदा पिन या पासवर्ड से पुष्टि करें, फिर नया 4 अंकों का पिन चुनें।"
+
+msgid "Save new PIN"
+msgstr "नया पिन सेव करें"
+
+msgid "Security"
+msgstr "सुरक्षा"
+
+msgid "Security PIN lock"
+msgstr "सुरक्षा पिन लॉक"
+
+msgid "Stops anyone from using the app when it is left open and unattended."
+msgstr "ऐप खुला छूट जाने पर कोई और उसे इस्तेमाल नहीं कर पाएगा।"
+
+msgid "Company settings"
+msgstr "कंपनी सेटिंग"
+
+msgid "Save"
+msgstr "सेव करें"
+
+msgid "Your PIN"
+msgstr "आपका पिन"
+
+msgid "Your Security PIN is set."
+msgstr "आपका सुरक्षा पिन सेट है।"
+
+msgid "Change my PIN"
+msgstr "मेरा पिन बदलें"
+
+msgid "You have not set a Security PIN yet."
+msgstr "आपने अभी तक सुरक्षा पिन सेट नहीं किया है।"
+
+msgid "Set my PIN"
+msgstr "मेरा पिन सेट करें"
+
+msgid "Users"
+msgstr "उपयोगकर्ता"
+
+msgid "Resetting a PIN removes it. That user logs in with their password and chooses a new PIN."
+msgstr "पिन रीसेट करने से वह हट जाता है। वह उपयोगकर्ता पासवर्ड से लॉगिन करके नया पिन चुनेगा।"
+
+msgid "User"
+msgstr "उपयोगकर्ता"
+
+msgid "Role"
+msgstr "भूमिका"
+
+msgid "PIN set?"
+msgstr "पिन सेट है?"
+
+msgid "Yes"
+msgstr "हाँ"
+
+msgid "No"
+msgstr "नहीं"
+
+msgid "Reset this user's PIN?"
+msgstr "इस उपयोगकर्ता का पिन रीसेट करें?"
+
+msgid "Reset PIN"
+msgstr "पिन रीसेट करें"
+
+msgid "Lock the app now"
+msgstr "ऐप अभी लॉक करें"
+
+msgid "Lock"
+msgstr "लॉक"
+
+msgid "Security & PIN lock"
+msgstr "सुरक्षा और पिन लॉक"
+
+msgid "Change PIN"
+msgstr "पिन बदलें"
+
+msgid "PIN lock, auto-lock time, reset a user's PIN."
+msgstr "पिन लॉक, अपने-आप लॉक का समय, किसी उपयोगकर्ता का पिन रीसेट।"
+
+msgid "The app is locked. Enter your PIN."
+msgstr "ऐप लॉक है। अपना पिन डालें।"
 
 #~ msgid "Mill / Supplier"
 #~ msgstr "मिल / सप्लायर"

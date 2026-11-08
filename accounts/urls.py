@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import pin_views, views
 
 app_name = "accounts"
 
@@ -12,4 +12,13 @@ urlpatterns = [
     path("check/", views.check_availability, name="check"),
     path("login/", views.login_view, name="login"),
     path("business/", views.business_profile, name="business_profile"),
+
+    # Security PIN lock
+    path("pin/setup/", pin_views.pin_setup, name="pin_setup"),
+    path("pin/unlock/", pin_views.pin_unlock, name="pin_unlock"),
+    path("pin/change/", pin_views.pin_change, name="pin_change"),
+    path("pin/lock/", pin_views.pin_lock_now, name="pin_lock"),
+    path("pin/forgot/", pin_views.pin_forgot, name="pin_forgot"),
+    path("pin/ping/", pin_views.pin_ping, name="pin_ping"),
+    path("security/", pin_views.security_settings, name="security"),
 ]

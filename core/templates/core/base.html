@@ -152,6 +152,8 @@
 
         <button class="icon-btn" type="button" data-toggle-theme title="{% translate 'Switch light / dark' %}" data-title-light="{% translate 'Switch to light mode' %}" data-title-dark="{% translate 'Switch to dark mode' %}">🌙</button>
 
+        {% include "accounts/partials/pin_lock_topbar.html" %}
+
         <div class="user-menu-wrap">
           <div class="user" data-toggle-user-menu>
             <div class="user-avatar">{{ request.user.username|slice:":1"|upper|default:"U" }}</div>
@@ -178,6 +180,7 @@
             {% endif %}
             <a href="{% url 'accounts:business_profile' %}">🏪 {% translate "Business profile" %}</a>
             <a href="{% url 'password_reset' %}">🔑 {% translate "Change password" %}</a>
+            {% include "accounts/partials/pin_lock_menu.html" %}
             <div class="divider" style="margin:6px 0;"></div>
             <a href="{% url 'logout' %}">⏻ {% translate "Logout" %}</a>
           </div>

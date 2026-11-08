@@ -4,6 +4,8 @@ Account tables.
     PendingSignup    step 1 of sign-up. Nothing real (Company/User) exists yet.
     EmailOTP         one emailed 6-digit code. Only a hash of the code is stored.
     AccountSecurity  per-user flags, starting with "email verified".
+    UserPin          hashed 4-digit Security PIN (screen lock), one per user.
+    CompanySecurity  per-company PIN lock switch and idle auto-lock minutes.
 
 Users created before this app existed have no AccountSecurity row; that is
 fine - login never requires one.
@@ -103,3 +105,43 @@ class AccountSecurity(models.Model):
 
     def __str__(self):
         return f"{self.user} ({'verified' if self.email_verified else 'unverified'})"
+
+
+class UserPin(models.Model):
+    """A user's 4-digit Security PIN. Only a hash is stored, like a password."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="security_pin"
+    )
+    # make_password() hash; the raw PIN is never stored.
+    pin_hash = models.CharField(max_length=256)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    set_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("security PIN")
+        verbose_name_plural = _("security PINs")
+
+    def __str__(self):
+        return f"PIN of {self.user}"
+
+
+class CompanySecurity(models.Model):
+    """Per-company PIN lock settings, chosen by the owner."""
+
+    company = models.OneToOneField(
+        "core.Company", on_delete=models.CASCADE, related_name="security_settings"
+    )
+    pin_lock_enabled = models.BooleanField(_("PIN lock enabled"), default=True)
+    # Lock the screen after this many minutes without activity. 0 = never.
+    idle_lock_minutes = models.PositiveIntegerField(_("auto-lock after (minutes)"), default=15)
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("company security")
+        verbose_name_plural = _("company security")
+
+    def __str__(self):
+        return f"{self.company} ({'PIN lock on' if self.pin_lock_enabled else 'PIN lock off'})"

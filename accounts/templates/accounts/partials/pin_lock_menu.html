@@ -1,0 +1,6 @@
+{% load i18n %}{# Security links for the user menu. #}
+{% if request.user_profile.role == "owner" or request.user.is_superuser and request.company %}
+  <a href="{% url 'accounts:security' %}">🛡 {% translate "Security & PIN lock" %}</a>
+{% elif request.pin_lock.has_pin %}
+  <a href="{% url 'accounts:pin_change' %}?next={{ request.get_full_path|urlencode }}">🔢 {% translate "Change PIN" %}</a>
+{% endif %}

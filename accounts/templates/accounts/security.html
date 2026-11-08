@@ -1,0 +1,103 @@
+{% extends "core/base.html" %}
+{% load i18n %}
+{% block nav_kind %}form{% endblock %}
+{% block page_title %}{% translate "Security" %}{% endblock %}
+{% block browser_title %}{% translate "Security" %}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .sec-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .sec-grid .card { margin-bottom: 0; }
+  .sec-form { display: grid; gap: 14px; }
+  .sec-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .sec-check input { width: 18px; height: 18px; margin-top: 2px; }
+  .sec-check small { display: block; color: var(--text-muted); }
+  .sec-users { margin-top: 16px; }
+  .sec-users .table-wrap { overflow-x: auto; }
+  @media (max-width: 860px) { .sec-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs">
+      <a href="{% url 'dashboard' %}">{% translate "Dashboard" %}</a> ›
+      <span>{% translate "Security" %}</span>
+    </div>
+    <h1>{% translate "Security PIN lock" %}</h1>
+    <p class="muted">{% translate "Stops anyone from using the app when it is left open and unattended." %}</p>
+  </div>
+</div>
+
+<div class="sec-grid">
+  <section class="card">
+    <h3>{% translate "Company settings" %}</h3>
+    <form method="post" class="sec-form" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="settings">
+      <label class="sec-check" for="{{ form.pin_lock_enabled.id_for_label }}">
+        {{ form.pin_lock_enabled }}
+        <span>
+          {% translate "PIN lock enabled" %}
+          <small>{{ form.pin_lock_enabled.help_text }}</small>
+        </span>
+      </label>
+      {% include "accounts/_field.html" with field=form.idle_lock_minutes hint=True %}
+      <div><button type="submit" class="btn btn-primary">{% translate "Save" %}</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h3>{% translate "Your PIN" %}</h3>
+    {% if own_pin %}
+      <p class="muted">{% translate "Your Security PIN is set." %}</p>
+      <a class="btn" href="{% url 'accounts:pin_change' %}?next={{ request.path|urlencode }}">{% translate "Change my PIN" %}</a>
+    {% else %}
+      <p class="muted">{% translate "You have not set a Security PIN yet." %}</p>
+      <a class="btn btn-primary" href="{% url 'accounts:pin_setup' %}?next={{ request.path|urlencode }}">{% translate "Set my PIN" %}</a>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card sec-users">
+  <h3>{% translate "Users" %}</h3>
+  <p class="muted">{% translate "Resetting a PIN removes it. That user logs in with their password and chooses a new PIN." %}</p>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>{% translate "User" %}</th>
+          <th>{% translate "Role" %}</th>
+          <th>{% translate "PIN set?" %}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for member in members %}
+          <tr>
+            <td>{{ member.profile.user.get_full_name|default:member.profile.user.username }}
+              <div class="muted">{{ member.profile.user.username }}</div></td>
+            <td>{{ member.profile.get_role_display }}</td>
+            <td>
+              {% if member.has_pin %}<span class="badge badge-green">{% translate "Yes" %}</span>
+              {% else %}<span class="badge badge-orange">{% translate "No" %}</span>{% endif %}
+            </td>
+            <td class="right">
+              {% if member.has_pin %}
+                {% translate "Reset this user's PIN?" as confirm_msg %}
+                <form method="post" onsubmit="return confirm('{{ confirm_msg|escapejs }}');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="reset_pin">
+                  <input type="hidden" name="user_id" value="{{ member.profile.user_id }}">
+                  <button type="submit" class="btn btn-sm btn-danger">{% translate "Reset PIN" %}</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
