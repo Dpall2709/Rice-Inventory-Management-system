@@ -114,11 +114,24 @@ def product_report(request, product_id):
         )
     )
 
+    # Stock in hand per pack size (the same product in 25 kg and 50 kg bags).
+    from .services.sale_service import product_stock
+
+    pack_rows = sorted(
+        (
+            {"pack_size": size, "quantity": quantity, "total": Decimal(quantity) * Decimal(size)}
+            for (product_id, size), quantity in product_stock(company).items()
+            if product_id == product.id and quantity
+        ),
+        key=lambda row: row["pack_size"],
+    )
+
     return render(
         request,
         "core/product_report.html",
         {
             "product": product,
+            "pack_rows": pack_rows,
             "total_purchase_bags": total_purchase_bags,
             "total_sale_bags": total_sale_bags,
             "current_stock_bags": current_stock_bags,

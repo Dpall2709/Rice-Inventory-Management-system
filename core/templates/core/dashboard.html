@@ -616,10 +616,13 @@
 <section class="card" aria-labelledby="stock-title">
   <div class="list-header">
     <div>
-      <h2 id="stock-title">📦 {% translate "Stock in godown" %}</h2>
+      <h2 id="stock-title"><a href="{% url 'stock_report' %}" style="color:inherit; text-decoration:none;">📦 {% translate "Stock in godown" %}</a></h2>
       <p class="muted">{% blocktranslate with qty=stock.total_bags|qty %}qty {{ qty }}{% endblocktranslate %} · {% translate "value at cost" %} <span class="bold inr" data-value="{{ stock.total_value }}">₹ {{ stock.total_value }}</span></p>
     </div>
-    <a class="btn btn-outline btn-sm" href="{% url 'product_list' %}">{% translate "All products" %}</a>
+    <div class="list-actions">
+      <a class="btn btn-primary btn-sm" href="{% url 'stock_report' %}">📦 {% translate "Stock report" %}</a>
+      <a class="btn btn-outline btn-sm" href="{% url 'product_list' %}">{% translate "All products" %}</a>
+    </div>
   </div>
   {% if stock.rows %}
   <div class="table-wrap">

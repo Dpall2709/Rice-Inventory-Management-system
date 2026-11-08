@@ -47,6 +47,13 @@
           <option value="">{% translate "All suppliers" %}</option>
           {% for mill in mills %}<option value="{{ mill.id }}" {% if mill_id == mill.id|stringformat:"s" %}selected{% endif %}>{{ mill.mill_name }}</option>{% endfor %}
         </select></label>
+      {% if categories %}
+      <label class="filter-field"><span>{% translate "Category" %}</span>
+        <select class="select" name="category">
+          <option value="">{% translate "All categories" %}</option>
+          {% for c in categories %}<option value="{{ c.id }}" {% if category_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select></label>
+      {% endif %}
       <label class="filter-field"><span>{% translate "Status" %}</span>
         <select class="select" name="status">
           <option value="">{% translate "Every status" %}</option>

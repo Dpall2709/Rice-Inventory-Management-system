@@ -1393,7 +1393,18 @@ class ProductForm(forms.ModelForm):
     Any product - rice in 50 kg bags priced per kg, biscuits in cartons of 24
     priced per packet, cement in bags priced per bag. Used on the products
     page and in the quick "Add product" pop-up on sale and purchase screens.
+
+    Every product needs a pack unit and a category: the Stock report, the
+    product list and the reports group and total by them. A category can be
+    picked from the list or typed in `new_category`, which creates it (handy
+    for a company that has no categories yet).
     """
+
+    new_category = forms.CharField(
+        required=False, max_length=80, label=_("…or a new category"),
+        widget=forms.TextInput(attrs={"class": "input", "placeholder": _("e.g. Biscuits, Cement, Rice")}),
+        help_text=_("Type a name to create a category here. Categories are managed in Products → Units & categories."),
+    )
 
     class Meta:
         model = Product
@@ -1446,11 +1457,16 @@ class ProductForm(forms.ModelForm):
 
         self.fields["default_pack_size"].required = False
         self.fields["gst_percent"].required = False
-        self.fields["category"].empty_label = _("No category")
+        # Category: required, but may come from the list or from new_category.
+        self.fields["category"].required = False
+        self.fields["category"].empty_label = _("Choose")
+        self.fields["unit"].required = True
+        self.fields["unit"].error_messages["required"] = _("Choose the unit you count this product in.")
         self.fields["unit"].empty_label = _("Choose")
         self.fields["rate_unit"].empty_label = _("Same as pack unit")
         if not self.instance.pk:
             self.fields["is_active"].initial = True
+        self.order_fields(["name", "sku", "category", "new_category"])
 
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
@@ -1482,7 +1498,41 @@ class ProductForm(forms.ModelForm):
             cleaned["rate_unit"] = cleaned["unit"]
             if "default_pack_size" not in self.errors:
                 cleaned["default_pack_size"] = Decimal("1")
+
+        new_category = (cleaned.get("new_category") or "").strip()
+        cleaned["new_category"] = new_category
+        if "category" in self.fields and not cleaned.get("category"):
+            if new_category:
+                # An existing category with that name (even switched off) is reused.
+                existing = ProductCategory.objects.filter(company=self.company, name__iexact=new_category).first()
+                if existing is not None:
+                    cleaned["category"] = existing
+            elif "category" not in self.errors:
+                if ProductCategory.objects.filter(company=self.company, is_active=True).exists():
+                    message = _("Choose a category, or type a new one. Categories are managed in "
+                                "Products → Units & categories.")
+                else:
+                    message = _("You have no categories yet. Type one in “new category”, or add them in "
+                                "Products → Units & categories.")
+                self.add_error("category", message)
         return cleaned
+
+    def save(self, commit=True):
+        product = super().save(commit=False)
+        new_category = self.cleaned_data.get("new_category")
+        if new_category and not product.category_id:
+            product.category, _created = ProductCategory.objects.get_or_create(
+                company=self.company, name=new_category,
+            )
+        if product.category_id and not product.category.is_active:
+            # Typed the name of a switched-off category: switch it back on.
+            if new_category and product.category.name.lower() == new_category.lower():
+                product.category.is_active = True
+                product.category.save(update_fields=["is_active"])
+        if commit:
+            product.save()
+            self.save_m2m()
+        return product
 
 
 class UnitForm(forms.ModelForm):

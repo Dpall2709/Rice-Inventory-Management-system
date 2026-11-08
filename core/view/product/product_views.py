@@ -6,11 +6,15 @@ Nothing here is tied to one trade: a product is counted in a pack unit
 with a pack size linking the two.
 """
 
+from collections import defaultdict
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from core.forms import ProductCategoryForm, ProductForm, UnitForm
 from core.models import Product, ProductCategory, Unit
@@ -32,13 +36,29 @@ def product_list(request):
     )
     if q:
         products = products.filter(Q(name__icontains=q) | Q(hsn_code__icontains=q) | Q(sku__icontains=q))
-    if category_id.isdigit():
+    if category_id == "none":
+        products = products.filter(category__isnull=True)
+    elif category_id.isdigit():
         products = products.filter(category_id=int(category_id))
+
+    # Stock in hand per product, split by pack size (25 kg and 50 kg bags).
+    from core.services.sale_service import product_stock
+
+    stock = defaultdict(list)
+    for (product_id, pack_size), quantity in product_stock(company).items():
+        if quantity:
+            stock[product_id].append((Decimal(pack_size), Decimal(quantity)))
+    products = list(products)
+    for product in products:
+        lines = sorted(stock.get(product.id, []))
+        product.stock_qty = sum((qty for _size, qty in lines), Decimal("0"))
+        product.stock_lines = lines if len(lines) > 1 or (lines and lines[0][0] != product.default_pack_size) else []
 
     return render(request, "core/product_list.html", {
         "products": products,
         "categories": ProductCategory.objects.for_company(company).filter(is_active=True),
         "category_id": category_id,
+        "uncategorised": Product.objects.for_company(company).filter(category__isnull=True).exists(),
     })
 
 
@@ -114,9 +134,25 @@ def units_and_categories(request):
                 messages.success(request, _("Category “%(name)s” added.") % {"name": category.name})
                 return redirect("units_and_categories")
 
+    products = Product.objects.for_company(company)
+    units = list(Unit.objects.for_company(company).order_by("-is_active", "name"))
+    for unit in units:
+        used = products.filter(Q(unit=unit) | Q(rate_unit=unit))
+        unit.product_count = used.count()
+        unit.active_product_count = used.filter(is_active=True).count()
+    categories = list(
+        ProductCategory.objects.for_company(company)
+        .annotate(
+            product_count=Count("products", filter=Q(products__company=company)),
+            active_product_count=Count("products", filter=Q(products__company=company, products__is_active=True)),
+        )
+        .order_by("-is_active", "name")
+    )
+
     return render(request, "core/units_categories.html", {
-        "units": Unit.objects.for_company(company).order_by("-is_active", "name"),
-        "categories": ProductCategory.objects.for_company(company).order_by("-is_active", "name"),
+        "units": units,
+        "categories": categories,
+        "uncategorised": products.filter(category__isnull=True, is_active=True).count(),
         "unit_form": unit_form,
         "category_form": category_form,
     })
@@ -127,6 +163,20 @@ def units_and_categories(request):
 def toggle_unit(request, unit_id):
     unit = tenant_object_or_404(Unit, request, unit_id)
     if request.method == "POST":
+        if unit.is_active:
+            in_use = (
+                Product.objects.for_company(unit.company)
+                .filter(Q(unit=unit) | Q(rate_unit=unit), is_active=True).count()
+            )
+            if in_use:
+                messages.error(request, ngettext(
+                    "“%(name)s” is used by %(count)d active product. Change that product's unit or "
+                    "switch the product off first.",
+                    "“%(name)s” is used by %(count)d active products. Change their unit or "
+                    "switch those products off first.",
+                    in_use,
+                ) % {"name": unit.name, "count": in_use})
+                return redirect("units_and_categories")
         unit.is_active = not unit.is_active
         unit.save(update_fields=["is_active"])
     return redirect("units_and_categories")
@@ -137,6 +187,17 @@ def toggle_unit(request, unit_id):
 def toggle_category(request, category_id):
     category = tenant_object_or_404(ProductCategory, request, category_id)
     if request.method == "POST":
+        if category.is_active:
+            in_use = Product.objects.for_company(category.company).filter(category=category, is_active=True).count()
+            if in_use:
+                messages.error(request, ngettext(
+                    "“%(name)s” has %(count)d active product. Move it to another category or "
+                    "switch it off first.",
+                    "“%(name)s” has %(count)d active products. Move them to another category or "
+                    "switch them off first.",
+                    in_use,
+                ) % {"name": category.name, "count": in_use})
+                return redirect("units_and_categories")
         category.is_active = not category.is_active
         category.save(update_fields=["is_active"])
     return redirect("units_and_categories")

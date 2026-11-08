@@ -34,16 +34,17 @@
 
     <div class="table-wrap" style="margin-top:16px;">
       <table class="table">
-        <thead><tr><th>{% translate "Unit" %}</th><th>{% translate "Short form" %}</th><th>{% translate "Decimals" %}</th><th></th></tr></thead>
+        <thead><tr><th>{% translate "Unit" %}</th><th>{% translate "Short form" %}</th><th>{% translate "Decimals" %}</th><th class="right">{% translate "Products" %}</th><th></th></tr></thead>
         <tbody>
           {% for unit in units %}
             <tr {% if not unit.is_active %}class="muted"{% endif %}>
               <td>{{ unit.name }}</td>
               <td>{{ unit.symbol }}</td>
               <td>{% if unit.allow_decimal %}✓{% else %}—{% endif %}</td>
+              <td class="right" title="{% translate 'Active products / all products using this unit' %}">{{ unit.active_product_count }}{% if unit.product_count != unit.active_product_count %} / {{ unit.product_count }}{% endif %}</td>
               <td class="right">
                 <form method="POST" action="{% url 'toggle_unit' unit.id %}">{% csrf_token %}
-                  <button class="btn btn-ghost btn-sm" type="submit">{% if unit.is_active %}{% translate "Switch off" %}{% else %}{% translate "Switch on" %}{% endif %}</button>
+                  <button class="btn btn-ghost btn-sm" type="submit" {% if unit.is_active and unit.active_product_count %}title="{% translate 'In use by active products' %}"{% endif %}>{% if unit.is_active %}{% translate "Switch off" %}{% else %}{% translate "Switch on" %}{% endif %}</button>
                 </form>
               </td>
             </tr>
@@ -75,10 +76,10 @@
           {% for category in categories %}
             <tr {% if not category.is_active %}class="muted"{% endif %}>
               <td>{{ category.name }}</td>
-              <td>{{ category.products.count }}</td>
+              <td><a href="{% url 'product_list' %}?category={{ category.id }}" title="{% translate 'Active products / all products in this category' %}">{{ category.active_product_count }}{% if category.product_count != category.active_product_count %} / {{ category.product_count }}{% endif %}</a></td>
               <td class="right">
                 <form method="POST" action="{% url 'toggle_category' category.id %}">{% csrf_token %}
-                  <button class="btn btn-ghost btn-sm" type="submit">{% if category.is_active %}{% translate "Switch off" %}{% else %}{% translate "Switch on" %}{% endif %}</button>
+                  <button class="btn btn-ghost btn-sm" type="submit" {% if category.is_active and category.active_product_count %}title="{% translate 'In use by active products' %}"{% endif %}>{% if category.is_active %}{% translate "Switch off" %}{% else %}{% translate "Switch on" %}{% endif %}</button>
                 </form>
               </td>
             </tr>
@@ -88,6 +89,11 @@
         </tbody>
       </table>
     </div>
+    {% if uncategorised %}
+      <p class="muted small" style="margin-top:8px;">⚠️ {% blocktranslate count counter=uncategorised %}{{ counter }} active product has no category.{% plural %}{{ counter }} active products have no category.{% endblocktranslate %}
+        <a href="{% url 'product_list' %}?category=none">{% translate "Fix now" %}</a></p>
+    {% endif %}
+    <p class="muted small" style="margin-top:8px;">{% translate "A unit or category used by active products cannot be switched off. The Stock report and product list group and total by these." %}</p>
   </div>
 </div>
 {% endblock %}

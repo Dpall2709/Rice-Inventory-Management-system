@@ -482,3 +482,53 @@ def summary_report(request):
         "period": {"from": start, "to": end},
         **{key: _plain(value) for key, value in kpis.items() if not isinstance(value, (list, dict))},
     })
+
+
+@api_view(["GET"])
+@permission_classes(DEFAULT)
+def stock_report(request):
+    """
+    Stock per product and pack size for a period (same figures as the web Stock page).
+
+    ?from=YYYY-MM-DD&to=YYYY-MM-DD (default: 1 April of this financial year to today)
+    &category=<id>&q=<name or SKU>&hide_zero=1
+    """
+    from core.services.periods import parse_date
+    from core.services.stock_report import financial_year_start, row_as_dict
+    from core.services.stock_report import stock_report as build_report
+    from core.utils import qty_str
+
+    params = request.query_params
+    today = timezone.localdate()
+    date_from = parse_date(params.get("from")) or financial_year_start(today)
+    date_to = parse_date(params.get("to")) or today
+    category = params.get("category") or ""
+    report = build_report(
+        request.company, date_from, date_to,
+        category=int(category) if category.isdigit() else None,
+        search=params.get("q"),
+        hide_zero=params.get("hide_zero") in ("1", "true"),
+    )
+    totals = report["totals"]
+    same_unit = totals["unit"] is not None
+    return Response({
+        "from": report["date_from"],
+        "to": report["date_to"],
+        "rows": [row_as_dict(row) for row in report["rows"]],
+        "categories": [
+            {
+                "category": group["category_id"],
+                "name": str(group["category"]),
+                "value": str(group["value"]),
+                "unit": group["unit"],
+                "closing": qty_str(group["closing"]) if group["unit"] is not None else None,
+            }
+            for group in report["groups"]
+        ],
+        "totals": {
+            "value": str(totals["value"]),
+            "unit": totals["unit"],
+            **{key: (qty_str(totals[key]) if same_unit else None)
+               for key in ("opening", "purchased", "sold", "closing")},
+        },
+    })

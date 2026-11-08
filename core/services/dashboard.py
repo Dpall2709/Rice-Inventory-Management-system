@@ -356,7 +356,7 @@ def stock_overview(company, today=None):
         cost_per_kg = _d(lot_cost_per_kg(lot, cost_cache))
         kg = Decimal(lot.bags_left) * Decimal(lot.bag_weight or 0)
         value = kg * cost_per_kg
-        key = (lot.product_id, int(lot.bag_weight or 0))
+        key = (lot.product_id, Decimal(lot.bag_weight or 0))   # same key as product_stock()
         by_key[key]["kg"] += kg
         by_key[key]["value"] += value
         lot_rows.append({"lot": lot, "kg": kg, "cost_per_kg": cost_per_kg, "value": value})

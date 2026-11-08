@@ -89,6 +89,11 @@
         <span class="menu-icon">📊</span><span>{% translate "Trade register" %}</span>
       </a>
 
+      <a class="menu-item {% if request.resolver_match.url_name == 'stock_report' %}active{% endif %}"
+         href="{% url 'stock_report' %}">
+        <span class="menu-icon">📦</span><span>{% translate "Stock" %}</span>
+      </a>
+
       <div class="menu-label">{% translate "Account" %}</div>
 
       <a class="menu-item {% if request.resolver_match.url_name == 'business_profile' %}active{% endif %}"
