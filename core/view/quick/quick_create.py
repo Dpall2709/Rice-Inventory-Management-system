@@ -25,7 +25,7 @@ CUSTOMER_FIELDS = [
 ]
 SUPPLIER_FIELDS = ["mill_name", "mobile", "gst_number", "address", "city", "state"]
 PRODUCT_FIELDS = [
-    "name", "category", "unit", "rate_unit", "default_pack_size", "hsn_code", "gst_percent",
+    "name", "category", "new_category", "unit", "rate_unit", "default_pack_size", "hsn_code", "gst_percent",
 ]
 
 

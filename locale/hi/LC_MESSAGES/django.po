@@ -8001,6 +8001,146 @@ msgstr "उत्पाद सफलतापूर्वक हटाया ग
 msgid "Invalid username or password."
 msgstr "गलत यूज़रनेम या पासवर्ड।"
 
+# Stock report, units & categories (added by hand; run makemessages to merge)
+
+msgid "Stock"
+msgstr "स्टॉक"
+
+msgid "Opening stock, what came in, what went out and what is left, for every product and pack size, valued at landed cost."
+msgstr "हर उत्पाद और पैक साइज़ का शुरुआती स्टॉक, कितना आया, कितना गया और कितना बचा - लागत मूल्य पर।"
+
+msgid "Name or SKU"
+msgstr "नाम या SKU"
+
+msgid "off"
+msgstr "बंद"
+
+msgid "Hide zero stock"
+msgstr "शून्य स्टॉक छिपाएँ"
+
+#, python-format
+msgid "closing stock on %(end)s"
+msgstr "%(end)s को बचा स्टॉक"
+
+msgid "Closing stock"
+msgstr "बचा स्टॉक"
+
+#, python-format
+msgid "opening %(opening)s %(unit)s"
+msgstr "शुरुआती %(opening)s %(unit)s"
+
+msgid "In / out in this period"
+msgstr "इस अवधि में आया / गया"
+
+msgid "Opening stock"
+msgstr "शुरुआती स्टॉक"
+
+msgid "Purchased"
+msgstr "खरीदा"
+
+msgid "Avg cost"
+msgstr "औसत लागत"
+
+msgid "Stock value"
+msgstr "स्टॉक मूल्य"
+
+#, python-format
+msgid "Subtotal - %(name)s"
+msgstr "उप-योग - %(name)s"
+
+msgid "mixed units"
+msgstr "अलग-अलग यूनिट"
+
+msgid "Quantities are not added up because products use different units."
+msgstr "उत्पादों की यूनिट अलग-अलग हैं, इसलिए मात्रा का जोड़ नहीं दिखाया गया।"
+
+msgid "Opening = bought before the start date minus sold before it. Closing = opening + purchased − sold. Value = closing quantity × pack size × average landed cost (bill rate + freight, labour and own expenses, without GST) of the lots still in stock on the end date."
+msgstr "शुरुआती = शुरू की तारीख से पहले खरीदा घटा उससे पहले बेचा। बचा = शुरुआती + खरीदा − बेचा। मूल्य = बची मात्रा × पैक साइज़ × आख़िरी तारीख पर बचे लॉट की औसत लागत (बिल रेट + भाड़ा, लेबर और अपने ख़र्च, GST के बिना)।"
+
+msgid "No stock found for these filters"
+msgstr "इन फ़िल्टरों के लिए कोई स्टॉक नहीं मिला"
+
+msgid "Stock report"
+msgstr "स्टॉक रिपोर्ट"
+
+msgid "Last financial year"
+msgstr "पिछला वित्त वर्ष"
+
+#, python-format
+msgid "%(size)s %(rate_unit)s %(unit)s"
+msgstr "%(size)s %(rate_unit)s %(unit)s"
+
+#, python-format
+msgid "%(size)s per %(unit)s"
+msgstr "%(size)s प्रति %(unit)s"
+
+msgid "…or a new category"
+msgstr "…या नई श्रेणी"
+
+msgid "Type a name to create a category here. Categories are managed in Products → Units & categories."
+msgstr "यहाँ नाम लिखकर नई श्रेणी बनाएँ। श्रेणियाँ उत्पाद → यूनिट और श्रेणियाँ में सँभाली जाती हैं।"
+
+msgid "Choose the unit you count this product in."
+msgstr "वह यूनिट चुनें जिसमें यह उत्पाद गिना जाता है।"
+
+msgid "Choose a category, or type a new one. Categories are managed in Products → Units & categories."
+msgstr "श्रेणी चुनें या नई लिखें। श्रेणियाँ उत्पाद → यूनिट और श्रेणियाँ में सँभाली जाती हैं।"
+
+msgid "You have no categories yet. Type one in “new category”, or add them in Products → Units & categories."
+msgstr "अभी कोई श्रेणी नहीं है। “नई श्रेणी” में लिखें, या उत्पाद → यूनिट और श्रेणियाँ में जोड़ें।"
+
+msgid "Edit the product and choose a category"
+msgstr "उत्पाद बदलें और श्रेणी चुनें"
+
+msgid "Active products / all products using this unit"
+msgstr "चालू उत्पाद / इस यूनिट वाले सभी उत्पाद"
+
+msgid "Active products / all products in this category"
+msgstr "चालू उत्पाद / इस श्रेणी के सभी उत्पाद"
+
+msgid "In use by active products"
+msgstr "चालू उत्पादों में इस्तेमाल हो रहा है"
+
+msgid "Fix now"
+msgstr "अभी ठीक करें"
+
+msgid "A unit or category used by active products cannot be switched off. The Stock report and product list group and total by these."
+msgstr "चालू उत्पादों में इस्तेमाल हो रही यूनिट या श्रेणी बंद नहीं की जा सकती। स्टॉक रिपोर्ट और उत्पाद सूची इन्हीं से समूह और जोड़ बनाती है।"
+
+msgid "Counted in"
+msgstr "गिनती"
+
+#, python-format
+msgid "priced per %(rate_unit)s, %(size)s %(rate_unit)s / %(unit)s"
+msgstr "दाम प्रति %(rate_unit)s, %(size)s %(rate_unit)s / %(unit)s"
+
+msgid "In stock by pack size"
+msgstr "पैक साइज़ के हिसाब से स्टॉक"
+
+#, python-format
+msgid "%(counter)s row · %(start)s to %(end)s"
+msgid_plural "%(counter)s rows · %(start)s to %(end)s"
+msgstr[0] "%(counter)s पंक्ति · %(start)s से %(end)s"
+msgstr[1] "%(counter)s पंक्तियाँ · %(start)s से %(end)s"
+
+#, python-format
+msgid "%(counter)s active product has no category."
+msgid_plural "%(counter)s active products have no category."
+msgstr[0] "%(counter)s चालू उत्पाद की कोई श्रेणी नहीं है।"
+msgstr[1] "%(counter)s चालू उत्पादों की कोई श्रेणी नहीं है।"
+
+#, python-format
+msgid "“%(name)s” is used by %(count)d active product. Change that product's unit or switch the product off first."
+msgid_plural "“%(name)s” is used by %(count)d active products. Change their unit or switch those products off first."
+msgstr[0] "“%(name)s” %(count)d चालू उत्पाद में इस्तेमाल हो रहा है। पहले उस उत्पाद की यूनिट बदलें या उसे बंद करें।"
+msgstr[1] "“%(name)s” %(count)d चालू उत्पादों में इस्तेमाल हो रहा है। पहले उनकी यूनिट बदलें या उन्हें बंद करें।"
+
+#, python-format
+msgid "“%(name)s” has %(count)d active product. Move it to another category or switch it off first."
+msgid_plural "“%(name)s” has %(count)d active products. Move them to another category or switch them off first."
+msgstr[0] "“%(name)s” में %(count)d चालू उत्पाद है। पहले उसे दूसरी श्रेणी में ले जाएँ या बंद करें।"
+msgstr[1] "“%(name)s” में %(count)d चालू उत्पाद हैं। पहले उन्हें दूसरी श्रेणी में ले जाएँ या बंद करें।"
+
 #~ msgid "Mill / Supplier"
 #~ msgstr "मिल / सप्लायर"
 
@@ -8304,9 +8444,6 @@ msgstr "गलत यूज़रनेम या पासवर्ड।"
 #~ msgid_plural "%(counter)s suppliers shown · click a name to open its ledger"
 #~ msgstr[0] "%(counter)s सप्लायर दिख रहा है · खाता खोलने के लिए नाम पर क्लिक करें"
 #~ msgstr[1] "%(counter)s सप्लायर दिख रहे हैं · खाता खोलने के लिए नाम पर क्लिक करें"
-
-#~ msgid "Purchased"
-#~ msgstr "खरीदा"
 
 #~ msgid "Advance"
 #~ msgstr "एडवांस"

@@ -201,6 +201,7 @@ class GenericTradeTests(TestCase):
     def test_quick_product_is_usable_at_once(self):
         unit = Unit.objects.get(company=self.company, name="Box")
         response = self.client.post(reverse("quick_product"), {"name": "Rusk 300g", "unit": unit.id,
+                                                               "new_category": "Rusk",
                                                                "gst_percent": "5", "default_pack_size": ""})
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()["data"]["unit"], "box")
@@ -216,6 +217,7 @@ class GenericTradeTests(TestCase):
         self.assertTrue(Unit.objects.filter(company=self.company, name="Dozen").exists())
         response = self.client.post(reverse("add_product"), {
             "name": "Eggs", "unit": Unit.objects.get(company=self.company, name="Dozen").id,
+            "category": self.company.product_categories.first().id,
             "rate_unit": "", "default_pack_size": "12", "gst_percent": "0", "is_active": "on",
         })
         self.assertEqual(response.status_code, 302)

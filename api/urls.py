@@ -15,6 +15,7 @@
     sales/lots/?product=<id>
     payments/                   list, create (money in: related_type=sale; out: purchase), delete
     reports/summary/  reports/receivables/  reports/payables/
+    reports/stock/?from=&to=&category=&q=&hide_zero=1
 """
 
 from django.urls import include, path
@@ -50,5 +51,6 @@ urlpatterns = [
     path("reports/summary/", views.summary_report, name="summary_report"),
     path("reports/receivables/", views.receivables_report, name="receivables_report"),
     path("reports/payables/", views.payables_report, name="payables_report"),
+    path("reports/stock/", views.stock_report, name="stock_report"),
     path("", include(router.urls)),
 ]

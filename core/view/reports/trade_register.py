@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.models import Broker, Customer, Mill, Sale
+from core.models import Broker, Customer, Mill, ProductCategory, Sale
 from core.services.trade_register import STATUS_LABELS, group_summary, register_excel, register_rows, register_totals
 from core.tenancy import company_of
 
@@ -36,6 +36,7 @@ def trade_register(request):
     broker_id = request.GET.get("broker", "")
     mill_id = request.GET.get("mill", "")
     status = request.GET.get("status", "")
+    category_id = request.GET.get("category", "")
 
     sales = Sale.objects.for_company(company).filter(sale_date__range=(date_from, date_to))
     if customer_id.isdigit():
@@ -44,6 +45,9 @@ def trade_register(request):
         sales = sales.filter(broker_id=int(broker_id))
     if mill_id.isdigit():
         sales = sales.filter(lots__mill_id=int(mill_id)).distinct()
+    if category_id.isdigit():
+        # Sales with at least one line of a product in this category.
+        sales = sales.filter(items__product__category_id=int(category_id)).distinct()
 
     rows = register_rows(company, sales)
     if status in STATUS_LABELS:
@@ -68,7 +72,7 @@ def trade_register(request):
         {"label": label, "from": start, "to": end, "active": (start, end) == (date_from, date_to)}
         for label, start, end in periods
     ]
-    filtered = any([customer_id, broker_id, mill_id, status]) or (date_from, date_to) != (default_from, today)
+    filtered = any([customer_id, broker_id, mill_id, status, category_id]) or (date_from, date_to) != (default_from, today)
 
     title = _("Trade register %(start)s to %(end)s") % {
         "start": date_from.strftime("%d %b %Y"), "end": date_to.strftime("%d %b %Y"),
@@ -94,6 +98,8 @@ def trade_register(request):
         "broker_id": broker_id,
         "mill_id": mill_id,
         "status": status,
+        "category_id": category_id,
+        "categories": ProductCategory.objects.for_company(company).order_by("name"),
         "statuses": STATUS_LABELS.items(),
         "customers": Customer.objects.for_company(company).order_by("customer_name"),
         "brokers": Broker.objects.for_company(company).order_by("broker_name"),
