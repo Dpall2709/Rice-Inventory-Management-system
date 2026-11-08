@@ -120,3 +120,72 @@ python manage.py test core accounts billing api --settings=<module that swaps DA
 ```
 
 The suite passes on SQLite. Production stays on PostgreSQL.
+
+---
+
+# Round 2 — rice trading rules (8 November 2026)
+
+## 8. Customer invoice is clean
+The invoice PDF prints only: product, HSN, quantity, rate, amount, GST, total,
+vehicle number and the **broker's name**. Cash discount, brokerage, freight
+settlement (advance, what the buyer pays the driver), received and balance
+are never printed. The one exception: freight that is *part of the invoice
+total* (B, C) shows as a "Freight" row, otherwise the total would not add up.
+
+The net amount after CD, brokerage and freight is on the sale page
+("Net amount to receive") and on the settlement statement PDF.
+
+## 9. Freight F — advance by seller, balance by buyer (`advance`)
+`transport_paid_by_dealer` = our advance to the driver,
+`transport_paid_by_customer` = what the buyer actually paid the driver.
+
+```
+payable by buyer   = total freight - advance
+outstanding        = payable by buyer - actually paid      (never below 0)
+buyer's share      = total            (advance recovered, default)
+                   = total - advance  ("Recover our advance" unticked)
+net receivable     = goods payable + buyer's share - paid by buyer
+```
+Outstanding freight is added to what the buyer owes, shown in red on the
+sale page and statement, and holds back earned profit until it is paid.
+Any trip with freight in the books can print an optional **transport slip**
+(`/sales/<id>/transport-invoice.pdf`; mode D still prints a transport invoice).
+
+## 10. Brokerage and CD options
+Brokerage: per bag, per quintal, per ton, % of value (per kg kept).
+CD (`Sale.cash_discount_type`, rate in `cash_discount_percent`):
+`percent` | `fixed` (rupees) | `per_ton` (× tons received).
+
+## 11. Round-off is optional
+`round_off_enabled` on every sale and purchase; new bills start from
+`Company.default_round_off` (Business profile). Off = total kept to the paisa.
+
+## 12. Purchase: editable taxable amount, schemes
+* `manual_taxable`: the taxable value from the supplier's bill. It is spread
+  over the lines by value, GST is recalculated on it (unless GST is typed
+  too), and `TaxAdjustment` records calculated vs entered taxable.
+* Free quantity: `PurchaseItem.free_bags`. **`bag_count` stores packs
+  received (paid + free)**, so stock, FIFO and reports need no change; only
+  the paid part is charged. The form and API show paid qty and free qty
+  separately.
+* `scheme_discount` — cashback / credit note: off the supplier's bill and
+  off cost. `bonus_value` — benefit outside the bill: off cost only.
+  Costing spreads both like a negative expense, so stock value and profit
+  include them.
+
+## 13. Yearly numbering
+`SAL-2026-0001`, `PUR-2026-0001`, `TRN-2026-0001`, restarting each
+financial year (April) or calendar year — `Company.numbering_year`. A
+supplier bill without its own number is filed under its PUR- number (the
+old per-supplier BILL-001 series is no longer used for new bills).
+
+## 14. Stock report, units & categories, PIN lock
+* `/stock/` with PDF and Excel: opening, purchased, sold, closing, unit,
+  category, value at landed cost (see `core/services/stock_report.py`).
+  API: `/api/v1/reports/stock/`.
+* Every product needs a unit and a category (migration 0017 put old ones in
+  "General"); a used unit/category cannot be switched off.
+* PIN lock (`accounts/pin.py`, `accounts/middleware.py`): 4-digit PIN after
+  login; closing the browser, the Lock button or idle time asks for it; 5
+  wrong tries log out. Owners manage it at `/account/security/`. Site-wide
+  switch: `PIN_LOCK_ENABLED` environment variable (default on).
