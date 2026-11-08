@@ -1,0 +1,42 @@
+{% load i18n %}{# Lock button + idle auto-lock for the top bar. Rendered only when PIN lock applies. #}
+{% if request.pin_lock.enabled and request.pin_lock.has_pin %}
+<form method="post" action="{% url 'accounts:pin_lock' %}" id="pinLockForm" style="display:inline;margin:0;">
+  {% csrf_token %}
+  <button class="icon-btn" type="submit" title="{% translate 'Lock the app now' %}" aria-label="{% translate 'Lock' %}">🔒</button>
+</form>
+{% if request.pin_lock.idle_minutes %}
+<script>
+  (function () {
+    // Lock after the company's idle minutes without any activity. While the
+    // user is active (e.g. typing a long bill) a light ping keeps the server
+    // side idle timer fresh, so the next save is not bounced to the PIN page.
+    var idleMs = {{ request.pin_lock.idle_minutes|add:0 }} * 60 * 1000;
+    var pingUrl = "{% url 'accounts:pin_ping' %}";
+    var lastActivity = Date.now(), lastPing = Date.now(), locking = false;
+
+    function lockNow() {
+      if (locking) return;
+      locking = true;
+      var form = document.getElementById("pinLockForm");
+      if (form) form.submit();
+    }
+    function activity() {
+      lastActivity = Date.now();
+      if (Date.now() - lastPing > 60 * 1000) {
+        lastPing = Date.now();
+        fetch(pingUrl, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } })
+          .then(function (r) { return r.json(); })
+          .then(function (data) { if (data && data.locked) window.location.reload(); })
+          .catch(function () {});
+      }
+    }
+    ["mousemove", "mousedown", "keydown", "touchstart", "scroll", "wheel"].forEach(function (name) {
+      window.addEventListener(name, activity, { passive: true });
+    });
+    setInterval(function () {
+      if (Date.now() - lastActivity >= idleMs) lockNow();
+    }, 15000);
+  })();
+</script>
+{% endif %}
+{% endif %}

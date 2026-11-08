@@ -482,3 +482,87 @@ def summary_report(request):
         "period": {"from": start, "to": end},
         **{key: _plain(value) for key, value in kpis.items() if not isinstance(value, (list, dict))},
     })
+
+
+# --------------------------------------------------------------------------
+# Security PIN (same PIN and limits as the website - see accounts/pin.py).
+# Not blocked by an expired subscription: unlocking is not "saving".
+# --------------------------------------------------------------------------
+
+from rest_framework import permissions as drf_permissions  # noqa: E402
+
+from .permissions import HasCompany  # noqa: E402
+
+PIN_PERMISSIONS = [drf_permissions.IsAuthenticated, HasCompany]
+
+
+def _pin_from(request, field="pin"):
+    from accounts.forms import PIN_RE
+
+    value = str(request.data.get(field) or "").strip()
+    return value if PIN_RE.match(value) else None
+
+
+@api_view(["GET"])
+@permission_classes(PIN_PERMISSIONS)
+def pin_status(request):
+    """{has_pin, pin_lock_enabled, idle_lock_minutes} - lets the app decide when to ask."""
+    from accounts import pin
+
+    security = pin.security_for(request.company)
+    return Response({
+        "has_pin": pin.has_pin(request.user),
+        "pin_lock_enabled": security.pin_lock_enabled,
+        "idle_lock_minutes": security.idle_lock_minutes,
+    })
+
+
+@api_view(["POST"])
+@permission_classes(PIN_PERMISSIONS)
+def pin_set(request):
+    """{pin} the first time; changing an existing PIN also needs {current_pin} or {password}."""
+    from django.contrib.auth.hashers import check_password
+
+    from accounts import pin
+
+    new_pin = _pin_from(request)
+    if new_pin is None:
+        return Response({"ok": False, "detail": "The PIN must be exactly 4 digits."},
+                        status=status.HTTP_400_BAD_REQUEST)
+
+    existing = pin.pin_of(request.user)
+    if existing is not None:
+        current = str(request.data.get("current_pin") or "")
+        password = str(request.data.get("password") or "")
+        proven = (current and check_password(current, existing.pin_hash)) or (
+            password and request.user.check_password(password)
+        )
+        if not proven:
+            return Response({"ok": False, "detail": "Send your current PIN or password to change the PIN."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+    pin.set_pin(request.user, new_pin)
+    return Response({"ok": True})
+
+
+@api_view(["POST"])
+@permission_classes(PIN_PERMISSIONS)
+def pin_verify(request):
+    """{pin} -> {ok: true}, or 400 with attempts_left. After 5 wrong PINs: 403, log in again."""
+    from accounts import pin
+
+    if not pin.has_pin(request.user):
+        return Response({"ok": False, "detail": "No PIN is set.", "pin_required": True},
+                        status=status.HTTP_400_BAD_REQUEST)
+
+    ok, left = pin.verify_pin(request.user, _pin_from(request))
+    if ok:
+        return Response({"ok": True})
+    if left <= 0:
+        return Response(
+            {"ok": False, "attempts_left": 0, "logout": True,
+             "detail": "Too many wrong PINs. Log in with your password to continue."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return Response({"ok": False, "attempts_left": left, "detail": "Wrong PIN."},
+                    status=status.HTTP_400_BAD_REQUEST)

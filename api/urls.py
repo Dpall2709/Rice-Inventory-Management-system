@@ -15,6 +15,9 @@
     sales/lots/?product=<id>
     payments/                   list, create (money in: related_type=sale; out: purchase), delete
     reports/summary/  reports/receivables/  reports/payables/
+    GET  pin/                   {has_pin, pin_lock_enabled, idle_lock_minutes}
+    POST pin/set/               {pin[, current_pin | password]}
+    POST pin/verify/            {pin} -> {ok} / 400 {attempts_left} / 403 after 5 wrong
 """
 
 from django.urls import include, path
@@ -50,5 +53,8 @@ urlpatterns = [
     path("reports/summary/", views.summary_report, name="summary_report"),
     path("reports/receivables/", views.receivables_report, name="receivables_report"),
     path("reports/payables/", views.payables_report, name="payables_report"),
+    path("pin/", views.pin_status, name="pin_status"),
+    path("pin/set/", views.pin_set, name="pin_set"),
+    path("pin/verify/", views.pin_verify, name="pin_verify"),
     path("", include(router.urls)),
 ]

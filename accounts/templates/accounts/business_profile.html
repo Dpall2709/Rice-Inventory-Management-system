@@ -158,6 +158,13 @@
       <div class="meter-done" id="meter-done" {% if not status.complete %}hidden{% endif %}>✓ {% translate "Everything your invoice needs is filled in." %}</div>
     </div>
 
+    {% if request.user_profile.role == "owner" or request.user.is_superuser %}
+      <a class="card" href="{% url 'accounts:security' %}" style="margin:0;display:block;text-decoration:none;">
+        <strong>🛡 {% translate "Security & PIN lock" %} →</strong>
+        <div class="muted" style="font-size:12.5px;">{% translate "PIN lock, auto-lock time, reset a user's PIN." %}</div>
+      </a>
+    {% endif %}
+
     <div class="inv-preview" aria-label="{% translate 'Invoice header preview' %}">
       <div class="inv-label">{% translate "Invoice preview" %}</div>
       <div class="inv-head">

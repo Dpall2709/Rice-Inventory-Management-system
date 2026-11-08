@@ -14,9 +14,9 @@ from billing.models import Plan
 from billing.services import start_trial
 from core.models import Company, UserProfile
 
-from . import services
+from . import pin, services
 from .forms import BusinessProfileForm, SignupForm
-from .models import AccountSecurity, EmailOTP, PendingSignup
+from .models import AccountSecurity, EmailOTP, PendingSignup, UserPin
 from .validators import gstin_check_digit, normalize_username, username_problem
 
 PASSWORD = "TestPass#2026"
@@ -645,3 +645,363 @@ class CheckoutGateTests(CacheClearingTestCase):
         Company.objects.filter(pk=self.company.pk).update(**COMPLETE_PROFILE)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
+
+
+# ==========================================================================
+# Security PIN lock
+# ==========================================================================
+
+class PinLockTests(CacheClearingTestCase):
+    """
+    Real logins go through the login page (so the middleware sees them).
+    `client.login()` sessions are "internal" and never locked - that is what
+    keeps every other test in the project unaffected.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.company, self.owner = make_company("Pin Rice", "pin.owner", mobile="9822233344")
+        self.staff = User.objects.create_user(username="pin.staff", password=PASSWORD)
+        UserProfile.objects.create(user=self.staff, company=self.company, role="staff", phone="9822233345")
+        self.manager = User.objects.create_user(username="pin.manager", password=PASSWORD)
+        UserProfile.objects.create(user=self.manager, company=self.company, role="manager", phone="9822233346")
+        self.home = reverse("dashboard")
+        self.unlock_home = reverse("accounts:pin_unlock") + "?next=%2F"
+
+    # -- helpers ------------------------------------------------------------
+
+    def real_login(self, username="pin.owner", remember="on"):
+        response = self.client.post(
+            reverse("accounts:login"), {"username": username, "password": PASSWORD, "remember": remember}
+        )
+        self.assertEqual(response.status_code, 302)
+        return response
+
+    def give_pin(self, user, raw="4826"):
+        pin.set_pin(user, raw)
+
+    def close_browser(self):
+        """The browser-session cookie disappears; the persistent session stays."""
+        self.client.cookies.pop(pin.COOKIE_NAME, None)
+
+    def pin_row(self, user):
+        return UserPin.objects.get(user=user)
+
+    def age_session(self, minutes):
+        session = self.client.session
+        state = dict(session[pin.SESSION_KEY])
+        state["seen"] -= minutes * 60
+        session[pin.SESSION_KEY] = state
+        session.save()
+
+    # -- first PIN ----------------------------------------------------------
+
+    def test_user_without_pin_must_create_one(self):
+        self.real_login()
+        response = self.client.get(self.home)
+        self.assertRedirects(response, reverse("accounts:pin_setup") + "?next=%2F", fetch_redirect_response=False)
+
+        page = self.client.get(reverse("accounts:pin_setup"))
+        self.assertContains(page, 'inputmode="numeric"')
+        self.assertContains(page, 'maxlength="4"')
+        self.assertContains(page, 'autocomplete="off"')
+
+        bad = self.client.post(reverse("accounts:pin_setup"), {"pin": "12a4", "pin_confirm": "12a4"})
+        self.assertContains(bad, "exactly 4 digits")
+        mismatch = self.client.post(reverse("accounts:pin_setup"), {"pin": "4826", "pin_confirm": "4827"})
+        self.assertContains(mismatch, "do not match")
+        self.assertFalse(UserPin.objects.filter(user=self.owner).exists())
+
+        done = self.client.post(reverse("accounts:pin_setup"), {"pin": "4826", "pin_confirm": "4826", "next": "/"})
+        self.assertRedirects(done, self.home, fetch_redirect_response=False)
+        self.assertNotIn("4826", self.pin_row(self.owner).pin_hash)
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+
+    def test_business_profile_opens_before_the_pin_is_chosen(self):
+        # First stop after sign-up.
+        self.real_login()
+        self.assertEqual(self.client.get(reverse("accounts:business_profile")).status_code, 200)
+
+    def test_password_login_counts_as_unlocked(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+
+    # -- browser closed / unlock -------------------------------------------
+
+    def test_reopened_browser_asks_for_pin(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+
+        self.close_browser()
+        self.assertRedirects(self.client.get(self.home), self.unlock_home, fetch_redirect_response=False)
+
+        page = self.client.get(self.unlock_home)
+        self.assertContains(page, "Forgot PIN?")
+
+        wrong = self.client.post(reverse("accounts:pin_unlock"), {"pin": "0000", "next": "/"})
+        self.assertContains(wrong, "4 attempts left")
+
+        right = self.client.post(reverse("accounts:pin_unlock"), {"pin": "4826", "next": "/"})
+        self.assertRedirects(right, self.home, fetch_redirect_response=False)
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+        self.assertEqual(self.pin_row(self.owner).failed_attempts, 0)
+
+    def test_unlock_cookie_is_a_browser_session_cookie(self):
+        self.give_pin(self.owner)
+        response = self.real_login()
+        morsel = response.cookies[pin.COOKIE_NAME]
+        self.assertEqual(morsel["max-age"], "")
+        self.assertEqual(morsel["expires"], "")
+        self.assertTrue(morsel["httponly"])
+
+    def test_forged_or_stale_cookie_does_not_unlock(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        old_cookie = self.client.cookies[pin.COOKIE_NAME].value
+
+        self.client.post(reverse("accounts:pin_lock"))
+        self.client.cookies[pin.COOKIE_NAME] = old_cookie  # replay the old one
+        self.assertRedirects(self.client.get(self.home), self.unlock_home, fetch_redirect_response=False)
+
+        self.client.cookies[pin.COOKIE_NAME] = "made-up"
+        self.assertRedirects(self.client.get(self.home), self.unlock_home, fetch_redirect_response=False)
+
+    def test_five_wrong_pins_log_the_user_out(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        self.close_browser()
+
+        for _attempt in range(4):
+            response = self.client.post(reverse("accounts:pin_unlock"), {"pin": "1111"})
+            self.assertEqual(response.status_code, 200)
+        response = self.client.post(reverse("accounts:pin_unlock"), {"pin": "1111"}, follow=True)
+        self.assertRedirects(response, reverse("login"))
+        self.assertContains(response, "Too many wrong PINs")
+
+        self.assertEqual(self.pin_row(self.owner).failed_attempts, 0)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual(self.client.get(self.home).status_code, 302)
+
+    def test_forgot_pin_logs_out(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        self.close_browser()
+        response = self.client.post(reverse("accounts:pin_forgot"))
+        self.assertRedirects(response, reverse("login"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_reopened_browser_without_a_pin_needs_the_password(self):
+        self.real_login()
+        self.close_browser()
+        self.assertRedirects(self.client.get(self.home), reverse("login"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    # -- idle and lock now --------------------------------------------------
+
+    def test_idle_timeout_locks(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        self.client.get(self.home)
+
+        self.age_session(14)
+        self.assertEqual(self.client.get(self.home).status_code, 200)  # within 15 minutes
+
+        self.age_session(16)
+        self.assertRedirects(self.client.get(self.home), self.unlock_home, fetch_redirect_response=False)
+
+    def test_idle_zero_means_never(self):
+        security = pin.security_for(self.company)
+        security.idle_lock_minutes = 0
+        security.save()
+        self.give_pin(self.owner)
+        self.real_login()
+        self.age_session(600)
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+
+    def test_ping_keeps_an_active_page_unlocked(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        self.age_session(10)
+        self.assertEqual(self.client.get(reverse("accounts:pin_ping")).json(), {"locked": False})
+        self.age_session(10)  # 10 minutes since the ping, 20 since the page
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+
+    def test_lock_now(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        self.assertContains(self.client.get(self.home), reverse("accounts:pin_lock"))
+
+        response = self.client.post(reverse("accounts:pin_lock"))
+        self.assertRedirects(response, reverse("accounts:pin_unlock"), fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(self.home), self.unlock_home, fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse("accounts:pin_ping")).json(), {"locked": True})
+
+    # -- change PIN ---------------------------------------------------------
+
+    def test_change_pin_needs_current_pin_or_password(self):
+        from django.contrib.auth.hashers import check_password
+
+        self.give_pin(self.owner)
+        self.real_login()
+        url = reverse("accounts:pin_change")
+
+        wrong = self.client.post(url, {"current": "9999", "pin": "1357", "pin_confirm": "1357"})
+        self.assertContains(wrong, "not your current PIN or password")
+
+        by_pin = self.client.post(url, {"current": "4826", "pin": "1357", "pin_confirm": "1357"})
+        self.assertEqual(by_pin.status_code, 302)
+        self.assertTrue(check_password("1357", self.pin_row(self.owner).pin_hash))
+
+        by_password = self.client.post(url, {"current": PASSWORD, "pin": "2468", "pin_confirm": "2468"})
+        self.assertEqual(by_password.status_code, 302)
+        self.assertTrue(check_password("2468", self.pin_row(self.owner).pin_hash))
+
+    # -- owner page ---------------------------------------------------------
+
+    def test_owner_can_reset_a_pin_and_change_settings(self):
+        self.give_pin(self.owner)
+        self.give_pin(self.staff, "5555")
+        self.real_login()
+        url = reverse("accounts:security")
+
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "pin.staff")
+        self.assertContains(page, "pin.manager")
+
+        response = self.client.post(url, {"action": "reset_pin", "user_id": self.staff.pk})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.assertFalse(UserPin.objects.filter(user=self.staff).exists())
+
+        response = self.client.post(url, {"action": "settings", "idle_lock_minutes": "5"})  # unticked = off
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        security = pin.security_for(self.company)
+        self.assertFalse(security.pin_lock_enabled)
+        self.assertEqual(security.idle_lock_minutes, 5)
+
+        too_long = self.client.post(
+            url, {"action": "settings", "pin_lock_enabled": "on", "idle_lock_minutes": "5000"}
+        )
+        self.assertEqual(too_long.status_code, 200)
+
+    def test_owner_cannot_reset_another_companys_user(self):
+        _other_company, outsider = make_company("Other Rice", "other.owner", mobile="9833344455")
+        self.give_pin(outsider)
+        self.give_pin(self.owner)
+        self.real_login()
+        response = self.client.post(reverse("accounts:security"), {"action": "reset_pin", "user_id": outsider.pk})
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(UserPin.objects.filter(user=outsider).exists())
+
+    def test_reset_user_chooses_a_new_pin(self):
+        self.give_pin(self.staff, "5555")
+        self.real_login("pin.staff")
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+
+        pin.reset_pin(self.staff)
+        self.assertRedirects(
+            self.client.get(self.home), reverse("accounts:pin_setup") + "?next=%2F", fetch_redirect_response=False
+        )
+
+    def test_non_owner_is_forbidden(self):
+        for user in (self.manager, self.staff):
+            self.client.logout()
+            self.give_pin(user)
+            self.real_login(user.username)
+            self.assertEqual(self.client.get(reverse("accounts:security")).status_code, 403)
+            response = self.client.post(
+                reverse("accounts:security"), {"action": "reset_pin", "user_id": self.owner.pk}
+            )
+            self.assertEqual(response.status_code, 403)
+
+    # -- switched off, exemptions, other logins -----------------------------
+
+    def test_disabled_lock_never_redirects(self):
+        security = pin.security_for(self.company)
+        security.pin_lock_enabled = False
+        security.save()
+
+        self.real_login()
+        self.assertEqual(self.client.get(self.home).status_code, 200)  # no PIN, no setup page
+        self.close_browser()
+        page = self.client.get(self.home)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, reverse("accounts:pin_lock"))
+
+    @override_settings(PIN_LOCK_ENABLED=False)
+    def test_site_wide_switch(self):
+        self.real_login()
+        self.close_browser()
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+
+    def test_api_with_token_is_exempt(self):
+        # The phone app (JWT) never needs the web PIN lock, even with no PIN set.
+        token = self.client.post(reverse("api:token"), {"username": "pin.owner", "password": PASSWORD})
+        self.assertEqual(token.status_code, 200)
+        response = self.client.get(reverse("api:me"), HTTP_AUTHORIZATION="Bearer " + token.json()["access"])
+        self.assertEqual(response.status_code, 200)
+
+    def test_api_through_a_locked_browser_session_is_refused(self):
+        self.give_pin(self.owner)
+        self.real_login()
+        self.assertEqual(self.client.get(reverse("api:me")).status_code, 200)  # unlocked: fine
+        self.close_browser()
+        response = self.client.get(reverse("api:me"))
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(response.json()["pin_locked"])
+
+    def test_internal_login_is_not_locked(self):
+        # client.login()/force_login() never went through the web stack.
+        self.client.login(username="pin.owner", password=PASSWORD)
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(self.home).status_code, 200)
+
+    def test_session_from_before_pin_lock_logs_in_again(self):
+        self.client.login(username="pin.owner", password=PASSWORD)
+        session = self.client.session
+        del session[pin.SESSION_KEY]
+        session.save()
+        self.assertRedirects(self.client.get(self.home), reverse("login"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_defaults_lock_on_with_15_minutes(self):
+        security = pin.security_for(self.company)
+        self.assertTrue(security.pin_lock_enabled)
+        self.assertEqual(security.idle_lock_minutes, 15)
+
+
+class PinApiTests(CacheClearingTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.company, self.user = make_company("Api Pin Rice", "api.pin", mobile="9844455566")
+        self.client.force_login(self.user)
+
+    def post(self, name, data):
+        return self.client.post(reverse(name), data, content_type="application/json")
+
+    def test_status_set_and_verify(self):
+        self.assertFalse(self.client.get(reverse("api:pin_status")).json()["has_pin"])
+
+        self.assertEqual(self.post("api:pin_set", {"pin": "12"}).status_code, 400)
+        self.assertEqual(self.post("api:pin_set", {"pin": "4826"}).json(), {"ok": True})
+
+        # Changing needs the current PIN or the password.
+        self.assertEqual(self.post("api:pin_set", {"pin": "1111"}).status_code, 400)
+        self.assertEqual(self.post("api:pin_set", {"pin": "1111", "current_pin": "4826"}).status_code, 200)
+
+        self.assertEqual(self.post("api:pin_verify", {"pin": "1111"}).json(), {"ok": True})
+        wrong = self.post("api:pin_verify", {"pin": "2222"})
+        self.assertEqual(wrong.status_code, 400)
+        self.assertEqual(wrong.json()["attempts_left"], 4)
+
+    def test_five_wrong_pins_force_a_new_login(self):
+        pin.set_pin(self.user, "4826")
+        for _attempt in range(4):
+            self.post("api:pin_verify", {"pin": "0000"})
+        last = self.post("api:pin_verify", {"pin": "0000"})
+        self.assertEqual(last.status_code, 403)
+        self.assertTrue(last.json()["logout"])

@@ -106,6 +106,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.CompanyMiddleware',
+    # Security PIN lock. Needs request.company; runs before the subscription
+    # check so a locked screen shows nothing else.
+    'accounts.middleware.PinLockMiddleware',
     # Must come after CompanyMiddleware: it needs request.company.
     'billing.middleware.SubscriptionMiddleware',
 ]
@@ -330,6 +333,9 @@ ACCOUNTS_LOGIN_WINDOW_SECONDS = 15 * 60  # ... within this window
 ACCOUNTS_LOGIN_BLOCK_SECONDS = 15 * 60   # then blocked this long
 # "Keep me signed in": sliding session of this length. Unticked = until the
 # browser closes.
+# Security PIN lock (accounts/pin.py). Master switch for the whole site; each
+# company owner can also switch it off or change the idle minutes.
+PIN_LOCK_ENABLED = env_bool("PIN_LOCK_ENABLED", True)
 ACCOUNTS_REMEMBER_ME_SECONDS = int(os.getenv("ACCOUNTS_REMEMBER_ME_SECONDS", str(30 * 24 * 60 * 60)))
 
 LOGGING = {
