@@ -1,11 +1,11 @@
-"""Mill / Supplier -> Add purchase bill -> bill history, with per-supplier bill numbers."""
+"""Mill / Supplier -> Add purchase bill -> bill history, with yearly PUR- numbers."""
 
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Mill, Product, Purchase
-from core.services.invoice_number import next_supplier_bill_no
+from core.services.invoice_number import next_supplier_bill_no, number_year
 from core.tests import make_company
 
 
@@ -16,7 +16,7 @@ class SupplierBillTests(TestCase):
         self.client.login(username="phi_user", password="TestPass#2026")
         self.mill_a = Mill.objects.create(company=self.company, mill_name="Supplier A", mobile="9876543210")
         self.mill_b = Mill.objects.create(company=self.company, mill_name="Supplier B", mobile="9876543211")
-        self.product = Product.objects.create(company=self.company, rice_name="Katarni", gst_percent=5)
+        self.product = Product.objects.create(company=self.company, name="Katarni", gst_percent=5)
 
     def bill(self, mill, invoice_no="", **extra):
         data = {
@@ -33,13 +33,17 @@ class SupplierBillTests(TestCase):
         data.update(extra)
         return data
 
-    def test_each_supplier_has_its_own_series(self):
+    def test_bill_without_a_number_gets_the_yearly_pur_number(self):
         for mill in (self.mill_a, self.mill_a, self.mill_b, self.mill_a, self.mill_b):
             self.client.post(reverse("add_purchase"), self.bill(mill))
+        year = number_year(self.company, timezone.localdate())
         numbers_a = list(Purchase.objects.filter(mill=self.mill_a).order_by("id").values_list("invoice_no", flat=True))
         numbers_b = list(Purchase.objects.filter(mill=self.mill_b).order_by("id").values_list("invoice_no", flat=True))
-        self.assertEqual(numbers_a, ["BILL-001", "BILL-002", "BILL-003"])
-        self.assertEqual(numbers_b, ["BILL-001", "BILL-002"])
+        # One series across all suppliers, so a number never repeats in the year.
+        self.assertEqual(numbers_a, [f"PUR-{year}-0001", f"PUR-{year}-0002", f"PUR-{year}-0004"])
+        self.assertEqual(numbers_b, [f"PUR-{year}-0003", f"PUR-{year}-0005"])
+        refs = list(Purchase.objects.order_by("id").values_list("purchase_ref", flat=True))
+        self.assertEqual(refs, [f"PUR-{year}-000{n}" for n in range(1, 6)])
 
     def test_typed_bill_number_is_kept_and_skipped_by_the_series(self):
         self.client.post(reverse("add_purchase"), self.bill(self.mill_a, invoice_no="BILL-001"))
@@ -75,7 +79,7 @@ class SupplierBillTests(TestCase):
         page = self.client.get(reverse("mill_report_detail", args=[self.mill_a.id]))
         self.assertContains(page, f"{reverse('add_purchase')}?mill={self.mill_a.id}")
         self.assertContains(page, "Bill history")
-        self.assertContains(page, "BILL-001")
+        self.assertContains(page, f"PUR-{number_year(self.company, timezone.localdate())}-0001")
 
     def test_back_link_goes_one_level_up_and_not_on_dashboard(self):
         page = self.client.get(reverse("mill_report_detail", args=[self.mill_a.id]))

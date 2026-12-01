@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from core.models import Company
 
 from . import services
+from .models import CompanySecurity, UserPin
 from .validators import (
     GSTIN_RE,
     IFSC_RE,
@@ -232,6 +233,7 @@ class BusinessProfileForm(forms.ModelForm):
             "bank_account_name", "bank_account_no", "bank_ifsc", "bank_name",
             "bank_branch", "upi_id",
             "invoice_prefix", "invoice_terms", "default_margin_percent", "default_loading_rate_per_kg",
+            "industry", "default_freight_mode", "numbering_year", "default_round_off",
         ]
         labels = {
             "company_name": _("Business name"),
@@ -254,16 +256,24 @@ class BusinessProfileForm(forms.ModelForm):
             "invoice_terms": _("Terms printed on invoice"),
             "default_margin_percent": _("Default margin %"),
             "default_loading_rate_per_kg": _("Loading charge per kg (₹)"),
+            "industry": _("Type of business"),
+            "default_freight_mode": _("Usual freight arrangement"),
+            "numbering_year": _("Invoice numbers restart every"),
+            "default_round_off": _("Round invoice and bill totals to whole rupees"),
         }
         help_texts = {
             "gst_number": _("Optional. Filling it sets your state and PAN automatically."),
             "pan_number": _("Optional. Format: ABCDE1234F"),
             "logo": _("PNG, JPG or WEBP, up to 2 MB."),
             "upi_id": _("Optional, e.g. sharmarice@okicici. Printed with a QR on invoices."),
-            "invoice_prefix": _("2-6 capital letters or digits, e.g. SRT gives SRT-20260927-0001."),
+            "invoice_prefix": _("2-6 capital letters or digits, e.g. SRT gives SRT-2026-0001."),
             "invoice_terms": _("For example: Goods once sold will not be taken back."),
             "default_margin_percent": _("Used to suggest a selling price from your cost."),
             "default_loading_rate_per_kg": _("e.g. 0.10 - each truck's loading charge is filled as weight × this rate."),
+            "industry": _("Only used to suggest starting categories. Every feature works for every business."),
+            "default_freight_mode": _("New sales start with this; it can be changed on each sale."),
+            "numbering_year": _("Sales: PREFIX-2026-0001; purchases: PUR-2026-0001. The financial year runs April to March and is named by the year it starts."),
+            "default_round_off": _("New sales and purchases start with this; switch it off on any one bill."),
             "bank_ifsc": _("11 characters, e.g. SBIN0001234. Printed on the invoice."),
         }
         widgets = {
@@ -302,6 +312,18 @@ class BusinessProfileForm(forms.ModelForm):
             )
 
         self.fields["default_loading_rate_per_kg"].required = False
+
+        from core.models import Sale
+
+        self.fields["default_freight_mode"] = forms.ChoiceField(
+            choices=Sale.FREIGHT_CHOICES, required=False,
+            label=self.Meta.labels["default_freight_mode"],
+            help_text=self.Meta.help_texts["default_freight_mode"],
+            initial=self.instance.default_freight_mode,
+        )
+        self.fields["industry"].required = False
+        self.fields["numbering_year"].required = False
+        self.fields["default_round_off"].required = False
 
         if read_only:
             for field in self.fields.values():
@@ -444,3 +466,112 @@ class BusinessProfileForm(forms.ModelForm):
             self.instance.state = self.cleaned_data["state"] or ""
         if "pan_number" in self.cleaned_data:
             self.instance.pan_number = self.cleaned_data["pan_number"] or ""
+
+    def clean_default_freight_mode(self):
+        return self.cleaned_data.get("default_freight_mode") or "us"
+
+    def clean_numbering_year(self):
+        return self.cleaned_data.get("numbering_year") or self.instance.numbering_year or "fy"
+
+    def clean_industry(self):
+        return self.cleaned_data.get("industry") or self.instance.industry or "general"
+
+
+# ==========================================================================
+# Security PIN
+# ==========================================================================
+
+PIN_RE = re.compile(r"^[0-9]{4}$")
+
+
+def _pin_widget(autofocus=False):
+    attrs = {
+        "class": "input pin-input",
+        "inputmode": "numeric",
+        "pattern": "[0-9]{4}",
+        "maxlength": "4",
+        "minlength": "4",
+        "autocomplete": "off",
+        "placeholder": "••••",
+    }
+    if autofocus:
+        attrs["autofocus"] = True
+    return forms.PasswordInput(attrs=attrs)
+
+
+def clean_pin_value(value):
+    value = (value or "").strip()
+    if not PIN_RE.match(value):
+        raise forms.ValidationError(_("The PIN must be exactly 4 digits."))
+    return value
+
+
+class PinUnlockForm(forms.Form):
+    pin = forms.CharField(label=_("PIN"), widget=_pin_widget(autofocus=True))
+
+    def clean_pin(self):
+        return clean_pin_value(self.cleaned_data.get("pin"))
+
+
+class PinSetupForm(forms.Form):
+    pin = forms.CharField(label=_("New 4-digit PIN"), widget=_pin_widget(autofocus=True))
+    pin_confirm = forms.CharField(label=_("Enter the PIN again"), widget=_pin_widget())
+
+    def clean_pin(self):
+        return clean_pin_value(self.cleaned_data.get("pin"))
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("pin") and cleaned.get("pin_confirm") != cleaned.get("pin"):
+            self.add_error("pin_confirm", _("The two PINs do not match."))
+        return cleaned
+
+
+class PinChangeForm(PinSetupForm):
+    """A new PIN, proven with the current PIN or the account password."""
+
+    current = forms.CharField(
+        label=_("Current PIN or password"),
+        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "current-password"}),
+    )
+
+    field_order = ["current", "pin", "pin_confirm"]
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+        # Widgets are shared between instances: copy before changing them.
+        self.fields["pin"].widget = _pin_widget()
+        self.fields["current"].widget.attrs = dict(self.fields["current"].widget.attrs, autofocus=True)
+
+    def clean_current(self):
+        from django.contrib.auth.hashers import check_password
+
+        value = self.cleaned_data.get("current") or ""
+        record = UserPin.objects.filter(user=self.user).first()
+        if record is not None and PIN_RE.match(value) and check_password(value, record.pin_hash):
+            return value
+        if self.user is not None and self.user.check_password(value):
+            return value
+        raise forms.ValidationError(_("That is not your current PIN or password."))
+
+
+class CompanySecurityForm(forms.ModelForm):
+    class Meta:
+        model = CompanySecurity
+        fields = ["pin_lock_enabled", "idle_lock_minutes"]
+        help_texts = {
+            "pin_lock_enabled": _("Ask for the PIN when the app is reopened, after inactivity and on Lock."),
+            "idle_lock_minutes": _("Lock the screen after this many minutes without activity. 0 = never."),
+        }
+        widgets = {
+            "idle_lock_minutes": forms.NumberInput(
+                attrs={"class": "input", "min": 0, "max": 1440, "inputmode": "numeric"}
+            ),
+        }
+
+    def clean_idle_lock_minutes(self):
+        value = self.cleaned_data.get("idle_lock_minutes") or 0
+        if value > 1440:
+            raise forms.ValidationError(_("Choose at most 1440 minutes (24 hours)."))
+        return value

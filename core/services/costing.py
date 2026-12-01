@@ -8,7 +8,9 @@ on the bill rate alone is how a trader works all season and still loses money.
     landed cost = taxable goods value
                 + freight/labour the mill charged
                 + every expense you paid yourself
-    cost per kg = landed cost / total kg
+                - scheme discount / cashback and any other bonus
+    cost per kg = landed cost / total kg      (free packs count in the kg,
+                                               so they lower the cost per kg)
 
 GST is deliberately left out of the cost when the bill has GST: a registered
 buyer claims it back as input credit, so counting it as cost would overstate
@@ -33,8 +35,9 @@ def purchase_costing(purchase, margin_percent=None):
     goods = Decimal(purchase.taxable_amount or 0)
     mill_charges = Decimal(purchase.freight_charge or 0) + Decimal(purchase.labour_charge or 0)
     own_expenses = Decimal(purchase.own_expense_total or 0)
+    scheme = Decimal(purchase.scheme_discount or 0) + Decimal(purchase.bonus_value or 0)
 
-    landed_cost = goods + mill_charges + own_expenses
+    landed_cost = goods + mill_charges + own_expenses - scheme
 
     total_kg = Decimal(purchase.total_kg or 0)
     total_bags = Decimal(purchase.total_bags or 0)
@@ -55,10 +58,11 @@ def purchase_costing(purchase, margin_percent=None):
         "goods": _round(goods),
         "mill_charges": _round(mill_charges),
         "own_expenses": _round(own_expenses),
+        "scheme_benefit": _round(scheme),
         "landed_cost": _round(landed_cost),
 
         "total_kg": _round(total_kg),
-        "total_bags": int(total_bags),
+        "total_bags": total_bags,
 
         "bill_rate_per_kg": _round(bill_rate_per_kg),
         "cost_per_kg": _round(cost_per_kg),
@@ -88,6 +92,8 @@ def line_costing(purchase, margin_percent=None):
         Decimal(purchase.freight_charge or 0)
         + Decimal(purchase.labour_charge or 0)
         + Decimal(purchase.own_expense_total or 0)
+        - Decimal(purchase.scheme_discount or 0)
+        - Decimal(purchase.bonus_value or 0)
     )
 
     if margin_percent is None:

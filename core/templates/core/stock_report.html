@@ -1,0 +1,166 @@
+{% extends 'core/base.html' %}
+{% load i18n form_tags %}
+{% block page_title %}{% translate "Stock" %}{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'dashboard' %}">{% translate "Dashboard" %}</a> › <span>{% translate "Stock" %}</span></div>
+    <h1>📦 {% translate "Stock" %}</h1>
+    <p class="muted">{% translate "Opening stock, what came in, what went out and what is left, for every product and pack size, valued at landed cost." %}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{% url 'stock_report_pdf' %}?{{ export_query }}" target="_blank" rel="noopener">📄 {% translate "Download PDF" %}</a>
+    <a class="btn btn-outline" href="?{{ excel_query }}">⬇️ {% translate "Download Excel" %}</a>
+  </div>
+</div>
+
+<!-- ===================== FILTERS ===================== -->
+<div class="card register-filters">
+  <form class="filter-bar" method="GET" data-no-loading data-filter-form>
+    <div class="period-chips" role="group" aria-label="{% translate 'Period' %}">
+      {% for p in periods %}
+        <a class="chip {% if p.active %}active{% endif %}" href="?from={{ p.from|date:'Y-m-d' }}&to={{ p.to|date:'Y-m-d' }}"
+           data-period-from="{{ p.from|date:'Y-m-d' }}" data-period-to="{{ p.to|date:'Y-m-d' }}">{{ p.label }}</a>
+      {% endfor %}
+    </div>
+    <div class="filter-grid">
+      <label class="filter-field"><span>{% translate "From" %}</span>
+        <input class="input" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}"></label>
+      <label class="filter-field"><span>{% translate "To" %}</span>
+        <input class="input" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}"></label>
+      <label class="filter-field"><span>{% translate "Category" %}</span>
+        <select class="select" name="category">
+          <option value="">{% translate "All categories" %}</option>
+          {% for c in categories %}<option value="{{ c.id }}" {% if category_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}{% if not c.is_active %} ({% translate "off" %}){% endif %}</option>{% endfor %}
+        </select></label>
+      <label class="filter-field"><span>{% translate "Product" %}</span>
+        <input class="input" type="search" name="q" value="{{ search }}" placeholder="{% translate 'Name or SKU' %}"></label>
+      <label class="filter-field" style="flex-direction:row; display:flex; gap:8px; align-items:center;">
+        <input type="checkbox" name="hide_zero" value="1" {% if hide_zero %}checked{% endif %} onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+        <span>{% translate "Hide zero stock" %}</span></label>
+    </div>
+    <div class="filter-foot">
+      <span class="muted small">
+        {% blocktranslate count counter=report.totals.count with start=date_from|date:"d M Y" end=date_to|date:"d M Y" %}{{ counter }} row · {{ start }} to {{ end }}{% plural %}{{ counter }} rows · {{ start }} to {{ end }}{% endblocktranslate %}
+      </span>
+      <button class="btn btn-outline btn-sm" type="submit">{% translate "Apply" %}</button>
+      {% if filtered %}<a class="btn btn-ghost btn-sm" href="{% url 'stock_report' %}">✕ {% translate "Clear filters" %}</a>{% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- ===================== TOTALS ===================== -->
+<div class="stats stats-3">
+  <div class="stat">
+    <div class="stat-icon">💼</div>
+    <div>
+      <div class="stat-label">{% translate "Stock value at cost" %}</div>
+      <div class="stat-value inr" data-value="{{ report.totals.value }}">₹ {{ report.totals.value }}</div>
+      <div class="stat-hint">{% blocktranslate with end=date_to|date:"d M Y" %}closing stock on {{ end }}{% endblocktranslate %}</div>
+    </div>
+  </div>
+  {% if report.totals.unit %}
+  <div class="stat">
+    <div class="stat-icon">📦</div>
+    <div>
+      <div class="stat-label">{% translate "Closing stock" %}</div>
+      <div class="stat-value">{{ report.totals.closing|qty }} {{ report.totals.unit }}</div>
+      <div class="stat-hint">{% blocktranslate with opening=report.totals.opening|qty unit=report.totals.unit %}opening {{ opening }} {{ unit }}{% endblocktranslate %}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat-icon">🔄</div>
+    <div>
+      <div class="stat-label">{% translate "In / out in this period" %}</div>
+      <div class="stat-value">+{{ report.totals.purchased|qty }} / −{{ report.totals.sold|qty }}</div>
+      <div class="stat-hint">{{ report.totals.unit }}</div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ===================== TABLE ===================== -->
+<section class="card">
+  {% if report.rows %}
+  <div class="table-wrap">
+    <table class="table table-cards">
+      <thead>
+        <tr>
+          <th>{% translate "Product" %}</th>
+          <th>{% translate "Category" %}</th>
+          <th>{% translate "Unit" %}</th>
+          <th class="right">{% translate "Opening stock" %}</th>
+          <th class="right">{% translate "Purchased" %}</th>
+          <th class="right">{% translate "Sold" %}</th>
+          <th class="right">{% translate "Closing balance" %}</th>
+          <th class="right">{% translate "Avg cost" %}</th>
+          <th class="right">{% translate "Stock value" %}</th>
+        </tr>
+      </thead>
+      {% for group in report.groups %}
+      <tbody>
+        <tr class="group-row">
+          <th colspan="9" style="text-align:left; background:var(--surface-2, #eef2ff);">🏷 {{ group.category }}</th>
+        </tr>
+        {% for row in group.rows %}
+        <tr>
+          <td data-label="{% translate 'Product' %}">
+            <a class="row-title" href="{% url 'product_report' row.product_id %}">{{ row.label }}</a>
+          </td>
+          <td data-label="{% translate 'Category' %}">{{ row.category|default:"—" }}</td>
+          <td data-label="{% translate 'Unit' %}">{{ row.unit }}</td>
+          <td data-label="{% translate 'Opening stock' %}" class="right">{{ row.opening|qty }} {{ row.unit }}</td>
+          <td data-label="{% translate 'Purchased' %}" class="right">{{ row.purchased|qty }} {{ row.unit }}</td>
+          <td data-label="{% translate 'Sold' %}" class="right">{{ row.sold|qty }} {{ row.unit }}</td>
+          <td data-label="{% translate 'Closing balance' %}" class="right bold" {% if row.closing < 0 %}style="color:var(--danger);"{% endif %}>{{ row.closing|qty }} {{ row.unit }}</td>
+          <td data-label="{% translate 'Avg cost' %}" class="right">{% if row.avg_cost %}₹ {{ row.avg_cost }}/{{ row.rate_unit }}{% else %}–{% endif %}</td>
+          <td data-label="{% translate 'Stock value' %}" class="right inr" data-value="{{ row.value }}">₹ {{ row.value }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="subtotal-row">
+          <td colspan="3" class="bold">{% blocktranslate with name=group.category %}Subtotal - {{ name }}{% endblocktranslate %}</td>
+          {% if group.unit %}
+            <td class="right bold">{{ group.opening|qty }} {{ group.unit }}</td>
+            <td class="right bold">{{ group.purchased|qty }} {{ group.unit }}</td>
+            <td class="right bold">{{ group.sold|qty }} {{ group.unit }}</td>
+            <td class="right bold">{{ group.closing|qty }} {{ group.unit }}</td>
+          {% else %}
+            <td colspan="4" class="right muted small">{% translate "mixed units" %}</td>
+          {% endif %}
+          <td></td>
+          <td class="right bold inr" data-value="{{ group.value }}">₹ {{ group.value }}</td>
+        </tr>
+      </tbody>
+      {% endfor %}
+      <tfoot>
+        <tr>
+          <th colspan="3">{% translate "Total" %}</th>
+          {% if report.totals.unit %}
+            <th class="right">{{ report.totals.opening|qty }} {{ report.totals.unit }}</th>
+            <th class="right">{{ report.totals.purchased|qty }} {{ report.totals.unit }}</th>
+            <th class="right">{{ report.totals.sold|qty }} {{ report.totals.unit }}</th>
+            <th class="right">{{ report.totals.closing|qty }} {{ report.totals.unit }}</th>
+          {% else %}
+            <th colspan="4" class="right muted small">{% translate "Quantities are not added up because products use different units." %}</th>
+          {% endif %}
+          <th></th>
+          <th class="right inr" data-value="{{ report.totals.value }}">₹ {{ report.totals.value }}</th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <p class="muted small" style="margin-top:var(--s-3);">
+    {% translate "Opening = bought before the start date minus sold before it. Closing = opening + purchased − sold. Value = closing quantity × pack size × average landed cost (bill rate + freight, labour and own expenses, without GST) of the lots still in stock on the end date." %}
+  </p>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon">📦</div>
+      <div class="empty-title">{% translate "No stock found for these filters" %}</div>
+      <a class="btn btn-primary" href="{% url 'add_purchase' %}">📥 {% translate "Enter purchase" %}</a>
+    </div>
+  {% endif %}
+</section>
+
+{% endblock %}

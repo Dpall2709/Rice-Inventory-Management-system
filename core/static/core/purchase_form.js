@@ -3,12 +3,13 @@
 
    This mirrors core/services/purchase_service.py exactly:
 
-       goods            = sum(bags x bag weight x rate)
+       goods            = sum(paid qty x pack size x rate)   (free qty not charged)
        discount         = spread across lines by value
-       taxable          = goods - discount
+       taxable          = goods - discount  (or the figure typed from the bill,
+                          spread over the lines; GST follows it)
        GST              = per line, on its discounted value
        CGST/SGST or IGST depending on the chosen tax type
-       + freight + labour, then rounded to whole rupees
+       + freight + labour - scheme discount, rounded when round-off is on
 
    The server always recalculates on save - this is only so the person typing
    sees the bill add up as they go.
@@ -37,6 +38,29 @@
     return parseFloat((el && el.value) || 0) || 0;
   }
 
+  // Quantities keep up to 3 decimals, without trailing zeros: 12.345, 50.
+  function qty(n) {
+    return String(Math.round((Number(n) || 0) * 1000) / 1000);
+  }
+
+  // Manual GST typed from the bill replaces the calculated figure, but only
+  // for the heads this bill has. Also shows the calculated figure next to
+  // each box and hides the boxes that do not apply.
+  function manualGst(taxType, cgst, sgst, igst) {
+    var calculated = { cgst: cgst, sgst: sgst, igst: igst };
+    var result = { cgst: cgst, sgst: sgst, igst: igst };
+    ["cgst", "sgst", "igst"].forEach(function (head) {
+      var applies = taxType === "cgst_sgst" ? head !== "igst" : (taxType === "igst" && head === "igst");
+      form.querySelectorAll('[data-manual-gst-field="' + head + '"]').forEach(function (el) {
+        el.style.display = applies ? "" : "none";
+      });
+      setText(form, '[data-calculated-gst="' + head + '"]', money(calculated[head]));
+      var input = form.querySelector('[data-manual-gst="' + head + '"]');
+      if (applies && input && input.value !== "") result[head] = num(input);
+    });
+    return result;
+  }
+
   function setText(scope, selector, value) {
     var el = scope.querySelector(selector);
     if (el) el.textContent = value;
@@ -46,6 +70,8 @@
 
   function recalculate() {
     var lines = [];
+    var freeQty = 0;
+    var freeValue = 0;
     var goods = 0;
     var bags = 0;
     var kg = 0;
@@ -59,15 +85,19 @@
 
       var weight = num(row.querySelector('[data-cell="bag_weight"]'));
       var count = num(row.querySelector('[data-cell="bag_count"]'));
+      var free = num(row.querySelector('[data-cell="free"]'));
       var rate = num(row.querySelector('[data-cell="rate"]'));
       var gstPct = num(row.querySelector('[data-cell="gst"]'));
 
-      var lineKg = weight * count;
-      var lineGoods = lineKg * rate;
+      // Stock gets paid + free; only the paid packs are charged.
+      var lineKg = weight * (count + free);
+      var lineGoods = weight * count * rate;
 
-      bags += count;
+      bags += count + free;
       kg += lineKg;
       goods += lineGoods;
+      freeQty += free;
+      freeValue += weight * free * rate;
 
       lines.push({ row: row, kg: lineKg, goods: lineGoods, gstPct: gstPct });
     });
@@ -97,13 +127,33 @@
 
     lines.forEach(function (line) {
       var share = goods ? (line.goods / goods) * discount : 0;
-      var lineTaxable = Math.max(line.goods - share, 0);
-      var lineGst = taxType === "none" ? 0 : (lineTaxable * line.gstPct) / 100;
+      // Each line is rounded to paise, as the server does.
+      line.taxable = Math.round(Math.max(line.goods - share, 0) * 100) / 100;
+    });
+    var calculatedTaxable = lines.reduce(function (sum, line) { return sum + line.taxable; }, 0);
+    setText(form, '[data-calculated-gst="taxable"]', money(calculatedTaxable));
+
+    // Taxable amount typed from the supplier's bill: spread over the lines.
+    var typedTaxableInput = form.querySelector("[data-manual-taxable]");
+    if (typedTaxableInput && typedTaxableInput.value !== "" && lines.length) {
+      var target = num(typedTaxableInput);
+      var spread = 0;
+      lines.forEach(function (line) {
+        line.taxable = calculatedTaxable > 0 ? Math.round(line.taxable * target / calculatedTaxable * 100) / 100 : 0;
+        spread += line.taxable;
+      });
+      var biggest = lines.reduce(function (a, b) { return b.taxable > a.taxable ? b : a; }, lines[0]);
+      biggest.taxable = Math.round((biggest.taxable + target - spread) * 100) / 100;
+    }
+
+    lines.forEach(function (line) {
+      var lineTaxable = line.taxable;
+      var lineGst = taxType === "none" ? 0 : Math.round(lineTaxable * line.gstPct) / 100;
 
       taxable += lineTaxable;
       gstTotal += lineGst;
 
-      setText(line.row, '[data-cell="kg"]', line.kg ? money(line.kg) : "0");
+      setText(line.row, '[data-cell="kg"]', line.kg ? qty(line.kg) : "0");
       setText(line.row, '[data-cell="taxable"]', inr(lineTaxable));
       setText(line.row, '[data-cell="gst_amount"]', inr(lineGst));
       setText(line.row, '[data-cell="line_total"]', inr(lineTaxable + lineGst));
@@ -111,14 +161,19 @@
 
     var cgst = 0, sgst = 0, igst = 0;
     if (taxType === "cgst_sgst") {
-      cgst = gstTotal / 2;
+      cgst = Math.round(gstTotal / 2 * 100) / 100;
       sgst = gstTotal - cgst;
     } else if (taxType === "igst") {
       igst = gstTotal;
     }
+    var taxes = manualGst(taxType, cgst, sgst, igst);
+    cgst = taxes.cgst; sgst = taxes.sgst; igst = taxes.igst;
 
-    var beforeRound = taxable + cgst + sgst + igst + freight + labour;
-    var total = Math.round(beforeRound);
+    var scheme = num(form.querySelector('[data-scheme="discount"]'));
+    var bonus = num(form.querySelector('[data-scheme="bonus"]'));
+    var beforeRound = taxable + cgst + sgst + igst + freight + labour - scheme;
+    var roundBox = form.querySelector("[data-round-off]");
+    var total = (!roundBox || roundBox.checked) ? Math.round(beforeRound) : Math.round(beforeRound * 100) / 100;
     var roundOff = total - beforeRound;
 
     var paid = num(form.querySelector('[name="amount_paid_now"]'));
@@ -132,7 +187,7 @@
       labourCharge.mine +
       num(form.querySelector('[data-expense="other"]'));
 
-    var landed = taxable + freight + labour + ownExpenses;
+    var landed = taxable + freight + labour + ownExpenses - scheme - bonus;
     var costPerKg = kg ? landed / kg : 0;
     var billRatePerKg = kg ? taxable / kg : 0;
     var extraPerKg = costPerKg - billRatePerKg;
@@ -146,18 +201,18 @@
     setText(form, '[data-sum="cost_per_kg"]', money(costPerKg));
     setText(form, '[data-sum="suggested_per_kg"]', money(suggestedPerKg));
     setText(form, '[data-sum="suggested_per_bag"]', inr(suggestedPerKg * avgBag));
-    setText(form, '[data-sum="avg_bag"]', avgBag ? money(avgBag) : "0");
+    setText(form, '[data-sum="avg_bag"]', avgBag ? qty(avgBag) : "0");
     setText(form, '[data-sum="expected_profit"]', inr((suggestedPerKg - costPerKg) * kg));
 
     // table footer
-    setText(form, '[data-total="kg"]', money(kg));
+    setText(form, '[data-total="kg"]', qty(kg));
     setText(form, '[data-total="taxable"]', inr(taxable));
     setText(form, '[data-total="gst"]', inr(gstTotal));
     setText(form, '[data-total="lines"]', inr(taxable + gstTotal));
 
     // summary panel
-    setText(form, '[data-sum="bags"]', bags);
-    setText(form, '[data-sum="kg"]', money(kg));
+    setText(form, '[data-sum="bags"]', qty(bags));
+    setText(form, '[data-sum="kg"]', qty(kg));
     setText(form, '[data-sum="goods"]', inr(goods));
     setText(form, '[data-sum="discount"]', inr(discount));
     setText(form, '[data-sum="taxable"]', inr(taxable));
@@ -167,6 +222,11 @@
     setText(form, '[data-sum="freight"]', inr(freight));
     setText(form, '[data-sum="labour"]', inr(labour));
     setText(form, '[data-sum="round"]', (roundOff >= 0 ? "+ " : "− ") + money(Math.abs(roundOff)));
+    setText(form, '[data-sum="scheme"]', inr(scheme));
+    setText(form, '[data-sum="free_qty"]', qty(freeQty));
+    setText(form, '[data-sum="free_value"]', inr(freeValue));
+    form.querySelectorAll("[data-show-scheme]").forEach(function (el) { el.style.display = scheme ? "" : "none"; });
+    form.querySelectorAll("[data-show-free]").forEach(function (el) { el.style.display = freeQty ? "" : "none"; });
     setText(form, '[data-sum="total"]', inr(total));
     setText(form, '[data-sum="paid"]', inr(paid));
     setText(form, '[data-sum="due"]', inr(due));
@@ -200,13 +260,28 @@
     var info = (window.PRODUCT_TAX || {})[select.value];
     var hsn = row.querySelector('[data-cell="hsn"]');
     var gstInput = row.querySelector('[data-cell="gst"]');
+    var unitHint = row.querySelector('[data-cell="unit_hint"]');
+    var sizeInput = row.querySelector('[data-cell="bag_weight"]');
 
     if (!info) {
       if (hsn) hsn.textContent = "—";
+      if (unitHint) unitHint.textContent = "";
       return;
     }
 
     if (hsn) hsn.textContent = info.hsn || "—";
+
+    // "qty in bag · rate per kg · 50 kg per bag"
+    if (unitHint) {
+      unitHint.textContent = info.unit === info.rate_unit
+        ? info.unit
+        : info.unit + " · " + qty(info.pack_size) + " " + info.rate_unit + "/" + info.unit + " · ₹/" + info.rate_unit;
+    }
+
+    // A fresh line takes the product's pack size; one the user typed is kept.
+    if (sizeInput && !sizeInput.dataset.touched && info.pack_size) {
+      sizeInput.value = qty(info.pack_size);
+    }
 
     // Fill the GST rate from the product, unless the user typed one already.
     if (gstInput && !gstInput.dataset.touched) {
@@ -264,7 +339,7 @@
   });
 
   form.addEventListener("input", function (e) {
-    if (e.target.matches('[data-cell="gst"]')) e.target.dataset.touched = "1";
+    if (e.target.matches('[data-cell="gst"]') || e.target.matches('[data-cell="bag_weight"]')) e.target.dataset.touched = "1";
     recalculate();
   });
 
@@ -333,6 +408,20 @@
   }, { passive: true });
 
   // First paint
+  // Lines coming back from an edit or a failed save keep their pack size.
+  rowsBody.querySelectorAll("[data-line]").forEach(function (row) {
+    var product = row.querySelector("[data-product]");
+    var size = row.querySelector('[data-cell="bag_weight"]');
+    if (product && product.value && size && size.value) size.dataset.touched = "1";
+  });
   rowsBody.querySelectorAll("[data-product]").forEach(applyProduct);
+
+  // A product added from the pop-up: remember its GST and pack size.
+  document.addEventListener("quick-created", function (e) {
+    if (e.detail.kind === "product") {
+      window.PRODUCT_TAX = window.PRODUCT_TAX || {};
+      window.PRODUCT_TAX[e.detail.id] = e.detail.data;
+    }
+  });
   recalculate();
 })();

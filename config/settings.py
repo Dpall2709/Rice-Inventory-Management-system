@@ -85,9 +85,12 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
+    'rest_framework_simplejwt',
     'core',
     'billing',
     'accounts',
+    'api',
 ]
 
 MIDDLEWARE = [
@@ -103,6 +106,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.CompanyMiddleware',
+    # Security PIN lock. Needs request.company; runs before the subscription
+    # check so a locked screen shows nothing else.
+    'accounts.middleware.PinLockMiddleware',
     # Must come after CompanyMiddleware: it needs request.company.
     'billing.middleware.SubscriptionMiddleware',
 ]
@@ -327,6 +333,9 @@ ACCOUNTS_LOGIN_WINDOW_SECONDS = 15 * 60  # ... within this window
 ACCOUNTS_LOGIN_BLOCK_SECONDS = 15 * 60   # then blocked this long
 # "Keep me signed in": sliding session of this length. Unticked = until the
 # browser closes.
+# Security PIN lock (accounts/pin.py). Master switch for the whole site; each
+# company owner can also switch it off or change the idle minutes.
+PIN_LOCK_ENABLED = env_bool("PIN_LOCK_ENABLED", True)
 ACCOUNTS_REMEMBER_ME_SECONDS = int(os.getenv("ACCOUNTS_REMEMBER_ME_SECONDS", str(30 * 24 * 60 * 60)))
 
 LOGGING = {
@@ -339,4 +348,29 @@ LOGGING = {
     "loggers": {
         "billing": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
+}
+
+
+# ---------------------------------------------------------------------------
+# REST API for the mobile app (/api/v1/). Phones log in with a JWT pair;
+# the access token is short-lived and renewed with the refresh token.
+# ---------------------------------------------------------------------------
+from datetime import timedelta  # noqa: E402
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 50,
+    "COERCE_DECIMAL_TO_STRING": True,
+    "DEFAULT_THROTTLE_RATES": {"anon": "30/min"},
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTES", "30"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.getenv("JWT_REFRESH_DAYS", "30"))),
+    "UPDATE_LAST_LOGIN": True,
 }

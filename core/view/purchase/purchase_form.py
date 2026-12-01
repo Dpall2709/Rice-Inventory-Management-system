@@ -1,7 +1,7 @@
 """
 Entering and editing a purchase bill.
 
-One screen records: the mill's bill, its rice lines with GST, the bill-level
+One screen records: the supplier's bill, its product lines with GST, the bill-level
 charges, and whatever you paid at that moment.
 """
 
@@ -15,8 +15,10 @@ from django.utils.translation import gettext as _
 from core.forms import PurchaseForm, PurchaseItemFormSet
 from core.models import Payment, Product, Purchase
 from core.permissions import manager_required
-from core.services.invoice_number import next_purchase_ref, next_supplier_bill_no
-from core.services.purchase_service import apply_totals, suggested_tax_type
+from core.services.invoice_number import next_purchase_ref
+from core.services.gst import record_adjustment, saved_manual_taxable, saved_manual_values
+from core.services.purchase_service import apply_totals, calculated_gst, calculated_taxable, suggested_tax_type
+from core.utils import qty_str
 from core.tenancy import company_of, tenant_object_or_404
 
 from ..base_imports import *
@@ -24,15 +26,18 @@ from ..base_imports import *
 
 def product_tax_map(company):
     """
-    GST% and HSN of each rice, handed to the page as JSON so choosing a product
-    fills its tax rate in automatically.
+    GST%, HSN and pack size of each product, handed to the page as JSON so
+    choosing a product fills them in automatically.
     """
-    products = Product.objects.filter(company=company, is_active=True)
+    products = Product.objects.filter(company=company, is_active=True).select_related("unit", "rate_unit")
     return json.dumps({
         str(p.id): {
             "gst": float(p.gst_percent or 0),
             "hsn": p.hsn_code or "",
-            "name": p.rice_name,
+            "name": p.name,
+            "pack_size": float(p.default_pack_size or 1),
+            "unit": p.unit_label,
+            "rate_unit": p.rate_unit_label,
         }
         for p in products
     })
@@ -61,13 +66,17 @@ def _lock_supplier(form, supplier):
 
 
 def next_bill_numbers(company):
-    """{mill id: next automatic bill number} - shown as a hint in the form."""
+    """
+    {mill id: number a bill without its own number will get} - a hint in the
+    form. It is the next PUR- reference, the same for every supplier.
+    """
     from core.models import Mill
-    from core.services.invoice_number import peek_supplier_bill_no
+    from core.services.invoice_number import peek_purchase_ref
 
+    upcoming = peek_purchase_ref(company)
     return json.dumps({
-        str(mill.id): peek_supplier_bill_no(mill)
-        for mill in Mill.objects.for_company(company).filter(is_active=True)
+        str(mill_id): upcoming
+        for mill_id in Mill.objects.for_company(company).filter(is_active=True).values_list("id", flat=True)
     })
 
 
@@ -166,6 +175,8 @@ def add_purchase(request):
     supplier = _supplier_from(request, company)
 
     if request.method == "POST":
+        gst_before = (None, None, None)
+        taxable_before = None
         form = PurchaseForm(request.POST, company=company)
         formset = PurchaseItemFormSet(request.POST, form_kwargs={"company": company})
         if supplier:
@@ -178,7 +189,9 @@ def add_purchase(request):
                 purchase.total_amount = 0
                 purchase.purchase_ref = next_purchase_ref(company, purchase.purchase_date)
                 if not purchase.invoice_no:
-                    purchase.invoice_no = next_supplier_bill_no(purchase.mill)
+                    if not purchase.purchase_ref:
+                        purchase.purchase_ref = next_purchase_ref(company, purchase.purchase_date)
+                    purchase.invoice_no = purchase.purchase_ref
                 purchase.save()
 
                 items = []
@@ -206,6 +219,15 @@ def add_purchase(request):
                 for item in items:
                     item.save()
 
+                discount = form.cleaned_data.get("discount_amount") or 0
+                record_adjustment(
+                    purchase, gst_before,
+                    calculated_gst(items, purchase.tax_type, discount, taxable_override=purchase.manual_taxable),
+                    request.user,
+                    taxable_before=taxable_before,
+                    taxable_calculated=calculated_taxable(items, purchase.tax_type, discount),
+                )
+
                 purchase.save()
 
                 save_own_expenses(purchase, form)
@@ -226,9 +248,9 @@ def add_purchase(request):
 
             messages.success(
                 request,
-                _("Purchase %(ref)s saved · %(bags)s bags · ₹ %(total)s") % {
+                _("Purchase %(ref)s saved · qty %(qty)s · ₹ %(total)s") % {
                     "ref": purchase.purchase_ref,
-                    "bags": purchase.total_bags,
+                    "qty": qty_str(purchase.total_bags),
                     "total": purchase.total_amount,
                 },
             )
@@ -274,6 +296,8 @@ def edit_purchase(request, purchase_id):
     purchase = tenant_object_or_404(Purchase, request, purchase_id)
 
     if request.method == "POST":
+        gst_before = saved_manual_values(purchase)
+        taxable_before = saved_manual_taxable(purchase)
         form = PurchaseForm(request.POST, instance=purchase, company=company)
         formset = PurchaseItemFormSet(request.POST, instance=purchase, form_kwargs={"company": company})
 
@@ -298,8 +322,19 @@ def edit_purchase(request, purchase_id):
                 for item in items:
                     item.save()
 
+                discount = form.cleaned_data.get("discount_amount") or 0
+                record_adjustment(
+                    purchase, gst_before,
+                    calculated_gst(items, purchase.tax_type, discount, taxable_override=purchase.manual_taxable),
+                    request.user,
+                    taxable_before=taxable_before,
+                    taxable_calculated=calculated_taxable(items, purchase.tax_type, discount),
+                )
+
                 if not purchase.invoice_no:
-                    purchase.invoice_no = next_supplier_bill_no(purchase.mill)
+                    if not purchase.purchase_ref:
+                        purchase.purchase_ref = next_purchase_ref(company, purchase.purchase_date)
+                    purchase.invoice_no = purchase.purchase_ref
                 purchase.save()
 
                 save_own_expenses(purchase, form)
