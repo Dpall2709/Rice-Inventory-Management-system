@@ -160,3 +160,12 @@ See [notes/HOSTING.md](notes/HOSTING.md) for the server, database and backup pla
 
 Python 3.12+ · Django 6.0.1 · PostgreSQL · ReportLab (PDF invoices) · openpyxl (Excel) ·
 qrcode · Razorpay · plain HTML/CSS/JS (no frontend framework)
+
+# change the sequence so that the next invoice starts from MBB-2026-0051
+
+UPDATE core_invoicesequence
+SET last_number = 52,
+    updated_at = NOW()
+WHERE id = 2
+  AND key = 'MBB-2026'
+  AND company_id = 3;
