@@ -43,11 +43,10 @@ def purchase_list(request):
     )
 
     if q:
-        purchases = purchases.filter(
-            Q(invoice_no__icontains=q)
-            | Q(purchase_ref__icontains=q)
-            | Q(mill__mill_name__icontains=q)
-        )
+        # Partial, any-order word match - the same rules as the live search box.
+        from core.services.search import FIELDS, text_filter
+
+        purchases = text_filter(purchases, q, FIELDS["purchase"])
     if mill_id.isdigit():
         purchases = purchases.filter(mill_id=int(mill_id))
     if date_from:

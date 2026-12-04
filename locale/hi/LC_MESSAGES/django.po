@@ -9154,3 +9154,146 @@ msgstr "गलत यूज़रनेम या पासवर्ड।"
 
 #~ msgid "expected on open trucks"
 #~ msgstr "खुले ट्रकों पर अनुमानित"
+
+#: core/services/search.py
+msgid "inactive"
+msgstr "निष्क्रिय"
+
+#: core/services/search.py
+#, python-format
+msgid "SKU %(sku)s"
+msgstr "SKU %(sku)s"
+
+#: core/services/search.py
+#, python-format
+msgid "HSN %(hsn)s"
+msgstr "HSN %(hsn)s"
+
+#: core/services/search.py
+#, python-format
+msgid "Sale #%(id)s"
+msgstr "बिक्री #%(id)s"
+
+#: core/services/party_list_export.py
+msgid "Filters: none (all records)"
+msgstr "फ़िल्टर: कोई नहीं (सभी रिकॉर्ड)"
+
+#: core/services/party_list_export.py
+#, python-format
+msgid "Filters: %(list)s"
+msgstr "फ़िल्टर: %(list)s"
+
+#: core/services/party_list_export.py
+msgid "Outstanding (you owe)"
+msgstr "बकाया (आपको देना है)"
+
+#: core/services/party_list_export.py
+msgid "Suppliers list"
+msgstr "सप्लायर सूची"
+
+#: core/services/party_list_export.py
+msgid "Cash discount %"
+msgstr "नकद छूट %"
+
+#: core/services/party_list_export.py
+msgid "Customers list"
+msgstr "ग्राहक सूची"
+
+#: core/services/party_list_export.py
+msgid "Commission type"
+msgstr "आढ़त का प्रकार"
+
+#: core/services/party_list_export.py
+msgid "CD %"
+msgstr "CD %"
+
+#: core/services/party_list_export.py
+msgid "Commission earned"
+msgstr "कमाई गई आढ़त"
+
+#: core/services/party_list_export.py
+msgid "Brokers list"
+msgstr "दलाल सूची"
+
+#: core/services/party_list_export.py
+#, python-format
+msgid "Generated on %(when)s"
+msgstr "%(when)s को बनाया गया"
+
+#: core/services/party_list_export.py
+#, python-format
+msgid "Total (%(count)s)"
+msgstr "कुल (%(count)s)"
+
+#: core/services/party_list_export.py
+#, python-format
+msgid "%(count)s records"
+msgstr "%(count)s रिकॉर्ड"
+
+#: core/templates/core/partials/list_export_buttons.html
+msgid "Download this list, with the filters applied, as PDF"
+msgstr "लगाए गए फ़िल्टर के साथ यह सूची PDF में डाउनलोड करें"
+
+#: core/templates/core/partials/list_export_buttons.html
+msgid "Download this list, with the filters applied, as Excel"
+msgstr "लगाए गए फ़िल्टर के साथ यह सूची Excel में डाउनलोड करें"
+
+#: core/templates/core/partials/list_export_buttons.html
+msgid "PDF"
+msgstr "PDF"
+
+#: core/templates/core/partials/list_export_buttons.html
+msgid "Excel"
+msgstr "Excel"
+
+#: core/templates/core/partials/global_search.html
+msgid "Search parties, products, bills…"
+msgstr "पार्टी, माल, बिल खोजें…"
+
+#: core/templates/core/partials/global_search.html
+msgid "Search customers, suppliers, brokers, products, sales and purchases"
+msgstr "ग्राहक, सप्लायर, दलाल, माल, बिक्री और खरीद खोजें"
+
+#: core/templates/core/partials/global_search.html
+msgid "Search (press / to jump here)"
+msgstr "खोजें (यहाँ आने के लिए / दबाएँ)"
+
+#: core/templates/core/partials/global_search.html
+msgid "Searching…"
+msgstr "खोज रहे हैं…"
+
+#: core/templates/core/partials/global_search.html
+msgid "No matches for"
+msgstr "कुछ नहीं मिला:"
+
+#: core/templates/core/partials/global_search.html
+msgid "No matches"
+msgstr "कुछ नहीं मिला"
+
+#: core/templates/core/partials/global_search.html
+msgid "results"
+msgstr "नतीजे"
+
+#: core/templates/core/partials/global_search.html
+msgid "Could not search right now. Check the connection and try again."
+msgstr "अभी खोज नहीं हो सकी। इंटरनेट जाँचें और फिर कोशिश करें।"
+
+#: core/templates/core/partials/global_search.html
+msgid "Type to search…"
+msgstr "खोजने के लिए लिखें…"
+
+#: core/templates/core/partials/global_search.html
+msgid "— None —"
+msgstr "— कोई नहीं —"
+
+#: core/templates/core/partials/global_search.html
+msgid "more - keep typing to narrow down"
+msgstr "और - छाँटने के लिए लिखते रहें"
+
+#: core/templates/core/customer_list.html
+msgid "Search customer, mobile, GST or city…"
+msgstr "ग्राहक, मोबाइल, GST या शहर खोजें…"
+
+#: core/templates/core/broker_list.html
+msgid "Name, mobile, GST or city…"
+msgstr "नाम, मोबाइल, GST या शहर…"

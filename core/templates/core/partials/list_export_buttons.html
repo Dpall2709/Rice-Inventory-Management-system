@@ -1,0 +1,5 @@
+{% load i18n %}{# PDF / Excel of the list as filtered right now. Pass export_url = the URL name. #}
+{% with qs=request.GET.urlencode %}
+<a class="btn btn-outline" href="{% url export_url 'pdf' %}{% if qs %}?{{ qs }}{% endif %}" title="{% translate 'Download this list, with the filters applied, as PDF' %}">📄 {% translate "PDF" %}</a>
+<a class="btn btn-outline" href="{% url export_url 'xlsx' %}{% if qs %}?{{ qs }}{% endif %}" title="{% translate 'Download this list, with the filters applied, as Excel' %}">📊 {% translate "Excel" %}</a>
+{% endwith %}

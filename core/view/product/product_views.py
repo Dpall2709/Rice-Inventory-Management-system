@@ -35,7 +35,9 @@ def product_list(request):
         .order_by("name")
     )
     if q:
-        products = products.filter(Q(name__icontains=q) | Q(hsn_code__icontains=q) | Q(sku__icontains=q))
+        from core.services.search import FIELDS, text_filter
+
+        products = text_filter(products, q, FIELDS["product"])
     if category_id == "none":
         products = products.filter(category__isnull=True)
     elif category_id.isdigit():

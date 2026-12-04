@@ -15,7 +15,14 @@ from .view.auth.register_view import register_view
 
 
 urlpatterns = [
-    path('', view.dashboard, name='dashboard'), 
+    path('', view.dashboard, name='dashboard'),
+
+    # Live search (JSON) and list exports (the list's own filters).
+    path("search/suggest/", view.search_suggest, name="search_suggest"),
+    path("mills/export.<str:fmt>", view.supplier_list_export, name="supplier_list_export"),
+    path("customers/export.<str:fmt>", view.customer_list_export, name="customer_list_export"),
+    path("brokers/export.<str:fmt>", view.broker_list_export, name="broker_list_export"),
+
     path('add_mill/', view.add_mill, name='add_mill'),
     path('mills/', view.mill_list, name='mill_list'),
     path('mills/edit/<int:mill_id>/', view.edit_mill, name='edit_mill'),

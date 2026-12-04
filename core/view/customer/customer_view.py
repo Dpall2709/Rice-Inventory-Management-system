@@ -14,6 +14,7 @@ from core.models import Customer
 from core.forms import CustomerForm
 from core.permissions import manager_required
 from core.services.customer_ledger import customer_balances, customer_statement
+from core.services.party_balances import customer_totals
 from core.tenancy import company_of, tenant_object_or_404
 
 # How the customer form is grouped on screen.
@@ -25,29 +26,35 @@ FORM_SECTIONS = [
 ]
 
 
+def filtered_customers(company, params):
+    """
+    Customers exactly as the list filters them (active ones, partial match on
+    name, mobile, GSTIN and city) - shared with the PDF / Excel export.
+    """
+    from core.services.search import FIELDS, text_filter
+
+    q = params.get("q", "").strip()
+    customers = Customer.objects.for_company(company).filter(is_active=True).order_by("-created_at", "-id")
+    if q:
+        customers = text_filter(customers, q, FIELDS["customer"])
+    return customers, {"q": q}
+
+
 @login_required
 def customer_list(request):
 
-    company = request.user.userprofile.company
+    company = company_of(request)
 
-    q = request.GET.get("q", "").strip()
+    customers, filters = filtered_customers(company, request.GET)
+    q = filters["q"]
 
-    customers = Customer.objects.filter(
-        company=company,
-        is_active=True
-    ).order_by("-created_at")
-
-    if q:
-        customers = customers.filter(
-            Q(customer_name__icontains=q) |
-            Q(mobile__icontains=q) |
-            Q(gst_number__icontains=q)
-        )
-
+    # One pass over the company's sales and receipts for all customers
+    # (customer_statement() per row cost several queries each). Same rules,
+    # same numbers - see core/services/party_balances.py.
     customers = list(customers)
-    balances = customer_balances(company, customers)
+    totals = customer_totals(company, customers)
     for customer in customers:
-        customer.balance_due = balances.get(customer.id, 0)
+        customer.balance_due = totals[customer.id]["due"]
 
     return render(
         request,

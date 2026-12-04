@@ -18,16 +18,17 @@ from core.tenancy import company_of, tenant_object_or_404
 from ..base_imports import *
 
 
-@login_required
-def broker_list(request):
-    company = company_of(request)
+def filtered_brokers(company, params):
+    """
+    Brokers exactly as the list filters them - shared with the PDF / Excel
+    export. Returns (queryset, filters).
+    """
+    from core.services.search import FIELDS, text_filter
 
-    q = request.GET.get("q", "").strip()
-    show = request.GET.get("show", "active")
+    q = params.get("q", "").strip()
+    show = params.get("show", "active")
 
-    brokers = Broker.objects.for_company(company).annotate(
-        sale_count=Count("sale", distinct=True),
-    ).order_by("broker_name")
+    brokers = Broker.objects.for_company(company).order_by("broker_name", "id")
 
     if show == "inactive":
         brokers = brokers.filter(is_active=False)
@@ -35,17 +36,31 @@ def broker_list(request):
         brokers = brokers.filter(is_active=True)
 
     if q:
-        brokers = brokers.filter(
-            Q(broker_name__icontains=q) | Q(mobile__icontains=q) | Q(city__icontains=q)
-        )
+        brokers = text_filter(brokers, q, FIELDS["broker"])
 
+    return brokers, {"q": q, "show": show}
+
+
+@login_required
+def broker_list(request):
+    from core.services.party_balances import broker_totals
+
+    company = company_of(request)
+
+    brokers, filters = filtered_brokers(company, request.GET)
+    q, show = filters["q"], filters["show"]
+
+    # All brokers' figures from one pass over sales and payments (the same
+    # rules as broker_statement(), which cost several queries per broker).
     brokers = list(brokers)
+    totals = broker_totals(company, brokers)
     for broker in brokers:
-        statement = broker_statement(company, broker)
-        broker.owed = statement["owed"]
-        broker.owes_us = statement["broker_owes_us"]
-        broker.earned = statement["earned"]
-        broker.total_bags = statement["total_bags"]
+        figures = totals[broker.id]
+        broker.sale_count = figures["sale_count"]
+        broker.owed = figures["owed"]
+        broker.owes_us = figures["owes_us"]
+        broker.earned = figures["earned"]
+        broker.total_bags = figures["total_bags"]
 
     return render(request, "core/broker_list.html", {
         "brokers": brokers,

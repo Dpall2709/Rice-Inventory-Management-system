@@ -12,9 +12,9 @@
     </div>
 
     <div class="list-actions">
-      <form method="GET" class="search-box">
-        <input type="text" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Search name / SKU / HSN...' %}">
-        <select name="category" class="select" onchange="this.form.submit()" aria-label="{% translate 'Category' %}">
+      <form method="GET" class="search-box" data-no-loading data-filter-form>
+        <input type="search" name="q" value="{{ request.GET.q }}" autocomplete="off" placeholder="{% translate 'Search name / SKU / HSN...' %}">
+        <select name="category" class="select" aria-label="{% translate 'Category' %}">
           <option value="">{% translate "All categories" %}</option>
           {% for c in categories %}<option value="{{ c.id }}" {% if category_id == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
           {% if uncategorised %}<option value="none" {% if category_id == 'none' %}selected{% endif %}>{% translate "No category" %}</option>{% endif %}
