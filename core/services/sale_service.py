@@ -12,9 +12,11 @@ Sale money maths and stock, in one place.
 How freight is carried is chosen per sale - see Sale.FREIGHT_CHOICES and
 freight_figures() below.
 
-Stock is tracked per purchase lot (one PurchaseItem = one lot):
+Stock is tracked per purchase lot (one PurchaseItem = one lot; production
+output is a lot too, filed under an internal "production" purchase):
 
-    lot stock = bags bought in that lot - bags sold out of it (SaleLot)
+    lot stock = bags in that lot - bags sold out of it (SaleLot)
+                - bags consumed by production (StockConsumption)
 
 Every bag sold is tied to the lot it came out of. If the user does not pick a
 lot, the oldest stock of that rice and bag size goes first (FIFO), which is
@@ -210,26 +212,20 @@ def cash_discount(cd_type, rate, party_value, received_kg):
 # --------------------------------------------------------------------------
 
 def _sold_per_lot(company, exclude_sale=None):
-    lots = SaleLot.objects.for_company(company)
-    if exclude_sale is not None and exclude_sale.pk:
-        lots = lots.exclude(sale=exclude_sale)
+    """Packs out of each lot: sold, plus consumed by production (see services/stock_moves.py)."""
+    from core.services.stock_moves import taken_per_lot
 
-    return {
-        row["purchase_item"]: row["bags"] or 0
-        for row in lots.values("purchase_item").annotate(bags=Sum("bag_count"))
-    }
+    return taken_per_lot(company, exclude_sale)
 
 
 def _sold_per_product(company, exclude_sale=None):
-    """Bags sold per (product, bag weight), counting old sales that have no lots."""
-    items = SaleItem.objects.for_company(company)
-    if exclude_sale is not None and exclude_sale.pk:
-        items = items.exclude(sale=exclude_sale)
+    """
+    Packs out per (product, pack size): every sale line (old sales without
+    lots too), plus production consumption.
+    """
+    from core.services.stock_moves import taken_per_product
 
-    return {
-        (row["product"], row["bag_weight"]): row["bags"] or 0
-        for row in items.values("product", "bag_weight").annotate(bags=Sum("bag_count"))
-    }
+    return taken_per_product(company, exclude_sale)
 
 
 def stock_lots(company, exclude_sale=None, only_available=True):

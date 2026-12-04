@@ -28,6 +28,12 @@ urlpatterns = [
     path('products/units/', view.units_and_categories, name='units_and_categories'),
     path('products/units/<int:unit_id>/toggle/', view.toggle_unit, name='toggle_unit'),
     path('products/categories/<int:category_id>/toggle/', view.toggle_category, name='toggle_category'),
+    path('products/units/<int:unit_id>/edit/', view.edit_unit, name='edit_unit'),
+    path('products/units/<int:unit_id>/delete/', view.delete_unit, name='delete_unit'),
+    path('products/units/convert/', view.unit_converter, name='unit_converter'),
+    path('products/unit-categories/<int:category_id>/', view.unit_category_detail, name='unit_category_detail'),
+    path('products/unit-categories/<int:category_id>/edit/', view.edit_unit_category, name='edit_unit_category'),
+    path('products/unit-categories/<int:category_id>/delete/', view.delete_unit_category, name='delete_unit_category'),
 
     # Create a master record from inside a sale / purchase (pop-up).
     path('quick/customer/', view.quick_customer, name='quick_customer'),

@@ -386,6 +386,7 @@ def profit_tips(company, start, end, today):
     prices = (
         PurchaseItem.objects.for_company(company)
         .filter(purchase__purchase_date__gte=since)
+        .exclude(purchase__source="production")
         .values("product__name", "bag_weight", "purchase__mill__mill_name")
         .annotate(rate=Avg("purchase_price"))
     )

@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load i18n %}
+{% load i18n form_tags %}
 {% block nav_kind %}form{% endblock %}
 {% block back_url %}{% url 'product_list' %}{% endblock %}
 {% block page_title %}{% translate "Units & categories" %}{% endblock %}
@@ -10,64 +10,102 @@
     <h1>{% translate "Units & categories" %}</h1>
     <p class="muted">{% translate "Define how your business counts and groups goods - boxes, cartons, kg, litres, or your own units." %}</p>
   </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{% url 'unit_converter' %}">🔁 {% translate "Unit converter" %}</a>
+  </div>
 </div>
 
-<div class="two-col">
+<!-- ===================== UNIT CATEGORIES & UNITS ===================== -->
+<section class="card">
+  <div class="form-section-title">{% translate "Unit categories" %}</div>
+  <p class="muted small">{% translate "Units in the same category convert into each other through their factor: Weight has kg as its base (1), so quintal = 100 and ton = 1000. Pack units (bag, box, carton) never convert - what they hold is the product's pack size." %}</p>
+
+  <div class="table-wrap" style="margin-top:12px;">
+    <table class="table table-cards">
+      <thead><tr><th>{% translate "Category" %}</th><th>{% translate "Type" %}</th><th>{% translate "Base unit" %}</th><th>{% translate "Units (factor)" %}</th><th></th></tr></thead>
+      <tbody>
+      {% for uc in unit_categories %}
+        <tr {% if not uc.is_active %}class="muted"{% endif %}>
+          <td data-label="{% translate 'Category' %}"><a class="row-title" href="{% url 'unit_category_detail' uc.id %}">{{ uc.name }}</a>{% if not uc.is_active %} <span class="badge badge-muted">{% translate "off" %}</span>{% endif %}</td>
+          <td data-label="{% translate 'Type' %}">{% if uc.kind == 'pack' %}{% translate "Packs" %}{% else %}{% translate "Measure" %}{% endif %}</td>
+          <td data-label="{% translate 'Base unit' %}">{% if uc.base_unit %}{{ uc.base_unit.name }}{% else %}<span class="badge badge-orange">{% translate "none" %}</span>{% endif %}</td>
+          <td data-label="{% translate 'Units (factor)' %}">{% for u in uc.unit_rows %}<span class="chip" style="display:inline-block; margin:2px;">{{ u.symbol }}{% if uc.kind != 'pack' %} × {{ u.factor|qty:6 }}{% endif %}</span>{% empty %}—{% endfor %}</td>
+          <td class="right"><a class="btn btn-ghost btn-sm" href="{% url 'unit_category_detail' uc.id %}">{% translate "View" %}</a>{% if can_edit %} <a class="btn btn-ghost btn-sm" href="{% url 'edit_unit_category' uc.id %}">✏️</a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="muted">{% translate "No unit categories yet." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if can_edit %}
+  <form method="POST" novalidate style="margin-top:16px;">
+    {% csrf_token %}
+    <div class="form-section-title">{% translate "Add a unit category" %}</div>
+    {% include "core/partials/form_fields.html" with form=unit_category_form %}
+    <button class="btn btn-primary" type="submit" name="add_unit_category" value="1" style="margin-top:12px;">➕ {% translate "Add unit category" %}</button>
+  </form>
+  {% endif %}
+</section>
+
+<div class="two-col" style="margin-top:20px;">
   <div class="card">
     <div class="form-section-title">{% translate "Units" %}</div>
+    {% if can_edit %}
     <form method="POST" novalidate>
       {% csrf_token %}
-      <div class="form-grid">
-        {% for field in unit_form %}
-          <div class="field {% if field.errors %}has-error{% endif %}">
-            {% if field.name == 'allow_decimal' %}
-              <label style="flex-direction:row; display:flex; gap:8px; align-items:center;">{{ field }} {{ field.label }}</label>
-            {% else %}
-              <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-            {% endif %}
-            {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-          </div>
-        {% endfor %}
-      </div>
+      {% include "core/partials/form_fields.html" with form=unit_form %}
       <button class="btn btn-primary" type="submit" name="add_unit" value="1" style="margin-top:12px;">➕ {% translate "Add unit" %}</button>
     </form>
+    {% endif %}
 
     <div class="table-wrap" style="margin-top:16px;">
-      <table class="table">
-        <thead><tr><th>{% translate "Unit" %}</th><th>{% translate "Short form" %}</th><th>{% translate "Decimals" %}</th><th class="right">{% translate "Products" %}</th><th></th></tr></thead>
+      <table class="table table-cards">
+        <thead><tr><th>{% translate "Unit" %}</th><th>{% translate "Short form" %}</th><th>{% translate "Unit category" %}</th><th class="right">{% translate "Factor" %}</th><th>{% translate "Decimals" %}</th><th class="right">{% translate "Products" %}</th><th></th></tr></thead>
         <tbody>
           {% for unit in units %}
             <tr {% if not unit.is_active %}class="muted"{% endif %}>
-              <td>{{ unit.name }}</td>
-              <td>{{ unit.symbol }}</td>
-              <td>{% if unit.allow_decimal %}✓{% else %}—{% endif %}</td>
-              <td class="right" title="{% translate 'Active products / all products using this unit' %}">{{ unit.active_product_count }}{% if unit.product_count != unit.active_product_count %} / {{ unit.product_count }}{% endif %}</td>
+              <td data-label="{% translate 'Unit' %}">{{ unit.name }}{% if unit.category and unit.category.base_unit_id == unit.id %} <span class="badge badge-blue">{% translate "base" %}</span>{% endif %}</td>
+              <td data-label="{% translate 'Short form' %}">{{ unit.symbol }}</td>
+              <td data-label="{% translate 'Unit category' %}">{% if unit.category %}{{ unit.category.name }}{% else %}<span class="badge badge-orange" title="{% translate 'Edit the unit to put it in a category, so it can be converted' %}">{% translate "none" %}</span>{% endif %}</td>
+              <td data-label="{% translate 'Factor' %}" class="right">{% if unit.category and unit.category.kind != 'pack' %}{{ unit.factor|qty:6 }}{% else %}—{% endif %}</td>
+              <td data-label="{% translate 'Decimals' %}">{% if unit.allow_decimal %}✓{% else %}—{% endif %}</td>
+              <td data-label="{% translate 'Products' %}" class="right" title="{% translate 'Active products / all products using this unit' %}">{{ unit.active_product_count }}{% if unit.product_count != unit.active_product_count %} / {{ unit.product_count }}{% endif %}</td>
               <td class="right">
-                <form method="POST" action="{% url 'toggle_unit' unit.id %}">{% csrf_token %}
-                  <button class="btn btn-ghost btn-sm" type="submit" {% if unit.is_active and unit.active_product_count %}title="{% translate 'In use by active products' %}"{% endif %}>{% if unit.is_active %}{% translate "Switch off" %}{% else %}{% translate "Switch on" %}{% endif %}</button>
-                </form>
+                {% if can_edit %}
+                <div style="display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap;">
+                  <a class="btn btn-ghost btn-sm" href="{% url 'edit_unit' unit.id %}">✏️ {% translate "Edit" %}</a>
+                  <form method="POST" action="{% url 'toggle_unit' unit.id %}">{% csrf_token %}
+                    <button class="btn btn-ghost btn-sm" type="submit" {% if unit.is_active and unit.active_product_count %}title="{% translate 'In use by active products' %}"{% endif %}>{% if unit.is_active %}{% translate "Switch off" %}{% else %}{% translate "Switch on" %}{% endif %}</button>
+                  </form>
+                  {% if not unit.product_count %}
+                  <form method="POST" action="{% url 'delete_unit' unit.id %}" onsubmit="return confirm('{% translate "Delete this unit?" %}')">{% csrf_token %}
+                    <button class="btn btn-ghost btn-sm" type="submit" title="{% translate 'Delete' %}">🗑</button>
+                  </form>
+                  {% endif %}
+                </div>
+                {% endif %}
               </td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% if uncategorised_units %}
+      <p class="muted small" style="margin-top:8px;">⚠️ {% blocktranslate count counter=uncategorised_units|length %}{{ counter }} unit has no unit category and cannot be converted.{% plural %}{{ counter }} units have no unit category and cannot be converted.{% endblocktranslate %}</p>
+    {% endif %}
   </div>
 
   <div class="card">
-    <div class="form-section-title">{% translate "Categories" %}</div>
+    <div class="form-section-title">{% translate "Product categories" %}</div>
+    {% if can_edit %}
     <form method="POST" novalidate>
       {% csrf_token %}
-      <div class="form-grid">
-        {% for field in category_form %}
-          <div class="field {% if field.errors %}has-error{% endif %}">
-            <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-            {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-          </div>
-        {% endfor %}
-      </div>
+      {% include "core/partials/form_fields.html" with form=category_form %}
       <button class="btn btn-primary" type="submit" name="add_category" value="1" style="margin-top:12px;">➕ {% translate "Add category" %}</button>
     </form>
+    {% endif %}
 
     <div class="table-wrap" style="margin-top:16px;">
       <table class="table">
@@ -78,9 +116,11 @@
               <td>{{ category.name }}</td>
               <td><a href="{% url 'product_list' %}?category={{ category.id }}" title="{% translate 'Active products / all products in this category' %}">{{ category.active_product_count }}{% if category.product_count != category.active_product_count %} / {{ category.product_count }}{% endif %}</a></td>
               <td class="right">
+                {% if can_edit %}
                 <form method="POST" action="{% url 'toggle_category' category.id %}">{% csrf_token %}
                   <button class="btn btn-ghost btn-sm" type="submit" {% if category.is_active and category.active_product_count %}title="{% translate 'In use by active products' %}"{% endif %}>{% if category.is_active %}{% translate "Switch off" %}{% else %}{% translate "Switch on" %}{% endif %}</button>
                 </form>
+                {% endif %}
               </td>
             </tr>
           {% empty %}

@@ -1,0 +1,48 @@
+{% extends 'core/base.html' %}
+{% load i18n form_tags %}
+{% block nav_kind %}form{% endblock %}
+{% block back_url %}{% url 'units_and_categories' %}{% endblock %}
+{% block page_title %}{{ category.name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'units_and_categories' %}">{% translate "Units & categories" %}</a> › <span>{{ category.name }}</span></div>
+    <h1>📏 {{ category.name }} {% if not category.is_active %}<span class="badge badge-muted">{% translate "off" %}</span>{% endif %}</h1>
+    <p class="muted">{{ category.get_kind_display }}{% if category.description %} · {{ category.description }}{% endif %}</p>
+  </div>
+  {% if can_edit %}
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{% url 'edit_unit_category' category.id %}">✏️ {% translate "Edit" %}</a>
+    <form method="POST" action="{% url 'delete_unit_category' category.id %}" onsubmit="return confirm('{% translate "Delete this unit category?" %}')">{% csrf_token %}
+      <button class="btn btn-ghost" type="submit">🗑 {% translate "Delete" %}</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<section class="card">
+  <dl class="kv">
+    <dt>{% translate "Base unit" %}</dt><dd>{% if base %}{{ base.name }} ({{ base.symbol }}){% else %}<span class="badge badge-orange">{% translate "None yet - add a unit with factor 1" %}</span>{% endif %}</dd>
+  </dl>
+  <div class="table-wrap" style="margin-top:16px;">
+    <table class="table table-cards">
+      <thead><tr><th>{% translate "Unit" %}</th><th>{% translate "Short form" %}</th><th class="right">{% translate "Factor" %}</th><th>{% translate "Conversion" %}</th><th class="right">{% translate "Products" %}</th><th></th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr {% if not row.unit.is_active %}class="muted"{% endif %}>
+          <td data-label="{% translate 'Unit' %}">{{ row.unit.name }}{% if base and row.unit.id == base.id %} <span class="badge badge-blue">{% translate "base" %}</span>{% endif %}</td>
+          <td data-label="{% translate 'Short form' %}">{{ row.unit.symbol }}</td>
+          <td data-label="{% translate 'Factor' %}" class="right">{{ row.unit.factor|qty:6 }}</td>
+          <td data-label="{% translate 'Conversion' %}">{% if row.in_base is not None %}1 {{ row.unit.symbol }} = {{ row.in_base|qty:6 }} {{ base.symbol }}{% else %}{% translate "content from the product's pack size" %}{% endif %}</td>
+          <td data-label="{% translate 'Products' %}" class="right">{{ row.unit.product_count }}</td>
+          <td class="right">{% if can_edit %}<a class="btn btn-ghost btn-sm" href="{% url 'edit_unit' row.unit.id %}">✏️ {% translate "Edit" %}</a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">{% translate "No units in this category yet." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
