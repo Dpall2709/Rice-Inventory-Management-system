@@ -189,3 +189,47 @@ old per-supplier BILL-001 series is no longer used for new bills).
   login; closing the browser, the Lock button or idle time asks for it; 5
   wrong tries log out. Owners manage it at `/account/security/`. Site-wide
   switch: `PIN_LOCK_ENABLED` environment variable (default on).
+
+# Round 3 — Lekha Management System
+
+## 15. Automatic hamali
+* Rule = basis (per kg/unit, per bag/packet, per quintal, per ton) × rate ×
+  times (once / twice). Company defaults: `Company.purchase_hamali_*`,
+  `sale_hamali_*`, `sale_hamali_billed` (business profile). Each purchase /
+  sale stores its own `hamali_basis/rate/times` (sale also `hamali_billed`).
+* One server rule, `core/services/hamali.py`; `static/core/hamali.js` mirrors
+  it for the live totals. **Rate 0 = typed by hand** (old bills unchanged).
+* Purchase: the amount becomes the labour amount — on the supplier's bill
+  (`labour_charge`, raises the bill total) or your own `PurchaseExpense`
+  LABOUR. Measured on packs received (free packs too). Either way it is in
+  the landed cost per kg exactly once.
+* Sale: the amount is `loading_charge` (your cost in profit). Billed to the
+  buyer → also `hamali_on_invoice`, added after GST, no CD on it, part of
+  net receivable; profit-neutral (income + hamali − loading).
+* The old `default_loading_rate_per_kg` was moved into the sale rule by
+  migration 0018 (field kept, no longer shown).
+
+## 16. Purchase edits flow to sales
+`core/services/purchase_sync.py`, called inside the edit transaction:
+* `check_sold_lines` (lines locked with select_for_update): a line that has
+  sales cannot be deleted, change product or pack size, or go below the
+  quantity sold. Deleting a bill with sales is refused.
+* `resync_sale_costs` re-costs every `SaleLot` from the bill
+  (`buy_rate_per_kg`, `cost_per_kg`, `cost_amount`) and writes a
+  `CostRevision` (old/new, user, reason). Also run when a purchase expense
+  is added or removed. **Sale price, qty, GST, totals and customer balance
+  are never touched**; profit is computed from SaleLot so it follows.
+* Shown on the purchase and the sale page ("Sale costs updated…").
+
+## 17. Starting invoice numbers
+`/settings/numbering/` (owner only): set where the current year's SAL
+(company prefix), PUR and TRN series continue from, e.g. 51 →
+`MBB-2026-0051`, `0052`… `invoice_number.set_next_number` locks the counter
+row, refuses a number ≤ the highest already printed in that series, keeps
+the format and 4-digit padding, and logs `InvoiceSequenceChange`.
+
+## 18. Branding
+Product name from `settings.APP_NAME` ("Lekha Management System",
+`APP_SHORT_NAME` "Lekha"; both env-overridable) via the `brand` context
+processor. Logo: `static/core/brand/lekha-mark.svg` (sidebar, login, favicon
+`favicon.svg`), wordmark `lekha-logo.svg`.
