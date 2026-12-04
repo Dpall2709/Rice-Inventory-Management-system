@@ -493,3 +493,290 @@ class NotAPurchaseTests(MillSetup, TestCase):
         kpis = period_kpis(self.company, self.today - timedelta(days=60), self.today)
         self.assertEqual(kpis["purchases_total"], D("232000.00"))
         self.assertEqual(kpis["purchases_count"], 2)
+
+
+# --------------------------------------------------------------------------
+# Screens, roles, isolation
+# --------------------------------------------------------------------------
+
+def formset_data(prefix, rows):
+    data = {f"{prefix}-TOTAL_FORMS": str(len(rows)), f"{prefix}-INITIAL_FORMS": "0",
+            f"{prefix}-MIN_NUM_FORMS": "0", f"{prefix}-MAX_NUM_FORMS": "1000"}
+    for index, row in enumerate(rows):
+        for key, value in row.items():
+            data[f"{prefix}-{index}-{key}"] = value
+    return data
+
+
+class ScreenTests(MillSetup, TestCase):
+
+    def batch_post(self, **extra):
+        data = {"date": self.today.isoformat(), "batch_type": "process", "recipe": "", "warehouse": "",
+                "allocation_method": "physical", "wastage_qty": "", "wastage_unit": "", "wastage_note": "",
+                "notes": ""}
+        data.update(formset_data("inputs", [{"product": self.paddy.id, "quantity": "100", "unit": self.qtl.id,
+                                             "pack_size": "", "lot": ""}]))
+        data.update(formset_data("outputs", [
+            {"product": p.id, "role": role, "quantity": q, "unit": self.kg.id, "pack_size": "50",
+             "market_value": "", "fixed_percent": ""}
+            for p, role, q in ((self.rice, "main", "6700"), (self.broken, "by", "1000"),
+                               (self.bran, "by", "800"), (self.husk, "by", "1300"))]))
+        data.update(formset_data("expenses", [{"head": "labour", "amount": "5000", "note": ""},
+                                              {"head": "electricity", "amount": "3000", "note": ""}]))
+        data.update(extra)
+        return data
+
+    def test_create_view_and_complete_batch(self):
+        for name in ("batch_list", "batch_create", "recipe_list", "recipe_create", "warehouse_list", "reports"):
+            self.assertEqual(self.client.get(reverse(f"production:{name}")).status_code, 200, name)
+        self.assertEqual(self.client.get(reverse("production:batch_create") + "?type=packing").status_code, 200)
+
+        response = self.client.post(reverse("production:batch_create"), self.batch_post())
+        self.assertEqual(response.status_code, 302)
+        batch = ProductionBatch.objects.get(company=self.company)
+        self.assertEqual(batch.status, "draft")
+        self.assertEqual(batch.inputs.count(), 1)
+        detail = self.client.get(reverse("production:batch_detail", args=[batch.id]))
+        self.assertContains(detail, "218000.00")         # estimated cost from FIFO lots
+        self.assertContains(detail, "149040.81")
+
+        # Edit the draft: audit trail records it.
+        post = self.batch_post(notes="second shift")
+        post.update({"inputs-INITIAL_FORMS": "0"})
+        batch.inputs.all().delete()
+        batch.outputs.all().delete()
+        batch.expenses.all().delete()
+        self.client.post(reverse("production:batch_edit", args=[batch.id]), post)
+        batch.refresh_from_db()
+        self.assertEqual(batch.notes, "second shift")
+        self.assertIn("edited", list(batch.events.values_list("action", flat=True)))
+
+        self.client.post(reverse("production:batch_start", args=[batch.id]))
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "in_progress")
+        response = self.client.post(reverse("production:batch_complete", args=[batch.id]))
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "completed")
+        self.assertEqual(batch.total_cost, D("218000.00"))
+        self.assertContains(self.client.get(reverse("production:batch_detail", args=[batch.id])), "98.00")
+        # A completed batch cannot be edited.
+        self.client.post(reverse("production:batch_edit", args=[batch.id]), self.batch_post(notes="x"))
+        batch.refresh_from_db()
+        self.assertEqual(batch.notes, "second shift")
+        self.assertContains(self.client.get(reverse("production:batch_list") + "?status=completed"), batch.batch_no)
+
+        self.client.post(reverse("production:batch_cancel", args=[batch.id]), {"reason": "test"})
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "cancelled")
+        self.assertEqual(self.stock(self.paddy), D("220"))
+
+    def test_recipe_crud_and_batch_from_recipe(self):
+        data = {"name": "Paddy milling", "batch_type": "process", "batch_size": "1000", "batch_unit": self.kg.id,
+                "allocation_method": "physical", "description": "", "is_active": "on"}
+        data.update(formset_data("inputs", [{"product": self.paddy.id, "quantity": "1000", "unit": self.kg.id,
+                                             "pack_size": ""}]))
+        data.update(formset_data("outputs", [
+            {"product": p.id, "role": r, "yield_percent": y, "quantity": "", "unit": "", "pack_size": "50",
+             "market_value": "", "fixed_percent": ""}
+            for p, r, y in ((self.rice, "main", "67"), (self.broken, "by", "10"), (self.bran, "by", "8"),
+                            (self.husk, "by", "13"))]))
+        data.update(formset_data("expenses", [{"head": "labour", "amount": "500", "note": ""}]))
+        response = self.client.post(reverse("production:recipe_create"), data)
+        self.assertEqual(response.status_code, 302)
+        recipe = ProductionRecipe.objects.get(company=self.company)
+        self.assertEqual(recipe.outputs.count(), 4)
+        page = self.client.get(reverse("production:batch_create") + f"?recipe={recipe.id}&qty=10000")
+        self.assertContains(page, 'value="6700.000"')
+        self.assertContains(page, 'value="5000.00"')
+        # Duplicate name refused; delete removes an unused recipe.
+        self.assertContains(self.client.post(reverse("production:recipe_create"), {**data, "name": "paddy MILLING"}),
+                            "already exists")
+        self.client.post(reverse("production:recipe_delete", args=[recipe.id]))
+        self.assertFalse(ProductionRecipe.objects.exists())
+
+    def test_warehouses(self):
+        self.client.post(reverse("production:warehouse_list"), {"wh-name": "Godown 2", "wh-code": "G2",
+                                                                "wh-address": ""})
+        self.assertTrue(Warehouse.objects.filter(company=self.company, name="Godown 2", is_active=True).exists())
+        self.assertContains(self.client.post(reverse("production:warehouse_list"), {"wh-name": "godown 2"}),
+                            "already exists")
+
+    def test_staff_can_view_and_draft_but_not_complete(self):
+        staff = User.objects.create_user(username="mill_staff", password=self.password)
+        UserProfile.objects.create(user=staff, company=self.company, role="staff")
+        self.client.logout()
+        self.client.login(username="mill_staff", password=self.password)
+        self.assertEqual(self.client.post(reverse("production:batch_create"), self.batch_post()).status_code, 302)
+        batch = ProductionBatch.objects.get(company=self.company)
+        self.client.post(reverse("production:batch_complete", args=[batch.id]))
+        self.client.post(reverse("production:batch_create"), self.batch_post(complete="1"))
+        self.assertFalse(ProductionBatch.objects.filter(status="completed").exists())
+        self.client.post(reverse("production:batch_cancel", args=[batch.id]))
+        self.client.post(reverse("production:batch_delete", args=[batch.id]))
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "draft")
+        self.assertEqual(self.client.get(reverse("production:recipe_create")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("production:reports")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("production:reports") + "?export=pdf").status_code, 302)
+        self.client.post(reverse("production:warehouse_list"), {"wh-name": "Staff godown"})
+        self.assertFalse(Warehouse.objects.filter(name="Staff godown").exists())
+
+    def test_company_isolation(self):
+        batch = self.milling_batch()
+        recipe = ProductionRecipe.objects.create(company=self.company, name="Mine")
+        warehouse = Warehouse.default_for(self.company)
+        other, _user = make_company("Rival Mill", "rival_owner")
+        seed_company_catalog(other)
+        self.client.logout()
+        self.client.login(username="rival_owner", password=self.password)
+        for name, args in (("batch_detail", [batch.id]), ("batch_edit", [batch.id]),
+                           ("recipe_edit", [recipe.id]), ("warehouse_edit", [warehouse.id])):
+            self.assertEqual(self.client.get(reverse(f"production:{name}", args=args)).status_code, 404, name)
+        for name in ("batch_complete", "batch_cancel", "batch_delete", "batch_start"):
+            self.assertEqual(self.client.post(reverse(f"production:{name}", args=[batch.id])).status_code, 404, name)
+        self.assertNotContains(self.client.get(reverse("production:batch_list")), batch.batch_no)
+        self.assertNotContains(self.client.get(reverse("production:recipe_list")), "Mine")
+        # The rival cannot use this company's paddy in its own batch.
+        post = ScreenTests.batch_post(self)
+        response = self.client.post(reverse("production:batch_create"), post)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(ProductionBatch.objects.filter(company=other).exists())
+        self.assertEqual(self.client.get(reverse("production:product_lots") + f"?product={self.paddy.id}").status_code,
+                         404)
+        complete_batch(batch, self.owner)
+        report = self.client.get(reverse("production:reports") + "?report=batches")
+        self.assertNotContains(report, batch.batch_no)
+
+
+# --------------------------------------------------------------------------
+# Reports
+# --------------------------------------------------------------------------
+
+class ReportTests(MillSetup, TestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.batch = complete_batch(self.milling_batch(), self.owner)
+        self.start = self.today - timedelta(days=60)
+
+    def build(self, key, **options):
+        from production.services.reports import build
+
+        return build(key, self.company, self.start, self.today, **options)
+
+    def test_period_consumption_expense_yield_reports(self):
+        daily = self.build("daily")
+        self.assertEqual(len(daily["rows"]), 1)
+        self.assertEqual(daily["rows"][0]["cost"], D("218000.00"))
+        self.assertEqual(daily["rows"][0]["yield"], D("98.00"))
+        self.assertEqual(self.build("monthly")["totals"]["loss"], D("200"))
+        consumption = self.build("consumption")
+        self.assertEqual(consumption["rows"][0]["qty"], D("10000"))
+        self.assertEqual(consumption["rows"][0]["cost"], D("210000.00"))
+        expenses = self.build("expenses")
+        self.assertEqual(expenses["totals"]["amount"], D("8000.00"))
+        self.assertEqual(self.build("yield")["rows"][0]["loss_pct"], D("2.00"))
+        batches = self.build("batches")
+        self.assertEqual(batches["rows"][0]["main"], "Rice")
+        comparison = self.build("comparison")
+        self.assertEqual(comparison["totals"]["raw_qty"], D("10000"))
+        self.assertEqual(comparison["totals"]["fg_qty"], D("6700"))
+        self.assertEqual(comparison["totals"]["by_qty"], D("3100"))
+        self.assertEqual(comparison["totals"]["fg_cost"] + comparison["totals"]["by_cost"], D("218000.00"))
+
+    def test_product_pnl(self):
+        self.sell(self.rice, 8, rate="40")          # 400 kg x 40 = 16,000; cost 400 x 22.24 = 8,896
+        self.sell(self.husk, 10, rate="3")          # 500 kg x 3 = 1,500; cost 500 x 22.24 = 11,120 -> loss
+        pnl = {r["product"]: r for r in self.build("pnl")["rows"]}
+        self.assertEqual((pnl["Rice"]["revenue"], pnl["Rice"]["cogs"], pnl["Rice"]["profit"]),
+                         (D("16000.00"), D("8896.00"), D("7104.00")))
+        self.assertEqual(pnl["Husk"]["profit"], D("1500.00") - D("11120.00"))
+        self.assertEqual(pnl["Rice"]["margin"], D("44.40"))
+        only_finished = self.build("pnl", kind="finished")
+        self.assertEqual([r["product"] for r in only_finished["rows"]], ["Rice"])
+
+    def test_report_screens_and_downloads(self):
+        from production.services.reports import REPORTS
+
+        for key in REPORTS:
+            url = reverse("production:reports") + f"?report={key}&from={self.start}&to={self.today}"
+            self.assertEqual(self.client.get(url).status_code, 200, key)
+            pdf = self.client.get(url + "&export=pdf")
+            self.assertEqual(pdf["Content-Type"], "application/pdf", key)
+            xlsx = self.client.get(url + "&export=xlsx")
+            self.assertIn("spreadsheet", xlsx["Content-Type"], key)
+        page = self.client.get(reverse("production:reports") + "?report=batches")
+        self.assertContains(page, self.batch.batch_no)
+        stock = self.client.get(reverse("stock_report") + "?kind=byproduct")
+        self.assertContains(stock, "Husk")
+        self.assertNotContains(stock, "Paddy (")
+        self.assertContains(stock, "Produced")
+        for fmt in ("pdf/", ):
+            self.assertEqual(self.client.get(reverse("stock_report_pdf")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("stock_report") + "?export=xlsx").status_code, 200)
+
+
+# --------------------------------------------------------------------------
+# API
+# --------------------------------------------------------------------------
+
+class ApiTests(MillSetup, TestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.api.force_authenticate(self.owner)
+
+    def payload(self, **extra):
+        data = {
+            "date": self.today.isoformat(), "batch_type": "process", "allocation_method": "physical",
+            "inputs": [{"product": self.paddy.id, "quantity": "10000", "unit": self.kg.id}],
+            "outputs": [{"product": p.id, "role": r, "quantity": q, "unit": self.kg.id, "pack_size": "50"}
+                        for p, r, q in ((self.rice, "main", "6700"), (self.broken, "by", "1000"),
+                                        (self.bran, "by", "800"), (self.husk, "by", "1300"))],
+            "expenses": [{"head": "labour", "amount": "8000"}],
+        }
+        data.update(extra)
+        return data
+
+    def test_create_complete_list(self):
+        response = self.api.post("/api/v1/production/batches/", self.payload(), format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        batch_id = response.json()["id"]
+        self.assertTrue(response.json()["batch_no"].startswith("PRD-"))
+        response = self.api.post(f"/api/v1/production/batches/{batch_id}/complete/", {}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["total_cost"], "218000.00")
+        self.assertEqual(response.json()["yield_percent"], "98.00")
+        listing = self.api.get("/api/v1/production/batches/?status=completed").json()
+        results = listing["results"] if isinstance(listing, dict) else listing
+        self.assertEqual(len(results), 1)
+        again = self.api.post(f"/api/v1/production/batches/{batch_id}/complete/", {}, format="json")
+        self.assertEqual(again.status_code, 400)
+        ProductionRecipe.objects.create(company=self.company, name="Milling")
+        recipes = self.api.get("/api/v1/production/recipes/").json()
+        results = recipes["results"] if isinstance(recipes, dict) else recipes
+        self.assertEqual([r["name"] for r in results], ["Milling"])
+        self.assertEqual(self.api.delete(f"/api/v1/production/recipes/{results[0]['id']}/").status_code, 405)
+
+    def test_staff_cannot_complete_and_isolation(self):
+        staff = User.objects.create_user(username="api_staff", password=self.password)
+        UserProfile.objects.create(user=staff, company=self.company, role="staff")
+        api = APIClient()
+        api.force_authenticate(staff)
+        response = api.post("/api/v1/production/batches/", self.payload(), format="json")
+        self.assertEqual(response.status_code, 201)
+        batch_id = response.json()["id"]
+        self.assertEqual(api.post(f"/api/v1/production/batches/{batch_id}/complete/").status_code, 403)
+
+        other, rival = make_company("API Rival", "api_rival")
+        rival_api = APIClient()
+        rival_api.force_authenticate(rival)
+        self.assertEqual(rival_api.get(f"/api/v1/production/batches/{batch_id}/").status_code, 404)
+        self.assertEqual(rival_api.post(f"/api/v1/production/batches/{batch_id}/complete/").status_code, 404)
+        listing = rival_api.get("/api/v1/production/batches/").json()
+        results = listing["results"] if isinstance(listing, dict) else listing
+        self.assertEqual(results, [])
+        # Cannot reference another company's products.
+        response = rival_api.post("/api/v1/production/batches/", self.payload(), format="json")
+        self.assertEqual(response.status_code, 400)

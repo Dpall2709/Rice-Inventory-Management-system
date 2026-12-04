@@ -1,0 +1,59 @@
+{% extends 'core/base.html' %}
+{% load i18n form_tags %}
+{% block page_title %}{% translate "Production" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'dashboard' %}">{% translate "Dashboard" %}</a> › <span>{% translate "Production" %}</span></div>
+    <h1>🏭 {% translate "Production batches" %}</h1>
+    <p class="muted">{% translate "Turn raw material into finished goods and by-products, and bulk stock into packs. Completed batches update stock and carry their cost to the outputs." %}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline" href="{% url 'production:reports' %}">📊 {% translate "Reports" %}</a>
+    <a class="btn btn-outline" href="{% url 'production:batch_create' %}?type=packing">📦 {% translate "New packing" %}</a>
+    <a class="btn btn-primary" href="{% url 'production:batch_create' %}">➕ {% translate "New batch" %}</a>
+  </div>
+</div>
+
+<div class="card register-filters">
+  <form class="filter-bar" method="GET" data-no-loading>
+    <div class="filter-grid">
+      <label class="filter-field"><span>{% translate "Status" %}</span>
+        <select class="select" name="status"><option value="">{% translate "All" %}</option>
+          {% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="filter-field"><span>{% translate "Type" %}</span>
+        <select class="select" name="type"><option value="">{% translate "All" %}</option>
+          {% for value, label in types %}<option value="{{ value }}" {% if batch_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="filter-field"><span>{% translate "From" %}</span><input class="input" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}"></label>
+      <label class="filter-field"><span>{% translate "To" %}</span><input class="input" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}"></label>
+      <label class="filter-field"><span>{% translate "Search" %}</span><input class="input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Batch no, product, recipe' %}"></label>
+    </div>
+    <div class="filter-foot"><button class="btn btn-outline btn-sm" type="submit">{% translate "Apply" %}</button></div>
+  </form>
+</div>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="table table-cards">
+      <thead><tr><th>{% translate "Batch" %}</th><th>{% translate "Date" %}</th><th>{% translate "Inputs" %}</th><th>{% translate "Outputs" %}</th><th class="right">{% translate "Cost" %}</th><th class="right">{% translate "Yield %" %}</th><th>{% translate "Status" %}</th></tr></thead>
+      <tbody>
+      {% for b in batches %}
+        <tr>
+          <td data-label="{% translate 'Batch' %}"><a class="row-title" href="{% url 'production:batch_detail' b.id %}">{{ b.batch_no }}</a><div class="row-sub">{{ b.get_batch_type_display }}{% if b.recipe %} · {{ b.recipe.name }}{% endif %}</div></td>
+          <td data-label="{% translate 'Date' %}">{{ b.date|date:"d M Y" }}</td>
+          <td data-label="{% translate 'Inputs' %}">{% for i in b.inputs.all %}{{ i.product.name }} {{ i.quantity|qty }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+          <td data-label="{% translate 'Outputs' %}">{% for o in b.outputs.all %}{{ o.product.name }} {{ o.quantity|qty }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+          <td data-label="{% translate 'Cost' %}" class="right">{% if b.status == 'completed' %}₹ {{ b.total_cost }}{% else %}–{% endif %}</td>
+          <td data-label="{% translate 'Yield %' %}" class="right">{% if b.yield_percent is not None %}{{ b.yield_percent|qty:2 }}{% else %}–{% endif %}</td>
+          <td data-label="{% translate 'Status' %}"><span class="badge {% if b.status == 'completed' %}badge-green{% elif b.status == 'cancelled' %}badge-muted{% elif b.status == 'in_progress' %}badge-blue{% else %}badge-orange{% endif %}">{{ b.get_status_display }}</span></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7"><div class="empty"><div class="empty-icon">🏭</div><div class="empty-title">{% translate "No production batches yet" %}</div>
+          <a class="btn btn-primary" href="{% url 'production:batch_create' %}">➕ {% translate "New batch" %}</a></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

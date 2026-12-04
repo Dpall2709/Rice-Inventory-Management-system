@@ -41,7 +41,9 @@ def _own(serializer, model, value, label):
 class UnitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Unit
-        fields = ["id", "name", "symbol", "allow_decimal", "is_active"]
+        fields = ["id", "name", "symbol", "allow_decimal", "category", "factor", "is_active"]
+        # Unit categories and factors are managed on the web (Units & categories).
+        read_only_fields = ["category", "factor"]
 
     def validate_name(self, value):
         value = value.strip()
@@ -78,7 +80,7 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "sku", "category", "category_name", "unit", "unit_label",
             "rate_unit", "rate_unit_label", "default_pack_size", "hsn_code", "gst_percent",
-            "description", "is_active",
+            "description", "kind", "is_active",
         ]
 
     def validate_category(self, value):

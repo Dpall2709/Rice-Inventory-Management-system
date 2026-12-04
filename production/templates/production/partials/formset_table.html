@@ -1,0 +1,31 @@
+{% load i18n %}{# An inline formset as an editable table with an "Add row" button. Needs `formset` and `title`. #}
+<div class="card" style="margin-top:16px;" data-formset="{{ formset.prefix }}">
+  <div class="form-section-title">{{ title }}</div>
+  {% if hint %}<p class="muted small">{{ hint }}</p>{% endif %}
+  {{ formset.management_form }}
+  {% for error in formset.non_form_errors %}<div class="field-error">⛔ {{ error }}</div>{% endfor %}
+  <div class="table-wrap">
+    <table class="table table-cards">
+      <thead><tr>{% for field in formset.empty_form.visible_fields %}{% if field.name != 'DELETE' %}<th>{{ field.label }}</th>{% endif %}{% endfor %}<th>{% translate "Remove" %}</th></tr></thead>
+      <tbody data-rows>
+        {% for form in formset %}
+          <tr>
+            {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+            {% for field in form.visible_fields %}{% if field.name != 'DELETE' %}
+              <td data-label="{{ field.label }}" class="{% if field.errors %}has-error{% endif %}">{{ field }}{% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</td>
+            {% endif %}{% endfor %}
+            <td data-label="{% translate 'Remove' %}">{% if form.DELETE %}{{ form.DELETE }}{% endif %}{% for error in form.non_field_errors %}<div class="field-error">{{ error }}</div>{% endfor %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <template data-empty>
+    <tr>
+      {% for field in formset.empty_form.hidden_fields %}{{ field }}{% endfor %}
+      {% for field in formset.empty_form.visible_fields %}{% if field.name != 'DELETE' %}<td data-label="{{ field.label }}">{{ field }}</td>{% endif %}{% endfor %}
+      <td data-label="{% translate 'Remove' %}">{{ formset.empty_form.DELETE }}</td>
+    </tr>
+  </template>
+  <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px;" data-add-row>➕ {% translate "Add row" %}</button>
+</div>

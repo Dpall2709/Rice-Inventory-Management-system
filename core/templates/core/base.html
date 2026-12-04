@@ -82,6 +82,33 @@
         <span class="menu-icon">🤝</span><span>{% translate "Brokers" %}</span>
       </a>
 
+      <div class="menu-label">{% translate "Production" %}</div>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.resolver_match.url_name in 'batch_list,batch_create,batch_detail,batch_edit' and request.GET.type != 'packing' %}active{% endif %}"
+         href="{% url 'production:batch_list' %}">
+        <span class="menu-icon">🏭</span><span>{% translate "Batches" %}</span>
+      </a>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.GET.type == 'packing' %}active{% endif %}"
+         href="{% url 'production:batch_list' %}?type=packing">
+        <span class="menu-icon">🎁</span><span>{% translate "Packing" %}</span>
+      </a>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.resolver_match.url_name in 'recipe_list,recipe_create,recipe_edit' %}active{% endif %}"
+         href="{% url 'production:recipe_list' %}">
+        <span class="menu-icon">📋</span><span>{% translate "Recipes" %}</span>
+      </a>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.resolver_match.url_name in 'warehouse_list,warehouse_edit' %}active{% endif %}"
+         href="{% url 'production:warehouse_list' %}">
+        <span class="menu-icon">🏬</span><span>{% translate "Warehouses" %}</span>
+      </a>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.resolver_match.url_name == 'reports' %}active{% endif %}"
+         href="{% url 'production:reports' %}">
+        <span class="menu-icon">📈</span><span>{% translate "Production reports" %}</span>
+      </a>
+
       <div class="menu-label">{% translate "Reports" %}</div>
 
       <a class="menu-item {% if request.resolver_match.url_name == 'trade_register' %}active{% endif %}"

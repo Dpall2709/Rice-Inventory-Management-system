@@ -16,6 +16,7 @@
     payments/                   list, create (money in: related_type=sale; out: purchase), delete
     reports/summary/  reports/receivables/  reports/payables/
     reports/stock/?from=&to=&category=&q=&hide_zero=1
+    production/recipes/         production/batches/ (+ <id>/complete/, <id>/cancel/) - see production/api.py
     GET  pin/                   {has_pin, pin_lock_enabled, idle_lock_minutes}
     POST pin/set/               {pin[, current_pin | password]}
     POST pin/verify/            {pin} -> {ok} / 400 {attempts_left} / 403 after 5 wrong
@@ -37,6 +38,12 @@ router.register("categories", views.CategoryViewSet, basename="category")
 router.register("purchases", views.PurchaseViewSet, basename="purchase")
 router.register("sales", views.SaleViewSet, basename="sale")
 router.register("payments", views.PaymentViewSet, basename="payment")
+
+# Production (read-only recipes; batches list / detail / create draft / complete / cancel).
+from production import api as production_api  # noqa: E402
+
+router.register("production/recipes", production_api.RecipeViewSet, basename="production-recipe")
+router.register("production/batches", production_api.BatchViewSet, basename="production-batch")
 
 app_name = "api"
 

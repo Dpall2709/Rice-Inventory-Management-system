@@ -1,0 +1,40 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block page_title %}{% translate "Warehouses" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'production:batch_list' %}">{% translate "Production" %}</a> › <span>{% translate "Warehouses" %}</span></div>
+    <h1>🏬 {% translate "Warehouses / godowns" %}</h1>
+    <p class="muted">{% translate "Where stock lots are kept. A lot without a warehouse is in the default one." %}</p>
+  </div>
+</div>
+<div class="two-col">
+  <section class="card">
+    <div class="table-wrap"><table class="table table-cards">
+      <thead><tr><th>{% translate "Warehouse" %}</th><th>{% translate "Code" %}</th><th>{% translate "Address" %}</th><th class="right">{% translate "Lots in stock" %}</th><th></th></tr></thead>
+      <tbody>
+      {% for w in warehouses %}
+        <tr {% if not w.is_active %}class="muted"{% endif %}>
+          <td data-label="{% translate 'Warehouse' %}">{{ w.name }}{% if w.is_default %} <span class="badge badge-blue">{% translate "default" %}</span>{% endif %}{% if not w.is_active %} <span class="badge badge-muted">{% translate "off" %}</span>{% endif %}</td>
+          <td data-label="{% translate 'Code' %}">{{ w.code|default:"—" }}</td>
+          <td data-label="{% translate 'Address' %}">{{ w.address|default:"—" }}</td>
+          <td data-label="{% translate 'Lots in stock' %}" class="right">{{ w.lot_count }}</td>
+          <td class="right">{% if can_manage %}<a class="btn btn-ghost btn-sm" href="{% url 'production:warehouse_edit' w.id %}">✏️ {% translate "Edit" %}</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% if can_manage %}
+  <section class="card">
+    <div class="form-section-title">{% translate "Add a warehouse" %}</div>
+    <form method="POST" novalidate>{% csrf_token %}
+      {% include "core/partials/form_fields.html" with form=form %}
+      <button class="btn btn-primary" type="submit" style="margin-top:12px;">➕ {% translate "Add warehouse" %}</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

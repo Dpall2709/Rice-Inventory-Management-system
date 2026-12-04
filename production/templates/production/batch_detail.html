@@ -1,0 +1,126 @@
+{% extends 'core/base.html' %}
+{% load i18n form_tags %}
+{% block back_url %}{% url 'production:batch_list' %}{% endblock %}
+{% block page_title %}{{ batch.batch_no }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'production:batch_list' %}">{% translate "Production" %}</a> › <span>{{ batch.batch_no }}</span></div>
+    <h1>{% if batch.batch_type == 'packing' %}📦{% else %}🏭{% endif %} {{ batch.batch_no }}
+      <span class="badge {% if batch.status == 'completed' %}badge-green{% elif batch.status == 'cancelled' %}badge-muted{% elif batch.status == 'in_progress' %}badge-blue{% else %}badge-orange{% endif %}">{{ batch.get_status_display }}</span></h1>
+    <p class="muted">{{ batch.get_batch_type_display }} · {{ batch.date|date:"d M Y" }}{% if batch.recipe %} · {% translate "Recipe" %}: {{ batch.recipe.name }}{% endif %}{% if batch.warehouse %} · {{ batch.warehouse.name }}{% endif %} · {% translate "Cost shared by" %}: {{ batch.get_allocation_method_display }}</p>
+  </div>
+  <div class="page-actions">
+    {% if batch.is_editable %}<a class="btn btn-outline" href="{% url 'production:batch_edit' batch.id %}">✏️ {% translate "Edit" %}</a>{% endif %}
+    {% if can_manage %}
+      {% if batch.status == 'draft' %}
+        <form method="POST" action="{% url 'production:batch_start' batch.id %}">{% csrf_token %}<button class="btn btn-outline" type="submit">▶️ {% translate "Start" %}</button></form>
+      {% endif %}
+      {% if batch.is_editable %}
+        <form method="POST" action="{% url 'production:batch_complete' batch.id %}" onsubmit="return confirm('{% translate "Complete the batch now? Stock will be updated." %}')">{% csrf_token %}
+          <button class="btn btn-primary" type="submit">✅ {% translate "Complete batch" %}</button></form>
+      {% endif %}
+      {% if batch.status != 'cancelled' %}
+        <form method="POST" action="{% url 'production:batch_cancel' batch.id %}" onsubmit="var r = prompt('{% translate "Reason for cancelling?" %}'); if (r === null) return false; this.reason.value = r; return true;">{% csrf_token %}
+          <input type="hidden" name="reason" value="">
+          <button class="btn btn-ghost" type="submit" {% if outputs_used %}disabled title="{% translate 'Output already sold or used' %}"{% endif %}>✖ {% translate "Cancel batch" %}</button></form>
+      {% endif %}
+      {% if batch.status == 'draft' %}
+        <form method="POST" action="{% url 'production:batch_delete' batch.id %}" onsubmit="return confirm('{% translate "Delete this draft?" %}')">{% csrf_token %}<button class="btn btn-ghost" type="submit">🗑</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% if error %}<div class="banner is-danger"><span>⛔</span><div>{% for e in error %}{{ e }}<br>{% endfor %}</div></div>{% endif %}
+
+{% if figures %}
+<div class="stats stats-4">
+  <div class="stat"><div class="stat-icon">🧾</div><div>
+    <div class="stat-label">{% translate "Total production cost" %}</div>
+    <div class="stat-value">₹ {{ figures.total_cost }}</div>
+    <div class="stat-hint">{% translate "material" %} ₹ {{ figures.material_cost }} + {% translate "expenses" %} ₹ {{ figures.expense_total }}{% if figures.estimated %} · {% translate "estimate" %}{% endif %}</div></div></div>
+  {% if figures.balance %}
+  <div class="stat"><div class="stat-icon">⚖️</div><div>
+    <div class="stat-label">{% translate "Input → output" %}</div>
+    <div class="stat-value">{{ figures.balance.input|qty }} → {{ figures.balance.output|qty }} {{ figures.balance_unit }}</div>
+    <div class="stat-hint">{% translate "yield" %} {{ figures.balance.yield_percent|default:"–" }}%</div></div></div>
+  <div class="stat"><div class="stat-icon">📉</div><div>
+    <div class="stat-label">{% translate "Processing loss" %}</div>
+    <div class="stat-value">{{ figures.balance.loss|qty }} {{ figures.balance_unit }}</div>
+    <div class="stat-hint">{{ figures.balance.loss_percent|default:"–" }}% · {% translate "recorded wastage" %} {{ figures.balance.wastage|qty }}</div></div></div>
+  {% endif %}
+</div>
+{% if figures.allocation_error %}<div class="banner is-danger"><span>⛔</span><div>{{ figures.allocation_error }}</div></div>{% endif %}
+
+<section class="card">
+  <div class="form-section-title">{% translate "Inputs" %}</div>
+  <div class="table-wrap"><table class="table table-cards">
+    <thead><tr><th>{% translate "Material" %}</th><th class="right">{% translate "Quantity" %}</th><th class="right">{% translate "In rate unit" %}</th><th class="right">{% translate "Cost" %}</th></tr></thead>
+    <tbody>
+    {% for row in figures.inputs %}
+      <tr><td data-label="{% translate 'Material' %}">{{ row.line.product.name }}{% if row.line.lot %}<div class="row-sub">{% translate "lot" %} {{ row.line.lot.purchase.invoice_no }}</div>{% endif %}</td>
+        <td data-label="{% translate 'Quantity' %}" class="right">{{ row.line.quantity|qty }} {{ row.line.unit|default:row.rate_unit }}</td>
+        <td data-label="{% translate 'In rate unit' %}" class="right">{{ row.rate_qty|qty }} {{ row.rate_unit }}</td>
+        <td data-label="{% translate 'Cost' %}" class="right">₹ {{ row.cost }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if consumption %}
+    <p class="muted small" style="margin-top:8px;">{% translate "Taken from lots" %}:
+      {% for c in consumption %}{{ c.product.name }} · {{ c.purchase_item.purchase.invoice_no }} · {{ c.bag_count|qty }} × {{ c.bag_weight|qty }} @ ₹{{ c.cost_per_kg|qty:4 }} = ₹{{ c.cost_amount }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="form-section-title">{% translate "Expenses" %}</div>
+  <div class="table-wrap"><table class="table">
+    <tbody>
+      {% for e in figures.expenses %}<tr><td>{{ e.get_head_display }}{% if e.note %} · {{ e.note }}{% endif %}</td><td class="right">₹ {{ e.amount }}</td></tr>
+      {% empty %}<tr><td class="muted">{% translate "No expenses." %}</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><th>{% translate "Total" %}</th><th class="right">₹ {{ figures.expense_total }}</th></tr></tfoot>
+  </table></div>
+</section>
+
+<section class="card">
+  <div class="form-section-title">{% translate "Outputs and cost allocation" %}</div>
+  <div class="table-wrap"><table class="table table-cards">
+    <thead><tr><th>{% translate "Output" %}</th><th class="right">{% translate "Quantity" %}</th><th class="right">{% translate "Packs" %}</th><th class="right">{% translate "Yield %" %}</th><th class="right">{% translate "Cost share" %}</th><th class="right">{% translate "Cost / rate unit" %}</th><th class="right">{% translate "Cost / pack" %}</th></tr></thead>
+    <tbody>
+    {% for row in figures.outputs %}
+      <tr><td data-label="{% translate 'Output' %}">{{ row.product.name }} <span class="badge {% if row.role == 'main' %}badge-blue{% else %}badge-muted{% endif %}">{{ row.line.get_role_display }}</span>{% if row.line.lot %}<div class="row-sub">{% translate "stock lot" %} #{{ row.line.lot.id }}</div>{% endif %}</td>
+        <td data-label="{% translate 'Quantity' %}" class="right">{{ row.rate_qty|qty }} {{ row.rate_unit }}</td>
+        <td data-label="{% translate 'Packs' %}" class="right">{{ row.packs|qty }} × {{ row.pack_size|qty }}</td>
+        <td data-label="{% translate 'Yield %' %}" class="right">{{ row.yield_percent|default:"–" }}</td>
+        <td data-label="{% translate 'Cost share' %}" class="right">₹ {{ row.allocated }}{% if row.share_percent %}<div class="row-sub">{{ row.share_percent }}%</div>{% endif %}</td>
+        <td data-label="{% translate 'Cost / rate unit' %}" class="right">₹ {{ row.cost_per_unit|qty:4 }}</td>
+        <td data-label="{% translate 'Cost / pack' %}" class="right">₹ {{ row.cost_per_pack }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th colspan="4">{% translate "Total allocated" %}</th><th class="right">₹ {{ figures.allocated_total }}</th><th colspan="2"></th></tr></tfoot>
+  </table></div>
+  <p class="muted small" style="margin-top:8px;">{% translate "Loss and wastage carry no cost - the good output absorbs it. Rounding paise go to the main product." %}</p>
+</section>
+{% endif %}
+
+{% if batch.notes or batch.wastage_note or batch.cancel_reason %}
+<section class="card"><dl class="kv">
+  {% if batch.notes %}<dt>{% translate "Notes" %}</dt><dd>{{ batch.notes }}</dd>{% endif %}
+  {% if batch.wastage_note %}<dt>{% translate "Wastage note" %}</dt><dd>{{ batch.wastage_note }}</dd>{% endif %}
+  {% if batch.cancel_reason %}<dt>{% translate "Cancel reason" %}</dt><dd>{{ batch.cancel_reason }}</dd>{% endif %}
+</dl></section>
+{% endif %}
+
+<section class="card">
+  <div class="form-section-title">{% translate "History" %}</div>
+  <div class="table-wrap"><table class="table">
+    <tbody>
+    {% for e in events %}
+      <tr><td>{{ e.at|date:"d M Y H:i" }}</td><td>{{ e.user.username|default:"—" }}</td><td><b>{{ e.action }}</b>{% if e.to_status %} → {{ e.to_status }}{% endif %}</td><td class="small muted">{{ e.details }}</td></tr>
+    {% empty %}<tr><td class="muted">{% translate "No history yet." %}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}
