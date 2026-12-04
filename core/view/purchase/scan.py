@@ -62,8 +62,19 @@ def _guess_type(upload):
     return guessed or content_type
 
 
+def _scan_switched_off(request):
+    """Bill scanning needs an API key; while BILL_SCAN_ENABLED is off it is hidden."""
+    from django.conf import settings
+
+    if getattr(settings, "BILL_SCAN_ENABLED", False):
+        return None
+    return redirect("add_purchase")
+
+
 @login_required
 def scan_purchase_bill(request):
+    if (off := _scan_switched_off(request)):
+        return off
     company = company_of(request)
     error = ""
 
@@ -130,6 +141,8 @@ def scan_purchase_bill(request):
 @login_required
 @require_POST
 def scan_add_supplier(request):
+    if (off := _scan_switched_off(request)):
+        return off
     """Create the mill read from the bill, then go back to the pre-filled form."""
     company = company_of(request)
     draft = get_draft(request)

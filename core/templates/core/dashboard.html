@@ -86,7 +86,7 @@
 <nav class="dash-quick" aria-label="{% translate 'Quick actions' %}">
   <a class="btn btn-primary" href="{% url 'add_sale' %}">🚚 {% translate "New sale" %}</a>
   <a class="btn btn-outline" href="{% url 'add_purchase' %}">📥 {% translate "Enter purchase" %}</a>
-  <a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan supplier bill" %}</a>
+  {% if BILL_SCAN_ENABLED %}<a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan supplier bill" %}</a>{% endif %}
   <a class="btn btn-outline" href="{% url 'customer_list' %}">💰 {% translate "Receive payment" %}</a>
   <a class="btn btn-outline" href="{% url 'add_customer' %}">👤 {% translate "Add customer" %}</a>
 </nav>

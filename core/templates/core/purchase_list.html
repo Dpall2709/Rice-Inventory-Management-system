@@ -11,7 +11,7 @@
     <p class="muted">{% translate "Every supplier bill: what you bought, what it cost, what you paid and what you still owe." %}</p>
   </div>
   <div class="page-actions">
-    <a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan bill" %}</a>
+    {% if BILL_SCAN_ENABLED %}<a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan bill" %}</a>{% endif %}
     <a class="btn btn-primary" href="{% url 'add_purchase' %}">➕ {% translate "Enter a bill" %}</a>
   </div>
 </div>

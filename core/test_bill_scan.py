@@ -69,6 +69,7 @@ def tiny_png():
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
+@override_settings(BILL_SCAN_ENABLED=True)
 class BillScanTests(TestCase):
 
     @classmethod
@@ -220,3 +221,29 @@ class BillScanTests(TestCase):
         self.client.post(reverse("scan_purchase_bill"), {"qr_text": einvoice_qr()})
         self.client.get(reverse("discard_scan"))
         self.assertNotIn("purchase_scan_draft", self.client.session)
+
+
+class BillScanHiddenTests(TestCase):
+    """Without BILL_SCAN_ENABLED (needs an API key) the feature is hidden."""
+
+    def setUp(self):
+        from core.tests import make_company
+
+        self.company, self.user = make_company("Hidden Scan Co", "hidden_scan")
+        self.client.login(username="hidden_scan", password="TestPass#2026")
+
+    def test_no_scan_buttons_and_pages_go_to_the_purchase_form(self):
+        from django.urls import reverse
+
+        for name in ("dashboard", "purchase_list", "add_purchase"):
+            self.assertNotContains(self.client.get(reverse(name)), reverse("scan_purchase_bill"))
+        self.assertRedirects(self.client.get(reverse("scan_purchase_bill")), reverse("add_purchase"))
+        response = self.client.post(reverse("scan_add_supplier"), {"mill_name": "X"})
+        self.assertRedirects(response, reverse("add_purchase"))
+
+    @override_settings(BILL_SCAN_ENABLED=True)
+    def test_switching_it_on_shows_it_again(self):
+        from django.urls import reverse
+
+        self.assertContains(self.client.get(reverse("purchase_list")), reverse("scan_purchase_bill"))
+        self.assertEqual(self.client.get(reverse("scan_purchase_bill")).status_code, 200)

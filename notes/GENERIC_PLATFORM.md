@@ -265,3 +265,10 @@ processor. Logo: `static/core/brand/lekha-mark.svg` (sidebar, login, favicon
   `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`/`EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`
   (see `.env.example`). Without `EMAIL_HOST` mail is only printed in the
   terminal. Check delivery with `python manage.py send_test_email you@x.in`.
+
+## 21. Features that need paid API keys are hidden
+* Bill scanning (Anthropic API key): `BILL_SCAN_ENABLED` (env, default
+  false). Off = no "Scan bill" buttons (dashboard, purchase list, purchase
+  form, login page pitch) and `/purchase/scan/` redirects to the normal
+  purchase form. Code kept; set `BILL_SCAN_ENABLED=true` + `ANTHROPIC_API_KEY`.
+* Razorpay payments: only reachable when `SUBSCRIPTIONS_ENABLED=true` (§19).

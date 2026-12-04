@@ -53,4 +53,6 @@ def brand(request):
         "APP_SHORT_NAME": getattr(settings, "APP_SHORT_NAME", "Lekha"),
         # Off = free-access mode: subscription menu, badges and prompts hidden.
         "SUBSCRIPTIONS_ENABLED": bool(getattr(settings, "SUBSCRIPTIONS_ENABLED", False)),
+        # Features that need a paid API key are hidden unless switched on.
+        "BILL_SCAN_ENABLED": bool(getattr(settings, "BILL_SCAN_ENABLED", False)),
     }

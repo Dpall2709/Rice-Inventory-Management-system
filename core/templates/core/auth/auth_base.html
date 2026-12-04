@@ -41,7 +41,7 @@
           <li><span>🧾</span>{% translate "GST invoices and purchase bills in a minute" %}</li>
           <li><span>📦</span>{% translate "Live stock by lot, with real cost per unit" %}</li>
           <li><span>💰</span>{% translate "Know who owes you and whom you owe, every day" %}</li>
-          <li><span>📷</span>{% translate "Scan a supplier's bill instead of typing it" %}</li>
+          {% if BILL_SCAN_ENABLED %}<li><span>📷</span>{% translate "Scan a supplier's bill instead of typing it" %}</li>{% endif %}
         </ul>
       </div>
 

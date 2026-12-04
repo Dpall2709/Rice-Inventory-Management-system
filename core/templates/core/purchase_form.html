@@ -26,7 +26,7 @@
     </p>
   </div>
   <div class="page-actions">
-    {% if mode == 'add' %}<a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan bill" %}</a>{% endif %}
+    {% if mode == 'add' and BILL_SCAN_ENABLED %}<a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan bill" %}</a>{% endif %}
   </div>
 </div>
 

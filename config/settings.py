@@ -257,6 +257,10 @@ SUBSCRIPTION_WARN_DAYS = int(os.getenv("SUBSCRIPTION_WARN_DAYS", "7"))
 # Leave the key empty to switch the photo reader off; QR scanning still works.
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 BILL_SCAN_MODEL = os.getenv("BILL_SCAN_MODEL", "claude-opus-5-5")
+# Bill scanning needs the API key above, so it is hidden until switched on:
+# off = no "Scan bill" buttons and /purchase/scan/ goes to the normal
+# purchase form. The scan code is kept; set BILL_SCAN_ENABLED=true to use it.
+BILL_SCAN_ENABLED = env_bool("BILL_SCAN_ENABLED", False)
 
 # Bill photos are uploaded through Django; allow phone-camera sized files.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
