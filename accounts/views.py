@@ -115,11 +115,14 @@ def signup_verify(request):
             request.session.pop(SESSION_PENDING, None)
             request.session.pop(SESSION_DEV_CODE, None)
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-            messages.success(
-                request,
-                _("Your %(days)d-day trial has started. Add your business details so they print on your invoices.")
-                % {"days": getattr(settings, "TRIAL_DAYS", 14)},
-            )
+            from billing.services import subscriptions_enabled
+
+            if subscriptions_enabled():
+                welcome = _("Your %(days)d-day trial has started. Add your business details so they print on your invoices.") % {
+                    "days": getattr(settings, "TRIAL_DAYS", 14)}
+            else:
+                welcome = _("Your account is ready - every feature is free. Add your business details so they print on your invoices.")
+            messages.success(request, welcome)
             return redirect("accounts:business_profile")
 
         if outcome == services.CODE_WRONG:

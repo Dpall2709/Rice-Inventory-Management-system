@@ -137,10 +137,12 @@
         {% endif %}
       </a>
 
+      {% if SUBSCRIPTIONS_ENABLED %}
       <a class="menu-item {% if request.resolver_match.namespace == 'billing' and request.resolver_match.url_name == 'home' %}active{% endif %}"
          href="{% url 'billing:home' %}">
         <span class="menu-icon">💳</span><span>{% translate "Subscription" %}</span>
       </a>
+      {% endif %}
 
       {% if request.user.is_staff %}
         <a class="menu-item {% if request.resolver_match.url_name == 'manage_companies' %}active{% endif %}"
@@ -201,6 +203,7 @@
               <div class="bold">{{ request.company.company_name|default:"—" }}</div>
               <div class="muted">{{ request.user.email|default:request.user.username }}</div>
             </div>
+            {% if SUBSCRIPTIONS_ENABLED %}
             <a href="{% url 'billing:home' %}">💳 {% translate "Subscription" %}
               {% if request.subscription %}
                 <span class="badge {% if request.read_only %}badge-red{% elif request.subscription.in_trial %}badge-orange{% else %}badge-green{% endif %}" style="margin-left:auto;">
@@ -208,6 +211,7 @@
                 </span>
               {% endif %}
             </a>
+            {% endif %}
             {% if request.user.is_staff %}
               <a href="/admin/">🛠 {% translate "Django admin" %}</a>
             {% endif %}

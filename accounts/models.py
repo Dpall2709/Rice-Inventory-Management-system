@@ -2,7 +2,8 @@
 Account tables.
 
     PendingSignup    step 1 of sign-up. Nothing real (Company/User) exists yet.
-    EmailOTP         one emailed 6-digit code. Only a hash of the code is stored.
+    EmailOTP         one emailed 6-digit code (sign-up or password reset).
+                     Only a keyed hash of the code is stored.
     AccountSecurity  per-user flags, starting with "email verified".
     UserPin          hashed 4-digit Security PIN (screen lock), one per user.
     CompanySecurity  per-company PIN lock switch and idle auto-lock minutes.
@@ -57,12 +58,18 @@ class EmailOTP(models.Model):
     """A one-time code sent by email."""
 
     SIGNUP = "signup"
-    PURPOSE_CHOICES = ((SIGNUP, _("Sign-up")),)
+    PASSWORD_RESET = "password_reset"
+    PURPOSE_CHOICES = ((SIGNUP, _("Sign-up")), (PASSWORD_RESET, _("Password reset")))
 
     email = models.EmailField(db_index=True)
     purpose = models.CharField(max_length=20, choices=PURPOSE_CHOICES, default=SIGNUP)
     pending = models.ForeignKey(
         PendingSignup, null=True, blank=True, on_delete=models.CASCADE, related_name="codes"
+    )
+    # Password reset: the login the code was sent for (empty when several
+    # logins share the email - the person picks one after proving the email).
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="email_codes"
     )
 
     code_hash = models.CharField(max_length=128)

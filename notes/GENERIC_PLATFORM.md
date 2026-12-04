@@ -233,3 +233,35 @@ Product name from `settings.APP_NAME` ("Lekha Management System",
 `APP_SHORT_NAME` "Lekha"; both env-overridable) via the `brand` context
 processor. Logo: `static/core/brand/lekha-mark.svg` (sidebar, login, favicon
 `favicon.svg`), wordmark `lekha-logo.svg`.
+
+## 19. Free-access mode (subscriptions switched off)
+* One switch: `settings.SUBSCRIPTIONS_ENABLED` (env `SUBSCRIPTIONS_ENABLED`,
+  default **false**). Read through `billing.services.subscriptions_enabled()`
+  / `access_blocked(company)`.
+* Off: `SubscriptionMiddleware` sets no subscription and never makes a
+  company read-only; the API write permission never blocks; `/billing/` and
+  checkout go back to the dashboard; the Subscription menu, day badges,
+  expiry/trial banners and "free trial" wording are hidden.
+* Kept as-is: billing app, Plan/Subscription/SubscriptionPayment tables and
+  migrations, Razorpay code, staff "manage companies" screen. New companies
+  still get a trial row, so turning the switch on later resumes normally.
+* Roles, company isolation and the PIN lock are not affected.
+
+## 20. Forgot password with an emailed code
+`/password-reset/` → `/account/password/verify/` → `/account/password/new/`
+→ `/account/password/done/` (`accounts/password_views.py`, rules in
+`accounts/password_reset.py`).
+* 6-digit code from `secrets`, stored only as an HMAC (`EmailOTP`, purpose
+  `password_reset`, bound to the user), valid **5 minutes**, single use;
+  a new request closes older codes. 5 wrong tries kill it; 60 s resend
+  cooldown, 5 codes/email/hour, per-IP caps on sending and checking.
+* Unknown emails get the same screens, messages and cooldown, and no mail.
+* A right code gives a 10-minute session grant for that email's logins only;
+  the password is set with Django's `SetPasswordForm` (validators + hashing).
+  All open codes are then closed, other sessions are signed out (password
+  hash changes) and a "password changed" notice is emailed.
+* Links already emailed by the old link-based reset still work.
+* E-mail: set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
+  `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`/`EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`
+  (see `.env.example`). Without `EMAIL_HOST` mail is only printed in the
+  terminal. Check delivery with `python manage.py send_test_email you@x.in`.

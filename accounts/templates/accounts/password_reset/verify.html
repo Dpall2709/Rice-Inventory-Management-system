@@ -1,0 +1,70 @@
+{% extends "core/auth/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Enter the code" %}{% endblock %}
+{% block extra_head %}{% include "accounts/password_reset/_styles.html" %}{% endblock %}
+
+{% block content %}
+  {% include "accounts/password_reset/_steps.html" with step=2 %}
+  <div class="auth-head">
+    <h1>{% translate "Check your email" %}</h1>
+    <p>
+      {% blocktranslate %}If <span class="otp-email">{{ email }}</span> has an account, we sent it a 6-digit code.{% endblocktranslate %}
+      {% blocktranslate with minutes=otp_minutes %}It is valid for {{ minutes }} minutes and works once.{% endblocktranslate %}
+    </p>
+  </div>
+
+  <form method="post" class="auth-form" novalidate>
+    {% csrf_token %}
+    <div class="field{% if form.code.errors %} has-error{% endif %}">
+      <label for="id_code">{% translate "Enter the code" %}</label>
+      <input type="text" name="code" id="id_code" class="otp-input" inputmode="numeric" autocomplete="one-time-code"
+             pattern="[0-9 ]*" maxlength="7" placeholder="••••••" required autofocus
+             value="{{ form.code.value|default:'' }}" aria-describedby="otp-help">
+      {% for error in form.code.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      <div class="otp-help" id="otp-help">{% translate "Can't find it? Check the spam / promotions folder." %}</div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block btn-lg">{% translate "Verify code" %}</button>
+  </form>
+
+  <div class="otp-actions" style="margin-top:16px;">
+    <form method="post" action="{% url 'accounts:password_resend' %}" data-no-loading>
+      {% csrf_token %}
+      <button type="submit" class="link-btn" id="resend-btn" data-wait="{{ resend_wait }}" {% if resend_wait %}disabled{% endif %}>
+        <span>{% translate "Resend code" %}</span><span id="resend-count">{% if resend_wait %} ({{ resend_wait }}s){% endif %}</span>
+      </button>
+    </form>
+    <a href="{% url 'password_reset' %}">{% translate "Use another email" %}</a>
+  </div>
+
+  <div class="auth-alt"><a href="{% url 'login' %}">{% translate "Back to login" %}</a></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  // Resend countdown.
+  var btn = document.getElementById("resend-btn");
+  var count = document.getElementById("resend-count");
+  var left = parseInt(btn && btn.getAttribute("data-wait"), 10) || 0;
+  function tick() {
+    if (left <= 0) { btn.disabled = false; count.textContent = ""; return; }
+    btn.disabled = true;
+    count.textContent = " (" + left + "s)";
+    left -= 1;
+    setTimeout(tick, 1000);
+  }
+  if (btn) tick();
+
+  // Digits only; submit as soon as all 6 are typed or pasted.
+  var input = document.getElementById("id_code");
+  if (input) input.addEventListener("input", function () {
+    var digits = input.value.replace(/\D/g, "").slice(0, 6);
+    if (input.value !== digits) input.value = digits;
+    if (digits.length === 6 && input.form && !input.form.dataset.sent) {
+      input.form.dataset.sent = "1";
+      input.form.requestSubmit ? input.form.requestSubmit() : input.form.submit();
+    }
+  });
+})();
+</script>
+{% endblock %}

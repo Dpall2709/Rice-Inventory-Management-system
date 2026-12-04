@@ -55,6 +55,6 @@
 
   <div class="auth-alt">
     {% translate "New business?" %}
-    <a href="{% url 'accounts:signup' %}">{% translate "Start a free trial" %} →</a>
+    <a href="{% url 'accounts:signup' %}">{% if SUBSCRIPTIONS_ENABLED %}{% translate "Start a free trial" %}{% else %}{% translate "Create a free account" %}{% endif %} →</a>
   </div>
 {% endblock %}

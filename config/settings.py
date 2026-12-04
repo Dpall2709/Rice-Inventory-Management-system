@@ -277,7 +277,13 @@ if os.getenv("EMAIL_HOST"):
     EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
     EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
     EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+    # Port 587 = STARTTLS (EMAIL_USE_TLS), port 465 = SSL (EMAIL_USE_SSL).
+    # Django refuses both at once, so SSL wins when it is switched on.
+    EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+    EMAIL_USE_TLS = False if EMAIL_USE_SSL else env_bool("EMAIL_USE_TLS", True)
+    # Seconds before giving up on the mail server, so a slow server shows an
+    # error instead of hanging the "send code" button.
+    EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 else:
     # Development: emails are printed in the terminal instead of being sent.
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
@@ -286,6 +292,12 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@lekha.local")
 
 # The product's name, shown in titles, the login page, e-mails and PDFs.
 APP_NAME = os.getenv("APP_NAME", "Lekha Management System")
+
+# Paid subscriptions. Off (the default) = free-access mode: every company
+# can use every feature; no trial/expiry checks, banners or payment prompts.
+# The billing app, its tables, plans, payments and Razorpay set-up are kept
+# untouched - set SUBSCRIPTIONS_ENABLED=true to turn enforcement back on.
+SUBSCRIPTIONS_ENABLED = env_bool("SUBSCRIPTIONS_ENABLED", False)
 APP_SHORT_NAME = os.getenv("APP_SHORT_NAME", "Lekha")
 
 

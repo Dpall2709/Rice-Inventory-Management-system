@@ -14,7 +14,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -113,6 +113,7 @@ class TenantIsolationTests(TestCase):
         self.assertEqual(Product.objects.for_company(self.company_a).count(), 0)
 
 
+@override_settings(SUBSCRIPTIONS_ENABLED=True)
 class SubscriptionTests(TestCase):
     """Trial, expiry, read-only mode and renewal."""
 

@@ -30,6 +30,10 @@ from .models import Plan, Subscription, SubscriptionPayment
 def home(request):
     """The tenant's own billing page: status, plans, payment history."""
     company = company_of(request)
+    if not services.subscriptions_enabled():
+        # Free-access mode: there is nothing to buy or renew.
+        messages.info(request, _("Lekha is free to use - every feature is included for your business."))
+        return redirect("dashboard")
     subscription = services.subscription_for(company)
 
     return render(request, "billing/home.html", {
@@ -45,6 +49,8 @@ def home(request):
 def checkout(request, code):
     """Only the account owner may spend money."""
     company = company_of(request)
+    if not services.subscriptions_enabled():
+        return redirect("dashboard")
     plan = get_object_or_404(Plan, code=code, is_active=True)
 
     # A paying customer's invoices must carry real business details. Trial

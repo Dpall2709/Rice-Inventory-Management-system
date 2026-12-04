@@ -77,9 +77,10 @@ class DeactivateInsteadOfDelete:
 def me(request):
     company = request.company
     profile = request.user_profile
-    from billing.services import subscription_for
+    from billing.services import subscription_for, subscriptions_enabled
 
     subscription = subscription_for(company)
+    enforced = subscriptions_enabled()
     return Response({
         "user": {
             "id": request.user.id,
@@ -99,9 +100,12 @@ def me(request):
             "invoice_prefix": company.invoice_prefix,
         },
         "subscription": {
-            "is_expired": subscription.is_expired,
-            "status": subscription.status,
-            "ends_on": subscription.end_date,
+            # Free-access mode: never expired, no end date to show.
+            "enabled": enforced,
+            "free_access": not enforced,
+            "is_expired": subscription.is_expired if enforced else False,
+            "status": subscription.status if enforced else "free",
+            "ends_on": subscription.end_date if enforced else None,
         },
         "choices": {
             "freight_modes": [{"value": v, "label": str(l)} for v, l in Sale.FREIGHT_CHOICES],

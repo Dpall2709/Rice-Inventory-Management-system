@@ -260,7 +260,7 @@ class SignupFlowTests(CacheClearingTestCase):
         # Logged in, with the welcome message.
         page = self.client.get(reverse("accounts:business_profile"))
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "trial has started")
+        self.assertContains(page, "every feature is free")
 
     def test_wrong_code_limit(self):
         self.start()
@@ -624,6 +624,7 @@ class ProfileStatusTests(CacheClearingTestCase):
         self.assertFalse(response.context["business_profile"]["complete"])
 
 
+@override_settings(SUBSCRIPTIONS_ENABLED=True)
 class CheckoutGateTests(CacheClearingTestCase):
 
     def setUp(self):

@@ -51,4 +51,6 @@ def brand(request):
     return {
         "APP_NAME": getattr(settings, "APP_NAME", "Lekha Management System"),
         "APP_SHORT_NAME": getattr(settings, "APP_SHORT_NAME", "Lekha"),
+        # Off = free-access mode: subscription menu, badges and prompts hidden.
+        "SUBSCRIPTIONS_ENABLED": bool(getattr(settings, "SUBSCRIPTIONS_ENABLED", False)),
     }
