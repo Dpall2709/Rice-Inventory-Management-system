@@ -91,6 +91,7 @@ INSTALLED_APPS = [
     'billing',
     'accounts',
     'api',
+    'production',
 ]
 
 MIDDLEWARE = [
