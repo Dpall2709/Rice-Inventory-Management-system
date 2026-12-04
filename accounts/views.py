@@ -113,9 +113,19 @@ def signup(request):
     return render(request, "accounts/signup.html", {"form": form})
 
 
+def _no_email_restart(request):
+    """Email codes switched off: a half-finished code sign-up starts again (no code needed now)."""
+    request.session.pop(SESSION_PENDING, None)
+    request.session.pop(SESSION_DEV_CODE, None)
+    messages.info(request, _("Email codes are not needed any more - please fill in your details again to create the account."))
+    return redirect("accounts:signup")
+
+
 def signup_verify(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
+    if not services.email_verification_enabled():
+        return _no_email_restart(request)
 
     pending = _current_pending(request)
     if pending is None:
@@ -170,6 +180,8 @@ def signup_verify(request):
 
 @require_POST
 def signup_resend(request):
+    if not services.email_verification_enabled():
+        return _no_email_restart(request)
     pending = _current_pending(request)
     if pending is None:
         messages.warning(request, _("Your sign-up expired. Please fill in your details again."))

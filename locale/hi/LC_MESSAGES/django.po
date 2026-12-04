@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 10:22+0000\n"
+"POT-Creation-Date: 2026-12-04 10:24+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -686,7 +686,7 @@ msgstr "यह कोड सही नहीं है। %(left)d कोशि�
 msgid "Too many wrong tries. Ask for a new code."
 msgstr "बहुत बार गलत कोड डाला गया। नया कोड माँगें।"
 
-#: accounts/password_views.py:123 accounts/views.py:158
+#: accounts/password_views.py:123 accounts/views.py:168
 msgid "This code has expired. Ask for a new one."
 msgstr "इस कोड की समय-सीमा ख़त्म हो गई है। नया कोड मँगाएँ।"
 
@@ -694,7 +694,7 @@ msgstr "इस कोड की समय-सीमा ख़त्म हो �
 msgid "Too many attempts from this network. Wait 15 minutes and try again."
 msgstr "इस नेटवर्क से बहुत ज़्यादा कोशिशें हुईं। 15 मिनट रुककर फिर कोशिश करें।"
 
-#: accounts/password_views.py:127 accounts/views.py:160
+#: accounts/password_views.py:127 accounts/views.py:170
 msgid "There is no active code. Ask for a new one."
 msgstr "कोई सक्रिय कोड नहीं है। नया कोड मँगाएँ।"
 
@@ -708,8 +708,8 @@ msgstr "आपका सत्यापन समाप्त हो गया�
 msgid "Choose the login to reset."
 msgstr "जिस लॉगिन का पासवर्ड बदलना है, उसे चुनें।"
 
-#: accounts/password_views.py:208
 #
+#: accounts/password_views.py:208
 msgid "Current password"
 msgstr "मौजूदा पासवर्ड"
 
@@ -740,7 +740,7 @@ msgid ""
 "reset it."
 msgstr "अपने पासवर्ड से लॉगिन करें। पिन याद न हो तो मालिक से उसे रीसेट करवाएँ।"
 
-#: accounts/pin_views.py:146 accounts/views.py:313
+#: accounts/pin_views.py:146 accounts/views.py:325
 msgid "Your login is not linked to a business."
 msgstr "आपका लॉगिन किसी बिज़नेस से जुड़ा नहीं है।"
 
@@ -748,7 +748,7 @@ msgstr "आपका लॉगिन किसी बिज़नेस से �
 msgid "Security settings saved."
 msgstr "सुरक्षा सेटिंग सेव हो गई।"
 
-#: accounts/pin_views.py:162 accounts/views.py:341
+#: accounts/pin_views.py:162 accounts/views.py:353
 msgid "Please fix the highlighted fields."
 msgstr "कृपया हाइलाइट किए गए खाने ठीक करें।"
 
@@ -1081,7 +1081,8 @@ msgstr "पासवर्ड बदलें"
 msgid ""
 "Enter your current password, then the new one twice. Other devices will be "
 "signed out."
-msgstr "पहले मौजूदा पासवर्ड, फिर नया पासवर्ड दो बार लिखें। दूसरे डिवाइस से लॉग-आउट हो जाएगा।"
+msgstr ""
+"पहले मौजूदा पासवर्ड, फिर नया पासवर्ड दो बार लिखें। दूसरे डिवाइस से लॉग-आउट हो जाएगा।"
 
 #
 #: accounts/templates/accounts/password_change.html:26
@@ -1764,7 +1765,7 @@ msgid ""
 "This GSTIN's last character does not match - please check it for a typo."
 msgstr "इस GSTIN का आख़िरी अक्षर मेल नहीं खाता - कृपया टाइपिंग की गलती जाँचें।"
 
-#: accounts/views.py:63 accounts/views.py:144
+#: accounts/views.py:63 accounts/views.py:154
 #, python-format
 msgid ""
 "Your %(days)d-day trial has started. Add your business details so they print "
@@ -1774,7 +1775,7 @@ msgstr ""
 "चालानों पर छपे।"
 
 #
-#: accounts/views.py:66 accounts/views.py:147
+#: accounts/views.py:66 accounts/views.py:157
 msgid ""
 "Your account is ready - every feature is free. Add your business details so "
 "they print on your invoices."
@@ -1782,33 +1783,39 @@ msgstr ""
 "आपका खाता तैयार है - हर सुविधा मुफ़्त है। अपने बिज़नेस की जानकारी जोड़ें ताकि वह आपके "
 "चालानों पर छपे।"
 
-#: accounts/views.py:103 accounts/views.py:183
+#: accounts/views.py:103 accounts/views.py:195
 msgid "We couldn't send the email right now. Please try again in a minute."
 msgstr "अभी ईमेल नहीं भेज पाए। कृपया एक मिनट बाद फिर कोशिश करें।"
 
-#: accounts/views.py:122 accounts/views.py:175
+#: accounts/views.py:120
+msgid ""
+"Email codes are not needed any more - please fill in your details again to "
+"create the account."
+msgstr "अब ईमेल कोड की ज़रूरत नहीं है - खाता बनाने के लिए अपनी जानकारी फिर से भरें।"
+
+#: accounts/views.py:132 accounts/views.py:187
 msgid "Your sign-up expired. Please fill in your details again."
 msgstr "आपका साइन-अप समाप्त हो गया। कृपया अपनी जानकारी फिर से भरें।"
 
-#: accounts/views.py:152
+#: accounts/views.py:162
 #, python-format
 msgid "That code is not right. %(left)d attempts left."
 msgstr "यह कोड सही नहीं है। %(left)d कोशिशें बाकी हैं।"
 
-#: accounts/views.py:155
+#: accounts/views.py:165
 msgid "Too many wrong attempts. This code no longer works - ask for a new one."
 msgstr "बहुत ज़्यादा गलत कोशिशें। यह कोड अब काम नहीं करेगा - नया कोड मँगाएँ।"
 
-#: accounts/views.py:187
+#: accounts/views.py:199
 #, python-format
 msgid "A new code was sent to %(email)s."
 msgstr "%(email)s पर नया कोड भेजा गया।"
 
-#: accounts/views.py:207
+#: accounts/views.py:219
 msgid "Too many checks. Wait a minute."
 msgstr "बहुत ज़्यादा जाँचें। एक मिनट रुकें।"
 
-#: accounts/views.py:253
+#: accounts/views.py:265
 #, python-format
 msgid ""
 "Too many failed attempts. Try again in %(minutes)d minutes, or reset your "
@@ -1817,40 +1824,40 @@ msgstr ""
 "बहुत ज़्यादा असफल कोशिशें। %(minutes)d मिनट बाद फिर कोशिश करें, या अपना पासवर्ड रीसेट "
 "करें।"
 
-#: accounts/views.py:259
+#: accounts/views.py:271
 msgid "Enter your username, email or mobile and your password."
 msgstr "अपना यूज़रनेम, ईमेल या मोबाइल और पासवर्ड डालें।"
 
-#: accounts/views.py:271
+#: accounts/views.py:283
 msgid "Wrong username/email/mobile or password."
 msgstr "यूज़रनेम/ईमेल/मोबाइल या पासवर्ड गलत है।"
 
-#: accounts/views.py:278
+#: accounts/views.py:290
 msgid "Your account is not configured correctly."
 msgstr "आपका खाता सही से सेट नहीं है।"
 
-#: accounts/views.py:284
+#: accounts/views.py:296
 msgid "Your account has been deactivated."
 msgstr "आपका खाता बंद कर दिया गया है।"
 
-#: accounts/views.py:287
+#: accounts/views.py:299
 msgid "Your company account is inactive."
 msgstr "आपकी कंपनी का खाता सक्रिय नहीं है।"
 
-#: accounts/views.py:300
+#: accounts/views.py:312
 #, python-format
 msgid "Welcome %(name)s!"
 msgstr "स्वागत है %(name)s!"
 
-#: accounts/views.py:325
+#: accounts/views.py:337
 msgid "Only the owner or a manager can change business details."
 msgstr "सिर्फ़ मालिक या मैनेजर ही बिज़नेस की जानकारी बदल सकते हैं।"
 
-#: accounts/views.py:333
+#: accounts/views.py:345
 msgid "Business details saved. Your invoices will use them."
 msgstr "बिज़नेस की जानकारी सहेज ली गई। आपके चालानों में यही इस्तेमाल होगी।"
 
-#: accounts/views.py:337
+#: accounts/views.py:349
 #, python-format
 msgid "Saved. %(count)d details still missing for a complete invoice."
 msgstr "सहेज लिया गया। पूरे चालान के लिए अभी %(count)d जानकारी बाकी है।"

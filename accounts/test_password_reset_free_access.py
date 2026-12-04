@@ -391,3 +391,17 @@ class NoEmailModeTests(TestCase):
         self.assertTrue(user.check_password(NEW_PASSWORD))
         # Still logged in on this device.
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_old_code_screens_never_try_to_send_email(self):
+        with mock.patch("accounts.services.send_mail", side_effect=OSError("no smtp")) as sender, \
+                mock.patch("accounts.password_reset.send_mail", side_effect=OSError("no smtp")) as sender2:
+            for url in (reverse("accounts:verify"), reverse("accounts:resend")):
+                response = self.client.post(url, {"code": "123456"}, follow=True)
+                self.assertNotContains(response, "send the email")
+            response = self.client.post(reverse("accounts:signup"), self.signup_data(), follow=True)
+            self.assertNotContains(response, "send the email")
+            self.client.logout()
+            response = self.client.post(reverse("password_reset"), {"email": "suresh@nomail.in"}, follow=True)
+            self.assertNotContains(response, "send the email")
+        sender.assert_not_called()
+        sender2.assert_not_called()
