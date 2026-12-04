@@ -67,12 +67,10 @@ def sale_list(request):
     )
 
     if q:
-        sales = sales.filter(
-            Q(invoice_no__icontains=q)
-            | Q(customer_name__icontains=q)
-            | Q(broker__broker_name__icontains=q)
-            | Q(vehicle_number__icontains=q)
-        )
+        # Partial, any-order word match - the same rules as the live search box.
+        from core.services.search import FIELDS, text_filter
+
+        sales = text_filter(sales, q, FIELDS["sale"])
     if customer_id.isdigit():
         sales = sales.filter(customer_id=int(customer_id))
     if broker_id.isdigit():

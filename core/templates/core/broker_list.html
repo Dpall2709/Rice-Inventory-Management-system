@@ -11,6 +11,7 @@
     <p class="muted">{% translate "People who bring you buyers. The invoice goes to the customer; the broker earns a commission you owe him." %}</p>
   </div>
   <div class="page-actions">
+    {% include "core/partials/list_export_buttons.html" with export_url="broker_list_export" %}
     <a class="btn btn-primary" href="{% url 'add_broker' %}">➕ {% translate "Add broker" %}</a>
   </div>
 </div>
@@ -41,7 +42,7 @@
 
 <div class="card">
   <form class="toolbar filter-bar" method="GET" data-no-loading data-filter-form>
-    <input class="input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Name, mobile or city…' %}">
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Name, mobile, GST or city…' %}" autocomplete="off">
     <select class="select" name="show">
       <option value="active" {% if show == 'active' %}selected{% endif %}>{% translate "Active" %}</option>
       <option value="inactive" {% if show == 'inactive' %}selected{% endif %}>{% translate "Inactive" %} ({{ inactive_count }})</option>

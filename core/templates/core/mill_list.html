@@ -12,6 +12,7 @@
     <p class="muted">{% translate "Every supplier you buy from: what you bought, what you paid and what you still owe. Open a supplier to enter its bills." %}</p>
   </div>
   <div class="page-actions">
+    {% include "core/partials/list_export_buttons.html" with export_url="supplier_list_export" %}
     <a class="btn btn-primary" href="{% url 'add_mill' %}">➕ {% translate "Add supplier" %}</a>
   </div>
 </div>
@@ -27,7 +28,7 @@
     </div>
     <div class="filter-grid">
       <label class="filter-field filter-wide"><span>{% translate "Search" %}</span>
-        <input class="input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search name, owner, mobile, GST, city…' %}"></label>
+        <input class="input" type="search" name="q" value="{{ q }}" autocomplete="off" placeholder="{% translate 'Search name, owner, mobile, GST, city…' %}"></label>
       <label class="filter-field"><span>{% translate "Show" %}</span>
         <select class="select" name="status">
           <option value="active" {% if status == 'active' %}selected{% endif %}>{% translate "Active" %}</option>

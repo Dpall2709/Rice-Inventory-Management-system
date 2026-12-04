@@ -22,7 +22,7 @@
     {% include "core/partials/period_chips.html" %}
     <div class="filter-grid">
       <label class="filter-field filter-wide"><span>{% translate "Search" %}</span>
-        <input class="input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Invoice no, customer, broker, vehicle…' %}"></label>
+        <input class="input" type="search" name="q" value="{{ q }}" autocomplete="off" placeholder="{% translate 'Invoice no, customer, broker, vehicle…' %}"></label>
       <label class="filter-field"><span>{% translate "From" %}</span>
         <input class="input" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}"></label>
       <label class="filter-field"><span>{% translate "To" %}</span>

@@ -82,14 +82,18 @@ def mill_queryset(company):
     )
 
 
-@login_required
-def mill_list(request):
-    company = company_of(request)
+def filtered_mills(company, params):
+    """
+    The supplier list exactly as the screen filters it - shared with the
+    PDF / Excel export so both always show the same rows and balances.
+    Returns (queryset, filters) where filters holds the cleaned values.
+    """
+    from core.services.search import FIELDS, text_filter
 
-    q = request.GET.get("q", "").strip()
-    status = request.GET.get("status", "active")
-    sort = request.GET.get("sort", "name")
-    balance = request.GET.get("balance", "")
+    q = params.get("q", "").strip()
+    status = params.get("status", "active")
+    sort = params.get("sort", "name")
+    balance = params.get("balance", "")
 
     mills = mill_queryset(company)
 
@@ -99,13 +103,7 @@ def mill_list(request):
         mills = mills.filter(is_active=False)
 
     if q:
-        mills = mills.filter(
-            Q(mill_name__icontains=q)
-            | Q(owner_name__icontains=q)
-            | Q(mobile__icontains=q)
-            | Q(gst_number__icontains=q)
-            | Q(city__icontains=q)
-        )
+        mills = text_filter(mills, q, FIELDS["supplier"])
 
     if balance == "owe":
         mills = mills.filter(balance__gt=0)
@@ -114,7 +112,16 @@ def mill_list(request):
     elif balance == "advance":
         mills = mills.filter(balance__lt=0)
 
-    mills = mills.order_by(SORT_FIELDS.get(sort, "mill_name"))
+    mills = mills.order_by(SORT_FIELDS.get(sort, "mill_name"), "id")
+    return mills, {"q": q, "status": status, "sort": sort, "balance": balance}
+
+
+@login_required
+def mill_list(request):
+    company = company_of(request)
+
+    mills, filters = filtered_mills(company, request.GET)
+    q, status, sort, balance = filters["q"], filters["status"], filters["sort"], filters["balance"]
 
     # Totals for the tiles, over everything the filter matched (not just page 1).
     totals = mills.aggregate(

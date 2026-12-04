@@ -1533,3 +1533,106 @@ body.auth { display: block; min-height: 100vh; min-height: 100dvh; }
 /* A checkbox with its label on one line (round-off, advance recovery). */
 .check-line { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
 .check-line input { width: 18px; height: 18px; flex: 0 0 18px; }
+
+/* ==========================================================================
+   Live search (live_search.js), searchable selects (searchable_select.js)
+   and filter-as-you-type lists (app.js)
+   ========================================================================== */
+
+/* ---- global search box in the top bar ---- */
+.gsearch { position: relative; display: flex; align-items: center; }
+.gsearch-icon { position: absolute; left: 11px; font-size: 12px; opacity: .6; pointer-events: none; }
+.gsearch-input {
+  width: 260px; height: 36px;
+  padding: 0 30px 0 32px;
+  border: 1px solid var(--border); border-radius: var(--r-full);
+  background: var(--surface-2); color: var(--text); font-size: 13px;
+  transition: width var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+.gsearch-input::placeholder { color: var(--text-muted); }
+.gsearch-input:focus { outline: none; width: 340px; border-color: var(--primary); background: var(--surface); box-shadow: 0 0 0 3px var(--primary-soft); }
+.gsearch-input::-webkit-search-cancel-button { cursor: pointer; }
+.gsearch-key {
+  position: absolute; right: 10px; font: 600 11px/1 var(--font); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 5px; padding: 2px 5px; background: var(--surface);
+  pointer-events: none;
+}
+.gsearch-input:focus ~ .gsearch-key, .gsearch-input:not(:placeholder-shown) ~ .gsearch-key { display: none; }
+.is-searching { background-image: linear-gradient(90deg, transparent, var(--primary-soft), transparent); background-size: 200% 100%; animation: ls-shimmer 1s linear infinite; }
+@keyframes ls-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+@media (max-width: 1100px) {
+  .gsearch-input { width: 190px; }
+  .gsearch-input:focus { width: 240px; }
+}
+@media (max-width: 720px) {
+  /* A round button-sized box that opens across the whole bar when tapped. */
+  .gsearch-input { width: 36px; padding: 0 0 0 30px; color: transparent; }
+  .gsearch-input::placeholder { color: transparent; }
+  .gsearch-key { display: none; }
+  .gsearch:focus-within { position: absolute; left: 8px; right: 8px; top: 50%; transform: translateY(-50%); z-index: 5; }
+  .gsearch:focus-within .gsearch-input { width: 100%; color: var(--text); padding-right: 10px; }
+  .gsearch:focus-within .gsearch-input::placeholder { color: var(--text-muted); }
+  .topbar { position: sticky; }
+  /* the product list's own search box was hidden on phones */
+  .list-actions .search-box { display: block; }
+  .list-actions .search-box input { width: 100%; }
+}
+@media print { .gsearch { display: none !important; } }
+
+/* ---- the dropdown (both components) ---- */
+.ls-list {
+  position: fixed; z-index: 80;
+  max-height: 420px; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r);
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.ls-list[hidden] { display: none; }
+.ls-group {
+  padding: 8px 10px 4px; font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--primary);
+}
+.ls-group + .ls-option { margin-top: 0; }
+.ls-option {
+  padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer;
+  display: flex; flex-direction: column; gap: 1px; min-height: 40px; justify-content: center;
+}
+.ls-option.is-active { background: var(--primary-soft); }
+.ls-option.is-current .ls-label { font-weight: 650; }
+.ls-option.is-current .ls-label::after { content: " ✓"; color: var(--primary); }
+.ls-option.is-disabled { opacity: .45; cursor: not-allowed; }
+.ls-option.is-none .ls-label { color: var(--text-muted); font-style: italic; }
+.ls-label { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.ls-sub { font-size: 12px; color: var(--text-muted); line-height: 1.3; overflow-wrap: anywhere; }
+.ls-list mark { background: color-mix(in srgb, var(--warning) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.ls-msg { padding: 10px; font-size: 13px; color: var(--text-muted); }
+.ls-msg.is-error { color: var(--danger); }
+.ls-msg.is-loading::before { content: "⏳ "; }
+@media (max-width: 640px) {
+  .ls-option { min-height: 46px; }          /* easy to tap */
+  .ls-label { font-size: 15px; }
+}
+
+/* ---- searchable select: the text box over the real select ---- */
+.ss { position: relative; display: block; width: 100%; min-width: 0; }
+.ss > .ss-native {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; pointer-events: none; margin: 0;
+}
+.ss > .ss-input {
+  width: 100%; cursor: text; text-overflow: ellipsis;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+.ss.is-open > .ss-input { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.ss.is-disabled > .ss-input { opacity: .6; cursor: not-allowed; }
+.ss.is-invalid > .ss-input, .field.has-error .ss > .ss-input { border-color: var(--danger); }
+.select-with-add > .ss { flex: 1; min-width: 0; }
+.table .ss > .ss-input { min-width: 160px; }
+
+/* ---- list filtered as you type ---- */
+form.is-refreshing [name="q"] { background-image: linear-gradient(90deg, transparent, var(--primary-soft), transparent); background-size: 200% 100%; animation: ls-shimmer 1s linear infinite; }
