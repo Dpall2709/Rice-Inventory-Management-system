@@ -294,6 +294,13 @@ else:
 
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@lekha.local")
 
+# Email codes (sign-up verification, forgot password). Off (the default,
+# for running without an email service): sign-up creates the account at
+# once, and "forgot password" explains how to get it reset instead of
+# sending a code. Logged-in users can always change their password. Turn on
+# once EMAIL_HOST etc. are set up: EMAIL_VERIFICATION_ENABLED=true.
+EMAIL_VERIFICATION_ENABLED = env_bool("EMAIL_VERIFICATION_ENABLED", False)
+
 # The product's name, shown in titles, the login page, e-mails and PDFs.
 APP_NAME = os.getenv("APP_NAME", "Lekha Management System")
 

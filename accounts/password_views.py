@@ -19,7 +19,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from . import password_reset as reset
-from .services import OTPRateLimited, client_ip
+from .services import OTPRateLimited, client_ip, email_verification_enabled
 
 
 class EmailForm(forms.Form):
@@ -67,9 +67,16 @@ def _sent_message(email):
     ) % {"email": email, "minutes": int(reset.RESET_OTP_TTL.total_seconds() // 60)}
 
 
+def _email_off(request):
+    """No email service yet: explain how to get the password reset instead."""
+    return render(request, "accounts/password_reset/email_off.html")
+
+
 @never_cache
 def forgot(request):
     """Step 1: ask for the email and send a code."""
+    if not email_verification_enabled():
+        return _email_off(request)
     form = EmailForm(request.POST or None, initial={"email": request.session.get(reset.SESSION_EMAIL, "")})
 
     if request.method == "POST" and form.is_valid():
@@ -95,6 +102,8 @@ def forgot(request):
 @never_cache
 def verify(request):
     """Step 2: the code from the email."""
+    if not email_verification_enabled():
+        return redirect("password_reset")
     email = request.session.get(reset.SESSION_EMAIL)
     if not email:
         return redirect("password_reset")
@@ -127,6 +136,8 @@ def verify(request):
 
 @require_POST
 def resend(request):
+    if not email_verification_enabled():
+        return redirect("password_reset")
     email = request.session.get(reset.SESSION_EMAIL)
     if not email:
         return redirect("password_reset")
@@ -144,6 +155,8 @@ def resend(request):
 @never_cache
 def new_password(request):
     """Step 3: only after the code was right, only for that email's logins."""
+    if not email_verification_enabled():
+        return redirect("password_reset")
     users = reset.grant_users(request.session)
     if not users:
         messages.warning(request, _("Your verification has expired. Ask for a new code."))
@@ -177,3 +190,27 @@ def done(request):
     if not username:
         return redirect("login")
     return render(request, "accounts/password_reset/done.html", {"username": username})
+
+
+# --------------------------------------------------------------------------
+# Change password while logged in (needs the current password, no email)
+# --------------------------------------------------------------------------
+
+from django.contrib.auth import update_session_auth_hash  # noqa: E402
+from django.contrib.auth.decorators import login_required  # noqa: E402
+from django.contrib.auth.forms import PasswordChangeForm  # noqa: E402
+
+
+@login_required
+@never_cache
+def change_password(request):
+    form = PasswordChangeForm(request.user, request.POST or None)
+    form.fields["old_password"].label = _("Current password")
+    form.fields["new_password1"].label = _("New password")
+    form.fields["new_password2"].label = _("Confirm new password")
+    if request.method == "POST" and form.is_valid():
+        user = form.save()                       # hashed by Django
+        update_session_auth_hash(request, user)  # stay logged in here; other devices are signed out
+        messages.success(request, _("Your password was changed. Other devices were signed out."))
+        return redirect("dashboard")
+    return render(request, "accounts/password_change.html", {"form": form})

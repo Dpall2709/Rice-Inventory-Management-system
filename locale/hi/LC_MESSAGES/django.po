@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 09:36+0000\n"
+"POT-Creation-Date: 2026-12-04 10:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Accounts"
 msgstr "खाते"
 
-#: accounts/forms.py:44 accounts/forms.py:240 accounts/services.py:476
+#: accounts/forms.py:44 accounts/forms.py:240 accounts/services.py:481
 msgid "Business name"
 msgstr "व्यापार का नाम"
 
@@ -30,7 +30,7 @@ msgstr "व्यापार का नाम"
 msgid "e.g. Sharma Rice Traders"
 msgstr "जैसे: शर्मा राइस ट्रेडर्स"
 
-#: accounts/forms.py:52 accounts/forms.py:241 accounts/services.py:477
+#: accounts/forms.py:52 accounts/forms.py:241 accounts/services.py:482
 msgid "Owner name"
 msgstr "मालिक का नाम"
 
@@ -51,7 +51,7 @@ msgstr "पुष्टि के लिए हम यहाँ 6 अंको�
 msgid "you@example.com"
 msgstr "you@example.com"
 
-#: accounts/forms.py:71 accounts/forms.py:243 accounts/services.py:478
+#: accounts/forms.py:71 accounts/forms.py:243 accounts/services.py:483
 #: billing/templates/billing/manage_companies.html:17 core/forms.py:309
 #: core/services/party_list_export.py:94 core/services/party_list_export.py:128
 #: core/services/party_list_export.py:160
@@ -151,7 +151,7 @@ msgstr "यूज़रनेम, ईमेल या मोबाइल"
 msgid "Keep me signed in"
 msgstr "मुझे लॉगिन रखें"
 
-#: accounts/forms.py:217 accounts/services.py:481 core/forms.py:315
+#: accounts/forms.py:217 accounts/services.py:486 core/forms.py:315
 #: core/forms.py:377 core/services/party_list_export.py:97
 #: core/services/party_list_export.py:131 core/templates/core/sale_form.html:99
 msgid "State"
@@ -165,7 +165,7 @@ msgstr "खाता नंबर की पुष्टि करें"
 msgid "Business email"
 msgstr "व्यापार का ईमेल"
 
-#: accounts/forms.py:244 accounts/services.py:479
+#: accounts/forms.py:244 accounts/services.py:484
 #: accounts/templates/accounts/business_profile.html:90 core/forms.py:928
 #: core/services/party_list_export.py:95 core/services/party_list_export.py:129
 #: core/templates/core/mill_report_detail.html:413
@@ -179,7 +179,7 @@ msgstr "पता"
 msgid "City / town"
 msgstr "शहर / कस्बा"
 
-#: accounts/forms.py:246 accounts/services.py:482
+#: accounts/forms.py:246 accounts/services.py:487
 msgid "PIN code"
 msgstr "पिन कोड"
 
@@ -207,11 +207,11 @@ msgstr "खाताधारक का नाम"
 msgid "Account number"
 msgstr "खाता नंबर"
 
-#: accounts/forms.py:252 accounts/services.py:484
+#: accounts/forms.py:252 accounts/services.py:489
 msgid "IFSC code"
 msgstr "IFSC कोड"
 
-#: accounts/forms.py:253 accounts/services.py:485
+#: accounts/forms.py:253 accounts/services.py:490
 msgid "Bank name"
 msgstr "बैंक का नाम"
 
@@ -509,8 +509,8 @@ msgstr "बाकी साइन-अप"
 msgid "Sign-up"
 msgstr "साइन-अप"
 
-#: accounts/models.py:62
 #
+#: accounts/models.py:62
 msgid "Password reset"
 msgstr "पासवर्ड रीसेट"
 
@@ -578,10 +578,23 @@ msgid ""
 "\n"
 "Regards,\n"
 "%(app)s Team"
-msgstr "नमस्ते %(name)s,\n\nहमें आपके %(app)s खाते का पासवर्ड रीसेट करने का अनुरोध मिला है।\n\nआपका सत्यापन कोड है: %(code)s\n\nयह कोड %(minutes)d मिनट तक मान्य है और केवल एक बार इस्तेमाल हो सकता है।\n\nअगर आपने पासवर्ड रीसेट नहीं माँगा है, तो इस ईमेल को अनदेखा करें - आपका पासवर्ड वही रहेगा।\n\nसादर,\n%(app)s टीम"
+msgstr ""
+"नमस्ते %(name)s,\n"
+"\n"
+"हमें आपके %(app)s खाते का पासवर्ड रीसेट करने का अनुरोध मिला है।\n"
+"\n"
+"आपका सत्यापन कोड है: %(code)s\n"
+"\n"
+"यह कोड %(minutes)d मिनट तक मान्य है और केवल एक बार इस्तेमाल हो सकता है।\n"
+"\n"
+"अगर आपने पासवर्ड रीसेट नहीं माँगा है, तो इस ईमेल को अनदेखा करें - आपका पासवर्ड वही "
+"रहेगा।\n"
+"\n"
+"सादर,\n"
+"%(app)s टीम"
 
-#: accounts/password_reset.py:182
 #
+#: accounts/password_reset.py:182
 msgid "there"
 msgstr "जी"
 
@@ -602,10 +615,19 @@ msgid ""
 "\n"
 "Regards,\n"
 "%(app)s Team"
-msgstr "नमस्ते %(name)s,\n\nआपके %(app)s लॉगिन \"%(username)s\" का पासवर्ड अभी बदला गया है।\n\nअगर यह आपने नहीं किया, तो तुरंत फिर से पासवर्ड रीसेट करें और अपने खाते के मालिक को बताएँ।\n\nसादर,\n%(app)s टीम"
+msgstr ""
+"नमस्ते %(name)s,\n"
+"\n"
+"आपके %(app)s लॉगिन \"%(username)s\" का पासवर्ड अभी बदला गया है।\n"
+"\n"
+"अगर यह आपने नहीं किया, तो तुरंत फिर से पासवर्ड रीसेट करें और अपने खाते के मालिक को "
+"बताएँ।\n"
+"\n"
+"सादर,\n"
+"%(app)s टीम"
 
-#: accounts/password_views.py:27
 #
+#: accounts/password_views.py:27
 msgid "Registered email address"
 msgstr "रजिस्टर किया हुआ ईमेल पता"
 
@@ -613,28 +635,28 @@ msgstr "रजिस्टर किया हुआ ईमेल पता"
 msgid "Enter a valid email address."
 msgstr "सही ईमेल पता डालें।"
 
-#: accounts/password_views.py:34
 #
+#: accounts/password_views.py:34
 msgid "Enter your email address."
 msgstr "अपना ईमेल पता लिखें।"
 
-#: accounts/password_views.py:40
 #
+#: accounts/password_views.py:40
 msgid "Verification code"
 msgstr "सत्यापन कोड"
 
-#: accounts/password_views.py:41 accounts/password_views.py:47
 #
+#: accounts/password_views.py:41 accounts/password_views.py:47
 msgid "Enter the 6-digit code."
 msgstr "6 अंकों का कोड लिखें।"
 
-#: accounts/password_views.py:56
+#: accounts/password_views.py:56 accounts/password_views.py:209
 #: accounts/templates/accounts/password_reset/_steps.html:5
 #: core/templates/core/auth/password_reset_confirm.html:11
 msgid "New password"
 msgstr "नया पासवर्ड"
 
-#: accounts/password_views.py:57
+#: accounts/password_views.py:57 accounts/password_views.py:210
 #: core/templates/core/auth/password_reset_confirm.html:13
 msgid "Confirm new password"
 msgstr "नया पासवर्ड दोबारा डालें"
@@ -644,45 +666,56 @@ msgstr "नया पासवर्ड दोबारा डालें"
 msgid ""
 "If %(email)s is registered with us, a 6-digit code is on its way. It is "
 "valid for %(minutes)d minutes."
-msgstr "अगर %(email)s हमारे यहाँ रजिस्टर है, तो 6 अंकों का कोड भेजा जा रहा है। यह %(minutes)d मिनट तक मान्य है।"
+msgstr ""
+"अगर %(email)s हमारे यहाँ रजिस्टर है, तो 6 अंकों का कोड भेजा जा रहा है। यह "
+"%(minutes)d मिनट तक मान्य है।"
 
-#: accounts/password_views.py:86 accounts/password_views.py:138
 #
+#: accounts/password_views.py:93 accounts/password_views.py:149
 msgid ""
 "We couldn't send the email right now. Please try again in a few minutes."
 msgstr "अभी ईमेल नहीं भेज पाए। कुछ मिनट बाद फिर कोशिश करें।"
 
-#: accounts/password_views.py:110
+#: accounts/password_views.py:119
 #, python-format
 msgid "That code is not right. %(left)d tries left."
 msgstr "यह कोड सही नहीं है। %(left)d कोशिशें बाकी हैं।"
 
-#: accounts/password_views.py:112
 #
+#: accounts/password_views.py:121
 msgid "Too many wrong tries. Ask for a new code."
 msgstr "बहुत बार गलत कोड डाला गया। नया कोड माँगें।"
 
-#: accounts/password_views.py:114 accounts/views.py:135
+#: accounts/password_views.py:123 accounts/views.py:158
 msgid "This code has expired. Ask for a new one."
 msgstr "इस कोड की समय-सीमा ख़त्म हो गई है। नया कोड मँगाएँ।"
 
-#: accounts/password_views.py:116
+#: accounts/password_views.py:125
 msgid "Too many attempts from this network. Wait 15 minutes and try again."
 msgstr "इस नेटवर्क से बहुत ज़्यादा कोशिशें हुईं। 15 मिनट रुककर फिर कोशिश करें।"
 
-#: accounts/password_views.py:118 accounts/views.py:137
+#: accounts/password_views.py:127 accounts/views.py:160
 msgid "There is no active code. Ask for a new one."
 msgstr "कोई सक्रिय कोड नहीं है। नया कोड मँगाएँ।"
 
-#: accounts/password_views.py:149
 #
+#: accounts/password_views.py:162
 msgid "Your verification has expired. Ask for a new code."
 msgstr "आपका सत्यापन समाप्त हो गया। नया कोड माँगें।"
 
-#: accounts/password_views.py:165
 #
+#: accounts/password_views.py:178
 msgid "Choose the login to reset."
 msgstr "जिस लॉगिन का पासवर्ड बदलना है, उसे चुनें।"
+
+#: accounts/password_views.py:208
+#
+msgid "Current password"
+msgstr "मौजूदा पासवर्ड"
+
+#: accounts/password_views.py:214
+msgid "Your password was changed. Other devices were signed out."
+msgstr "आपका पासवर्ड बदल दिया गया। दूसरे डिवाइस से लॉग-आउट कर दिया गया।"
 
 #: accounts/pin_views.py:63
 msgid "Your Security PIN is set. You'll need it when you reopen the app."
@@ -707,7 +740,7 @@ msgid ""
 "reset it."
 msgstr "अपने पासवर्ड से लॉगिन करें। पिन याद न हो तो मालिक से उसे रीसेट करवाएँ।"
 
-#: accounts/pin_views.py:146 accounts/views.py:290
+#: accounts/pin_views.py:146 accounts/views.py:313
 msgid "Your login is not linked to a business."
 msgstr "आपका लॉगिन किसी बिज़नेस से जुड़ा नहीं है।"
 
@@ -715,7 +748,7 @@ msgstr "आपका लॉगिन किसी बिज़नेस से �
 msgid "Security settings saved."
 msgstr "सुरक्षा सेटिंग सेव हो गई।"
 
-#: accounts/pin_views.py:162 accounts/views.py:318
+#: accounts/pin_views.py:162 accounts/views.py:341
 msgid "Please fix the highlighted fields."
 msgstr "कृपया हाइलाइट किए गए खाने ठीक करें।"
 
@@ -797,7 +830,7 @@ msgstr "मोबाइल नंबर %(value)s इसी बीच रजि�
 msgid "The business name “%(value)s” was registered meanwhile."
 msgstr "व्यापार का नाम “%(value)s” इसी बीच रजिस्टर हो गया।"
 
-#: accounts/services.py:480 core/forms.py:314 core/forms.py:376
+#: accounts/services.py:485 core/forms.py:314 core/forms.py:376
 #: core/forms.py:927 core/services/party_list_export.py:96
 #: core/services/party_list_export.py:130
 #: core/services/party_list_export.py:161
@@ -807,12 +840,13 @@ msgstr "व्यापार का नाम “%(value)s” इसी बी�
 msgid "City"
 msgstr "शहर"
 
-#: accounts/services.py:483
+#: accounts/services.py:488
 msgid "Bank account number"
 msgstr "बैंक खाता नंबर"
 
 #: accounts/templates/accounts/_field.html:8
 #: accounts/templates/accounts/login.html:41
+#: accounts/templates/accounts/password_change.html:23
 #: accounts/templates/accounts/password_reset/new_password.html:32
 #: accounts/templates/accounts/password_reset/new_password.html:45
 #: accounts/templates/accounts/signup.html:87
@@ -1020,8 +1054,8 @@ msgstr "नया व्यापार?"
 msgid "Start a free trial"
 msgstr "मुफ़्त ट्रायल शुरू करें"
 
-#: accounts/templates/accounts/login.html:58
 #
+#: accounts/templates/accounts/login.html:58
 msgid "Create a free account"
 msgstr "मुफ़्त खाता बनाएँ"
 
@@ -1036,6 +1070,36 @@ msgstr "ऐप अभी लॉक करें"
 #: accounts/templates/accounts/partials/pin_lock_topbar.html:5
 msgid "Lock"
 msgstr "लॉक"
+
+#: accounts/templates/accounts/password_change.html:3
+#: accounts/templates/accounts/password_change.html:8
+#: core/templates/core/base.html:219
+msgid "Change password"
+msgstr "पासवर्ड बदलें"
+
+#: accounts/templates/accounts/password_change.html:9
+msgid ""
+"Enter your current password, then the new one twice. Other devices will be "
+"signed out."
+msgstr "पहले मौजूदा पासवर्ड, फिर नया पासवर्ड दो बार लिखें। दूसरे डिवाइस से लॉग-आउट हो जाएगा।"
+
+#
+#: accounts/templates/accounts/password_change.html:26
+#: accounts/templates/accounts/password_reset/new_password.html:36
+msgid "At least 8 characters, not only numbers."
+msgstr "कम से कम 8 अक्षर, सिर्फ़ अंक नहीं।"
+
+#
+#: accounts/templates/accounts/password_change.html:26
+#: accounts/templates/accounts/password_reset/new_password.html:37
+msgid "Not a common password, and not like your name, username or email."
+msgstr "आम पासवर्ड नहीं, और आपके नाम, यूज़रनेम या ईमेल जैसा नहीं।"
+
+#: accounts/templates/accounts/password_change.html:29
+#: accounts/templates/accounts/password_reset/new_password.html:51
+#: core/templates/core/auth/password_reset_confirm.html:20
+msgid "Save new password"
+msgstr "नया पासवर्ड सहेजें"
 
 #: accounts/templates/accounts/password_reset/_steps.html:2
 #: accounts/templates/accounts/signup.html:40
@@ -1062,7 +1126,9 @@ msgstr "पासवर्ड बदल गया"
 msgid ""
 "You can now log in as <strong>%(username)s</strong> with your new password. "
 "Other devices were signed out."
-msgstr "अब आप नए पासवर्ड से <strong>%(username)s</strong> के रूप में लॉगिन कर सकते हैं। दूसरे डिवाइस से लॉग-आउट कर दिया गया है।"
+msgstr ""
+"अब आप नए पासवर्ड से <strong>%(username)s</strong> के रूप में लॉगिन कर सकते हैं। दूसरे "
+"डिवाइस से लॉग-आउट कर दिया गया है।"
 
 #: accounts/templates/accounts/password_reset/done.html:13
 #: core/templates/core/auth/password_reset_done.html:7
@@ -1073,38 +1139,60 @@ msgstr "लॉगिन पर जाएँ"
 msgid "Taking you to the login page in a few seconds…"
 msgstr "कुछ सेकंड में लॉगिन पेज पर ले जा रहे हैं…"
 
+#: accounts/templates/accounts/password_reset/email_off.html:3
 #: accounts/templates/accounts/password_reset/forgot.html:3
 #: core/templates/core/auth/password_reset.html:3
 msgid "Forgot password"
 msgstr "पासवर्ड भूल गए"
 
+#: accounts/templates/accounts/password_reset/email_off.html:7
 #: accounts/templates/accounts/password_reset/forgot.html:9
 #: core/templates/core/auth/password_reset.html:5
 msgid "Forgot your password?"
 msgstr "अपना पासवर्ड भूल गए?"
 
-#: accounts/templates/accounts/password_reset/forgot.html:10
-#
+#: accounts/templates/accounts/password_reset/email_off.html:8
 msgid ""
-"Enter the email address you registered with. We will email you a 6-digit "
-"code to set a new password."
-msgstr "वह ईमेल पता लिखें जिससे आपने रजिस्टर किया था। नया पासवर्ड बनाने के लिए हम आपको 6 अंकों का कोड ईमेल करेंगे।"
+"Resetting a password by email is not available yet. Here is how to get back "
+"in:"
+msgstr "ईमेल से पासवर्ड रीसेट अभी उपलब्ध नहीं है। फिर से लॉगिन करने का तरीका:"
 
-#: accounts/templates/accounts/password_reset/forgot.html:23
-#
-msgid "Send verification code"
-msgstr "सत्यापन कोड भेजें"
+#: accounts/templates/accounts/password_reset/email_off.html:11
+msgid ""
+"Ask the administrator who runs Lekha for your business to set a new password "
+"for you."
+msgstr "आपके बिज़नेस के लिए लेखा चलाने वाले एडमिन से नया पासवर्ड सेट करने को कहें।"
 
-#: accounts/templates/accounts/password_reset/forgot.html:27
-msgid "Remembered it?"
-msgstr "याद आ गया?"
+#: accounts/templates/accounts/password_reset/email_off.html:12
+msgid ""
+"After logging in, you can change it yourself from the menu: Change password."
+msgstr "लॉगिन के बाद आप इसे मेन्यू से ख़ुद बदल सकते हैं: पासवर्ड बदलें।"
 
+#: accounts/templates/accounts/password_reset/email_off.html:14
 #: accounts/templates/accounts/password_reset/forgot.html:28
 #: accounts/templates/accounts/password_reset/verify.html:39
 #: core/templates/core/auth/password_reset.html:16
 #: core/templates/core/auth/password_reset_sent.html:8
 msgid "Back to login"
 msgstr "लॉगिन पर वापस"
+
+#
+#: accounts/templates/accounts/password_reset/forgot.html:10
+msgid ""
+"Enter the email address you registered with. We will email you a 6-digit "
+"code to set a new password."
+msgstr ""
+"वह ईमेल पता लिखें जिससे आपने रजिस्टर किया था। नया पासवर्ड बनाने के लिए हम आपको 6 अंकों "
+"का कोड ईमेल करेंगे।"
+
+#
+#: accounts/templates/accounts/password_reset/forgot.html:23
+msgid "Send verification code"
+msgstr "सत्यापन कोड भेजें"
+
+#: accounts/templates/accounts/password_reset/forgot.html:27
+msgid "Remembered it?"
+msgstr "याद आ गया?"
 
 #: accounts/templates/accounts/password_reset/new_password.html:3
 #: accounts/templates/accounts/password_reset/new_password.html:9
@@ -1121,23 +1209,8 @@ msgstr "आपका ईमेल सत्यापित हो गया। �
 msgid "Login to reset"
 msgstr "किस लॉगिन का पासवर्ड बदलें"
 
-#: accounts/templates/accounts/password_reset/new_password.html:36
 #
-msgid "At least 8 characters, not only numbers."
-msgstr "कम से कम 8 अक्षर, सिर्फ़ अंक नहीं।"
-
-#: accounts/templates/accounts/password_reset/new_password.html:37
-#
-msgid "Not a common password, and not like your name, username or email."
-msgstr "आम पासवर्ड नहीं, और आपके नाम, यूज़रनेम या ईमेल जैसा नहीं।"
-
-#: accounts/templates/accounts/password_reset/new_password.html:51
-#: core/templates/core/auth/password_reset_confirm.html:20
-msgid "Save new password"
-msgstr "नया पासवर्ड सहेजें"
-
 #: accounts/templates/accounts/password_reset/new_password.html:62
-#
 msgid "Passwords match."
 msgstr "पासवर्ड मेल खाते हैं।"
 
@@ -1159,7 +1232,9 @@ msgstr "अपना ईमेल देखें"
 msgid ""
 "If <span class=\"otp-email\">%(email)s</span> has an account, we sent it a 6-"
 "digit code."
-msgstr "अगर <span class=\"otp-email\">%(email)s</span> का खाता है, तो उस पर 6 अंकों का कोड भेजा गया है।"
+msgstr ""
+"अगर <span class=\"otp-email\">%(email)s</span> का खाता है, तो उस पर 6 अंकों का "
+"कोड भेजा गया है।"
 
 #: accounts/templates/accounts/password_reset/verify.html:12
 #, python-format
@@ -1171,8 +1246,8 @@ msgstr "यह %(minutes)s मिनट तक मान्य है और ए
 msgid "Can't find it? Check the spam / promotions folder."
 msgstr "नहीं मिला? स्पैम / प्रमोशन फ़ोल्डर देखें।"
 
-#: accounts/templates/accounts/password_reset/verify.html:26
 #
+#: accounts/templates/accounts/password_reset/verify.html:26
 msgid "Verify code"
 msgstr "कोड सत्यापित करें"
 
@@ -1181,8 +1256,8 @@ msgstr "कोड सत्यापित करें"
 msgid "Resend code"
 msgstr "कोड दोबारा भेजें"
 
-#: accounts/templates/accounts/password_reset/verify.html:36
 #
+#: accounts/templates/accounts/password_reset/verify.html:36
 msgid "Use another email"
 msgstr "दूसरा ईमेल इस्तेमाल करें"
 
@@ -1689,15 +1764,7 @@ msgid ""
 "This GSTIN's last character does not match - please check it for a typo."
 msgstr "इस GSTIN का आख़िरी अक्षर मेल नहीं खाता - कृपया टाइपिंग की गलती जाँचें।"
 
-#: accounts/views.py:80 accounts/views.py:160
-msgid "We couldn't send the email right now. Please try again in a minute."
-msgstr "अभी ईमेल नहीं भेज पाए। कृपया एक मिनट बाद फिर कोशिश करें।"
-
-#: accounts/views.py:99 accounts/views.py:152
-msgid "Your sign-up expired. Please fill in your details again."
-msgstr "आपका साइन-अप समाप्त हो गया। कृपया अपनी जानकारी फिर से भरें।"
-
-#: accounts/views.py:121
+#: accounts/views.py:63 accounts/views.py:144
 #, python-format
 msgid ""
 "Your %(days)d-day trial has started. Add your business details so they print "
@@ -1706,32 +1773,42 @@ msgstr ""
 "आपका %(days)d दिन का ट्रायल शुरू हो गया है। अपने बिज़नेस की जानकारी जोड़ें ताकि वह आपके "
 "चालानों पर छपे।"
 
-#: accounts/views.py:124
 #
+#: accounts/views.py:66 accounts/views.py:147
 msgid ""
 "Your account is ready - every feature is free. Add your business details so "
 "they print on your invoices."
-msgstr "आपका खाता तैयार है - हर सुविधा मुफ़्त है। अपने बिज़नेस की जानकारी जोड़ें ताकि वह आपके चालानों पर छपे।"
+msgstr ""
+"आपका खाता तैयार है - हर सुविधा मुफ़्त है। अपने बिज़नेस की जानकारी जोड़ें ताकि वह आपके "
+"चालानों पर छपे।"
 
-#: accounts/views.py:129
+#: accounts/views.py:103 accounts/views.py:183
+msgid "We couldn't send the email right now. Please try again in a minute."
+msgstr "अभी ईमेल नहीं भेज पाए। कृपया एक मिनट बाद फिर कोशिश करें।"
+
+#: accounts/views.py:122 accounts/views.py:175
+msgid "Your sign-up expired. Please fill in your details again."
+msgstr "आपका साइन-अप समाप्त हो गया। कृपया अपनी जानकारी फिर से भरें।"
+
+#: accounts/views.py:152
 #, python-format
 msgid "That code is not right. %(left)d attempts left."
 msgstr "यह कोड सही नहीं है। %(left)d कोशिशें बाकी हैं।"
 
-#: accounts/views.py:132
+#: accounts/views.py:155
 msgid "Too many wrong attempts. This code no longer works - ask for a new one."
 msgstr "बहुत ज़्यादा गलत कोशिशें। यह कोड अब काम नहीं करेगा - नया कोड मँगाएँ।"
 
-#: accounts/views.py:164
+#: accounts/views.py:187
 #, python-format
 msgid "A new code was sent to %(email)s."
 msgstr "%(email)s पर नया कोड भेजा गया।"
 
-#: accounts/views.py:184
+#: accounts/views.py:207
 msgid "Too many checks. Wait a minute."
 msgstr "बहुत ज़्यादा जाँचें। एक मिनट रुकें।"
 
-#: accounts/views.py:230
+#: accounts/views.py:253
 #, python-format
 msgid ""
 "Too many failed attempts. Try again in %(minutes)d minutes, or reset your "
@@ -1740,40 +1817,40 @@ msgstr ""
 "बहुत ज़्यादा असफल कोशिशें। %(minutes)d मिनट बाद फिर कोशिश करें, या अपना पासवर्ड रीसेट "
 "करें।"
 
-#: accounts/views.py:236
+#: accounts/views.py:259
 msgid "Enter your username, email or mobile and your password."
 msgstr "अपना यूज़रनेम, ईमेल या मोबाइल और पासवर्ड डालें।"
 
-#: accounts/views.py:248
+#: accounts/views.py:271
 msgid "Wrong username/email/mobile or password."
 msgstr "यूज़रनेम/ईमेल/मोबाइल या पासवर्ड गलत है।"
 
-#: accounts/views.py:255
+#: accounts/views.py:278
 msgid "Your account is not configured correctly."
 msgstr "आपका खाता सही से सेट नहीं है।"
 
-#: accounts/views.py:261
+#: accounts/views.py:284
 msgid "Your account has been deactivated."
 msgstr "आपका खाता बंद कर दिया गया है।"
 
-#: accounts/views.py:264
+#: accounts/views.py:287
 msgid "Your company account is inactive."
 msgstr "आपकी कंपनी का खाता सक्रिय नहीं है।"
 
-#: accounts/views.py:277
+#: accounts/views.py:300
 #, python-format
 msgid "Welcome %(name)s!"
 msgstr "स्वागत है %(name)s!"
 
-#: accounts/views.py:302
+#: accounts/views.py:325
 msgid "Only the owner or a manager can change business details."
 msgstr "सिर्फ़ मालिक या मैनेजर ही बिज़नेस की जानकारी बदल सकते हैं।"
 
-#: accounts/views.py:310
+#: accounts/views.py:333
 msgid "Business details saved. Your invoices will use them."
 msgstr "बिज़नेस की जानकारी सहेज ली गई। आपके चालानों में यही इस्तेमाल होगी।"
 
-#: accounts/views.py:314
+#: accounts/views.py:337
 #, python-format
 msgid "Saved. %(count)d details still missing for a complete invoice."
 msgstr "सहेज लिया गया। पूरे चालान के लिए अभी %(count)d जानकारी बाकी है।"
@@ -4894,10 +4971,6 @@ msgstr "यूज़र"
 #: core/templates/core/base.html:216
 msgid "Django admin"
 msgstr "Django एडमिन"
-
-#: core/templates/core/base.html:219
-msgid "Change password"
-msgstr "पासवर्ड बदलें"
 
 #: core/templates/core/base.html:235
 msgid "Your subscription has ended."
@@ -9919,21 +9992,21 @@ msgstr ""
 msgid "Purchase %(ref)s deleted, along with its stock lines."
 msgstr "खरीद %(ref)s अपनी स्टॉक लाइनों के साथ हटाई गई।"
 
-#: core/view/purchase/scan.py:75
+#: core/view/purchase/scan.py:86
 msgid "Scan the QR code or choose a photo / PDF of the bill first."
 msgstr "पहले QR कोड स्कैन करें या बिल की फ़ोटो / PDF चुनें।"
 
-#: core/view/purchase/scan.py:89
+#: core/view/purchase/scan.py:100
 msgid "Upload a photo (JPG, PNG) or a PDF of the bill."
 msgstr "बिल की फ़ोटो (JPG, PNG) या PDF अपलोड करें।"
 
-#: core/view/purchase/scan.py:112
+#: core/view/purchase/scan.py:123
 msgid ""
 "That QR code is not a GST e-invoice or UPI code, so nothing could be filled "
 "from it."
 msgstr "यह QR कोड GST ई-इनवॉइस या UPI कोड नहीं है, इसलिए इससे कुछ नहीं भरा जा सका।"
 
-#: core/view/purchase/scan.py:114
+#: core/view/purchase/scan.py:125
 msgid ""
 "Reading bill photos is not switched on. Scan the bill's QR code instead, or "
 "ask the owner to add ANTHROPIC_API_KEY."
@@ -9941,16 +10014,16 @@ msgstr ""
 "बिल की फ़ोटो पढ़ना चालू नहीं है। इसकी जगह बिल का QR कोड स्कैन करें, या मालिक से "
 "ANTHROPIC_API_KEY जोड़ने को कहें।"
 
-#: core/view/purchase/scan.py:150
+#: core/view/purchase/scan.py:163
 msgid "Added from a scanned bill."
 msgstr "स्कैन किए गए बिल से जोड़ा गया।"
 
-#: core/view/purchase/scan.py:162
+#: core/view/purchase/scan.py:175
 #, python-format
 msgid "Supplier “%(mill)s” added."
 msgstr "सप्लायर “%(mill)s” जोड़ा गया।"
 
-#: core/view/purchase/scan.py:165
+#: core/view/purchase/scan.py:178
 #, python-format
 msgid "Could not add the supplier: %(errors)s"
 msgstr "सप्लायर नहीं जोड़ा जा सका: %(errors)s"

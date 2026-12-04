@@ -116,6 +116,7 @@ class FreeAccessTests(TestCase):
 # 2. Forgot password
 # ==========================================================================
 
+@override_settings(EMAIL_VERIFICATION_ENABLED=True)
 class ForgotPasswordTests(TestCase):
 
     def setUp(self):
@@ -332,3 +333,61 @@ class ForgotPasswordTests(TestCase):
         self.full_reset()
         response = other_browser.get(reverse("dashboard"))
         self.assertEqual(response.status_code, 302)          # back to login
+
+
+# ==========================================================================
+# 3. Running without an email service (EMAIL_VERIFICATION_ENABLED off)
+# ==========================================================================
+
+class NoEmailModeTests(TestCase):
+
+    def setUp(self):
+        cache.clear()
+
+    def signup_data(self):
+        return {
+            "company_name": "No Mail Traders", "owner_name": "Suresh Kumar", "email": "suresh@nomail.in",
+            "mobile": "9812345678", "username": "nomail.traders",
+            "password1": "Basmati-Rice-2026", "password2": "Basmati-Rice-2026",
+        }
+
+    def test_signup_creates_the_account_without_a_code(self):
+        response = self.client.post(reverse("accounts:signup"), self.signup_data())
+        self.assertRedirects(response, reverse("accounts:business_profile"), fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 0)
+        user = User.objects.get(username="nomail.traders")
+        self.assertTrue(user.check_password("Basmati-Rice-2026"))
+        self.assertFalse(user.account_security.email_verified)
+        self.assertTrue(UserProfile.objects.filter(user=user, role="owner").exists())
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.id)
+
+    def test_signup_still_refuses_duplicates(self):
+        self.client.post(reverse("accounts:signup"), self.signup_data())
+        self.client.logout()
+        response = self.client.post(reverse("accounts:signup"), self.signup_data())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(User.objects.filter(username="nomail.traders").count(), 1)
+
+    def test_forgot_password_explains_instead_of_sending(self):
+        page = self.client.get(reverse("password_reset"))
+        self.assertContains(page, "not available yet")
+        self.client.post(reverse("password_reset"), {"email": "x@y.in"})
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(EmailOTP.objects.exists())
+        for name in ("accounts:password_verify", "accounts:password_new"):
+            self.assertRedirects(self.client.get(reverse(name)), reverse("password_reset"))
+
+    def test_logged_in_user_can_change_password(self):
+        company, user = make_company("Change Co", "change_user")
+        self.client.login(username="change_user", password=PASSWORD)
+        url = reverse("accounts:password_change")
+        response = self.client.post(url, {"old_password": "wrong", "new_password1": NEW_PASSWORD,
+                                          "new_password2": NEW_PASSWORD})
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(url, {"old_password": PASSWORD, "new_password1": NEW_PASSWORD,
+                                          "new_password2": NEW_PASSWORD})
+        self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(NEW_PASSWORD))
+        # Still logged in on this device.
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)

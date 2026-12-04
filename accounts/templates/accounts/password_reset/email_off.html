@@ -1,0 +1,15 @@
+{% extends "core/auth/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Forgot password" %}{% endblock %}
+
+{% block content %}
+  <div class="auth-head">
+    <h1>{% translate "Forgot your password?" %}</h1>
+    <p>{% translate "Resetting a password by email is not available yet. Here is how to get back in:" %}</p>
+  </div>
+  <ul class="otp-help" style="display:grid;gap:10px;padding-left:18px;font-size:14px;">
+    <li>{% translate "Ask the administrator who runs Lekha for your business to set a new password for you." %}</li>
+    <li>{% translate "After logging in, you can change it yourself from the menu: Change password." %}</li>
+  </ul>
+  <a class="btn btn-primary btn-block btn-lg" style="margin-top:18px;" href="{% url 'login' %}">{% translate "Back to login" %}</a>
+{% endblock %}

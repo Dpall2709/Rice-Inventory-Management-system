@@ -18,6 +18,7 @@ urlpatterns = [
     path("password/resend/", password_views.resend, name="password_resend"),
     path("password/new/", password_views.new_password, name="password_new"),
     path("password/done/", password_views.done, name="password_done"),
+    path("password/change/", password_views.change_password, name="password_change"),
 
     # Security PIN lock
     path("pin/setup/", pin_views.pin_setup, name="pin_setup"),

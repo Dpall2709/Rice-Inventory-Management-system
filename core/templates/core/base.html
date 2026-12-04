@@ -216,7 +216,7 @@
               <a href="/admin/">🛠 {% translate "Django admin" %}</a>
             {% endif %}
             <a href="{% url 'accounts:business_profile' %}">🏪 {% translate "Business profile" %}</a>
-            <a href="{% url 'password_reset' %}">🔑 {% translate "Change password" %}</a>
+            <a href="{% url 'accounts:password_change' %}">🔑 {% translate "Change password" %}</a>
             {% include "accounts/partials/pin_lock_menu.html" %}
             <div class="divider" style="margin:6px 0;"></div>
             <a href="{% url 'logout' %}">⏻ {% translate "Logout" %}</a>

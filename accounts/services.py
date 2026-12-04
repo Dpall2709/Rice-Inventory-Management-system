@@ -347,8 +347,13 @@ def signup_conflicts(pending):
     return problems
 
 
+def email_verification_enabled():
+    """settings.EMAIL_VERIFICATION_ENABLED - email codes on or off."""
+    return bool(_setting("EMAIL_VERIFICATION_ENABLED", False))
+
+
 @transaction.atomic
-def complete_signup(pending):
+def complete_signup(pending, email_verified=True):
     """Create Company + User + UserProfile + trial, mark the email verified."""
     from core.services.registration_service import register_company
 
@@ -370,7 +375,7 @@ def complete_signup(pending):
 
     now = timezone.now()
     AccountSecurity.objects.update_or_create(
-        user=user, defaults={"email_verified": True, "email_verified_at": now}
+        user=user, defaults={"email_verified": email_verified, "email_verified_at": now if email_verified else None}
     )
 
     pending.completed_at = now

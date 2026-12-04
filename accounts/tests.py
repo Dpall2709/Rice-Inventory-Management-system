@@ -211,6 +211,7 @@ class AvailabilityTests(CacheClearingTestCase):
 # Full sign-up with the emailed code
 # ==========================================================================
 
+@override_settings(EMAIL_VERIFICATION_ENABLED=True)
 @override_settings(EMAIL_BACKEND=LOCMEM_EMAIL)
 class SignupFlowTests(CacheClearingTestCase):
 

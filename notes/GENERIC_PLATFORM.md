@@ -272,3 +272,14 @@ processor. Logo: `static/core/brand/lekha-mark.svg` (sidebar, login, favicon
   form, login page pitch) and `/purchase/scan/` redirects to the normal
   purchase form. Code kept; set `BILL_SCAN_ENABLED=true` + `ANTHROPIC_API_KEY`.
 * Razorpay payments: only reachable when `SUBSCRIPTIONS_ENABLED=true` (§19).
+
+## 22. Running without an email service
+`EMAIL_VERIFICATION_ENABLED` (env, default **false**):
+* Off: sign-up creates the account immediately (no code; the user's
+  `AccountSecurity.email_verified` stays false); `/password-reset/` explains
+  that the administrator resets passwords (Django admin or
+  `python manage.py changepassword <username>`); the code screens redirect
+  there. Logged-in users change their own password at
+  `/account/password/change/` (current password required).
+* On: the emailed-code sign-up (§ accounts) and forgot password (§20).
+  Needs the SMTP settings; check with `send_test_email`.
