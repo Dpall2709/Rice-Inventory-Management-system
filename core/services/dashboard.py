@@ -135,6 +135,7 @@ def _profit_of(sale):
     income = (
         figures["party_taxable"] - figures["cash_discount"]
         - figures["brokerage_cut"] - figures["other_deductions"]
+        + figures["hamali_billed"]
     )
     if not sale.lot_count:
         return income, None

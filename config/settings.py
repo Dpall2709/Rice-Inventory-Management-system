@@ -127,6 +127,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.asset_version',
+                'core.context_processors.brand',
                 'accounts.context_processors.business_profile',
             ],
         },
@@ -280,7 +281,11 @@ else:
     # Development: emails are printed in the terminal instead of being sent.
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@ricebilling.local")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@lekha.local")
+
+# The product's name, shown in titles, the login page, e-mails and PDFs.
+APP_NAME = os.getenv("APP_NAME", "Lekha Management System")
+APP_SHORT_NAME = os.getenv("APP_SHORT_NAME", "Lekha")
 
 
 # ---------------------------------------------------------------------------

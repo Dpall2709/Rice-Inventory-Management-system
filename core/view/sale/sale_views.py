@@ -218,7 +218,6 @@ def _form_data(company, sale=None):
     }
 
     return {
-        "loading_rate": float(company.default_loading_rate_per_kg or 0),
         "customers": customers,
         "brokers": brokers,
         "products": products,

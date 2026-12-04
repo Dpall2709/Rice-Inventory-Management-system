@@ -11,6 +11,20 @@ from .tenancy import TenantManager
 # Create your models here.
 
 
+# Hamali (loading / unloading labour) is charged on one of these.
+HAMALI_PER_QTY = "qty"          # per rate unit (kg, litre, piece...)
+HAMALI_PER_PACK = "pack"        # per bag / packet / box handled
+HAMALI_PER_QUINTAL = "quintal"  # per 100 rate units
+HAMALI_PER_TON = "ton"          # per 1000 rate units
+HAMALI_BASIS_CHOICES = [
+    (HAMALI_PER_QTY, _("Per kg / unit")),
+    (HAMALI_PER_PACK, _("Per bag / packet")),
+    (HAMALI_PER_QUINTAL, _("Per quintal")),
+    (HAMALI_PER_TON, _("Per ton")),
+]
+HAMALI_TIMES_CHOICES = [(1, _("Once")), (2, _("Twice"))]
+
+
 class Company(models.Model):
     company_name = models.CharField(max_length=200)
     owner_name = models.CharField(max_length=200)
@@ -65,6 +79,19 @@ class Company(models.Model):
         default=0,
         help_text="Loading charge per kg, used to fill the loading charge on a sale.",
     )
+
+    # Automatic hamali (loading / unloading labour). Each side has its own
+    # rule: what it is charged on, the rate, and whether the goods are
+    # handled once or twice (e.g. unloading + stacking). Every bill gets these
+    # as defaults and can change them. See core/services/hamali.py.
+    purchase_hamali_basis = models.CharField(max_length=10, choices=HAMALI_BASIS_CHOICES, default=HAMALI_PER_QTY)
+    purchase_hamali_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    purchase_hamali_times = models.PositiveSmallIntegerField(choices=HAMALI_TIMES_CHOICES, default=1)
+    sale_hamali_basis = models.CharField(max_length=10, choices=HAMALI_BASIS_CHOICES, default=HAMALI_PER_QTY)
+    sale_hamali_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    sale_hamali_times = models.PositiveSmallIntegerField(choices=HAMALI_TIMES_CHOICES, default=1)
+    # Ticked: sale hamali is billed to the buyer on the invoice by default.
+    sale_hamali_billed = models.BooleanField(default=False)
 
     default_margin_percent = models.DecimalField(
         max_digits=5,
@@ -427,6 +454,12 @@ class Purchase(models.Model):
     # separately in PurchaseExpense, because it is not owed to the mill.
     freight_charge = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     labour_charge = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Automatic hamali for this bill. With a rate, the labour amount is
+    # worked out from the lines (see core/services/hamali.py); rate 0 = the
+    # labour amount was typed by hand.
+    hamali_basis = models.CharField(max_length=10, choices=HAMALI_BASIS_CHOICES, default=HAMALI_PER_QTY)
+    hamali_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    hamali_times = models.PositiveSmallIntegerField(choices=HAMALI_TIMES_CHOICES, default=1)
 
     round_off = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     # Off = the total is kept to the paisa, exactly as on the supplier's bill.
@@ -811,6 +844,14 @@ class Sale(models.Model):
 
     # Loading / hamali paid at the mill for this truck - your cost.
     loading_charge = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Automatic hamali: loading_charge = quantity x rate x times when a rate
+    # is set (rate 0 = typed by hand). Billed = the buyer pays it: it is
+    # added to the invoice after GST (hamali_on_invoice) and recovered.
+    hamali_basis = models.CharField(max_length=10, choices=HAMALI_BASIS_CHOICES, default=HAMALI_PER_QTY)
+    hamali_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    hamali_times = models.PositiveSmallIntegerField(choices=HAMALI_TIMES_CHOICES, default=1)
+    hamali_billed = models.BooleanField(default=False)
+    hamali_on_invoice = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
     # The truck's weight from the weighbridge at loading, when it differs
     # from bags x bag weight. Empty = bags x bag weight.
@@ -919,8 +960,12 @@ class Sale(models.Model):
 
     @property
     def goods_total(self):
-        """The invoice total without the freight added to it."""
-        return (self.total_amount or Decimal("0")) - (self.freight_on_invoice or Decimal("0"))
+        """The invoice total without the freight and hamali added to it."""
+        return (
+            (self.total_amount or Decimal("0"))
+            - (self.freight_on_invoice or Decimal("0"))
+            - (self.hamali_on_invoice or Decimal("0"))
+        )
 
     @property
     def has_transport_invoice(self):
@@ -1267,3 +1312,59 @@ class TaxAdjustment(models.Model):
             )
         )
         return entered - calculated
+
+
+class CostRevision(models.Model):
+    """
+    Audit trail of a sale's cost being brought up to date after the purchase
+    it was sold from was edited (rate, freight, hamali, scheme...). Only the
+    cost side changes - the sale's agreed price is never touched.
+    """
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="cost_revisions")
+    purchase = models.ForeignKey(Purchase, on_delete=models.CASCADE, related_name="cost_revisions")
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="cost_revisions")
+    sale_lot = models.ForeignKey("SaleLot", on_delete=models.SET_NULL, null=True, blank=True, related_name="revisions")
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+
+    total_kg = models.DecimalField(max_digits=14, decimal_places=3, default=0)
+    old_buy_rate = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+    new_buy_rate = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+    old_cost_per_kg = models.DecimalField(max_digits=14, decimal_places=4, default=0)
+    new_cost_per_kg = models.DecimalField(max_digits=14, decimal_places=4, default=0)
+    old_cost_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    new_cost_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    reason = models.CharField(max_length=200, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Cost of {self.sale} revised from {self.purchase}"
+
+    @property
+    def difference(self):
+        return self.new_cost_amount - self.old_cost_amount
+
+
+class InvoiceSequenceChange(models.Model):
+    """Audit trail of the owner setting where a number series continues from."""
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="sequence_changes")
+    key = models.CharField(max_length=40)          # e.g. "MBB-2026"
+    old_next = models.PositiveIntegerField()
+    new_next = models.PositiveIntegerField()
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.key}: next {self.old_next} -> {self.new_next}"

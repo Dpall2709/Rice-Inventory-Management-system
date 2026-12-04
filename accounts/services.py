@@ -274,12 +274,12 @@ def send_signup_code(pending):
             expires_at=now + OTP_TTL,
         )
 
-    subject = _("%(code)s is your Rice Billing verification code") % {"code": code}
+    subject = _("%(code)s is your Lekha verification code") % {"code": code}
     body = _(
         "Hello %(name)s,\n\n"
         "Your verification code is: %(code)s\n\n"
         "It expires in %(minutes)d minutes. If you did not try to sign up, ignore this email.\n\n"
-        "- Rice Billing"
+        "- Lekha Management System"
     ) % {"name": pending.owner_name, "code": code, "minutes": int(OTP_TTL.total_seconds() // 60)}
 
     send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [pending.email], fail_silently=False)

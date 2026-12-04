@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" role="img" aria-label="Lekha Management System">
+  <defs>
+    <linearGradient id="lkw-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#lkw-bg)"/>
+  <path d="M12 19c6-2.6 13-2.6 19 .8v29c-6-3.4-13-3.4-19-.8z" fill="#fff" opacity=".95"/>
+  <path d="M52 19c-6-2.6-13-2.6-19 .8v29c6-3.4 13-3.4 19-.8z" fill="#fff" opacity=".78"/>
+  <path d="M18 25v15h8" fill="none" stroke="#4f46e5" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M37 39l4-4 3 2.5 4.5-6" fill="none" stroke="#0d9488" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="78" y="34" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="28" font-weight="700" fill="#1e1b4b">Lekha</text>
+  <text x="79" y="54" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="500" letter-spacing="1.6" fill="#0f766e">MANAGEMENT SYSTEM</text>
+</svg>

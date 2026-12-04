@@ -506,6 +506,9 @@ def build_invoice_pdf(company, sale):
     # Freight only when it is part of this invoice's total (B, C).
     if sale.freight_on_invoice:
         total_rows.append(("Freight", _rs(sale.freight_on_invoice)))
+    # Loading hamali the buyer pays (billed on this invoice).
+    if getattr(sale, "hamali_on_invoice", 0):
+        total_rows.append(("Hamali / Loading", _rs(sale.hamali_on_invoice)))
     if sale.round_off:
         total_rows.append(("Round Off", f"{sale.round_off:+.2f}"))
     grand_index = len(total_rows)

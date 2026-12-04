@@ -34,12 +34,13 @@
   {% include "core/partials/scan_review.html" %}
 {% endif %}
 
-{% if form.non_field_errors or formset.non_form_errors %}
+{% if form.non_field_errors or formset.non_form_errors or line_errors %}
   <div class="banner is-danger">
     <span>⛔</span>
     <div>
       {% for error in form.non_field_errors %}{{ error }}<br>{% endfor %}
       {% for error in formset.non_form_errors %}{{ error }}<br>{% endfor %}
+      {% for error in line_errors %}{{ error }}<br>{% endfor %}
     </div>
   </div>
 {% endif %}
@@ -234,6 +235,17 @@
             <small>{% translate "Tick only if it is printed on the supplier's bill. Otherwise it is your own cost." %}</small>
           </span>
         </label>
+      </div>
+
+      <div class="hamali-rule">
+        {% for field in form %}{% if field.name|one_of:"hamali_basis,hamali_rate,hamali_times" %}
+          <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
+          </div>
+        {% endif %}{% endfor %}
+        <p class="hint" data-hamali-hint hidden>{% translate "Labour / hamali below is worked out automatically: quantity × rate × times. Set the rate to 0 to type it yourself." %}</p>
       </div>
 
       <div class="charge-row">
@@ -474,5 +486,6 @@
   })();
 </script>
 <script src="{% static 'core/quick_create.js' %}?v={{ asset_version }}"></script>
+<script src="{% static 'core/hamali.js' %}?v={{ asset_version }}"></script>
 <script src="{% static 'core/purchase_form.js' %}?v={{ asset_version }}"></script>
 {% endblock %}

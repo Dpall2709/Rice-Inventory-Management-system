@@ -5,13 +5,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block browser_title %}{{ request.company.company_name|default:"Trade Billing" }}{% endblock %} · Trade Billing</title>
+  <title>{% block browser_title %}{{ request.company.company_name|default:APP_NAME }}{% endblock %} · {{ APP_SHORT_NAME }}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'core/style.css' %}?v={{ asset_version }}">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+  <link rel="icon" type="image/svg+xml" href="{% static 'core/brand/favicon.svg' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/brand/lekha-mark.svg' %}">
+  <meta name="application-name" content="{{ APP_NAME }}">
+  <meta name="theme-color" content="#4f46e5">
 
   {# Apply the saved theme before the first paint so the page never flashes. #}
   <script>
@@ -31,9 +34,12 @@
   <!-- ============================ SIDEBAR ============================ -->
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <span class="brand-mark">📦</span>
+      <img class="brand-mark brand-mark-img" src="{% static 'core/brand/lekha-mark.svg' %}" alt="{{ APP_NAME }}" width="34" height="34">
       <span class="brand-logo">
-        <span>{{ request.company.company_name|default:"Trade Billing" }}</span>
+        <span class="brand-text">
+          <span>{{ request.company.company_name|default:APP_SHORT_NAME }}</span>
+          <small class="brand-product">{{ APP_NAME }}</small>
+        </span>
       </span>
     </div>
 
@@ -250,7 +256,7 @@
     </main>
 
     <footer class="footer">
-      © {% now "Y" %} {{ request.company.company_name|default:"Trade Billing" }} · {% translate "powered by Trade Billing" %}
+      © {% now "Y" %} {{ request.company.company_name|default:APP_NAME }} · {% blocktranslate %}powered by {{ APP_NAME }}{% endblocktranslate %}
     </footer>
 
   </div>

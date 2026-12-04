@@ -133,12 +133,28 @@
       <div class="form-grid">
         {% include "accounts/_field.html" with field=form.invoice_prefix hint=True %}
         {% include "accounts/_field.html" with field=form.default_margin_percent hint=True %}
-        {% include "accounts/_field.html" with field=form.default_loading_rate_per_kg hint=True %}
         {% include "accounts/_field.html" with field=form.industry hint=True %}
         {% include "accounts/_field.html" with field=form.default_freight_mode hint=True %}
         {% include "accounts/_field.html" with field=form.numbering_year hint=True %}
+        <div class="field"><label>{% translate "Starting numbers" %}</label>
+          <a class="btn btn-outline btn-sm" href="{% url 'numbering_settings' %}">🔢 {% translate "Set where invoice numbers continue from" %}</a>
+          <div class="field-hint">{% translate "e.g. continue sales from MBB-2026-0051. Owner only." %}</div></div>
         {% include "accounts/_field.html" with field=form.default_round_off hint=True %}
         {% include "accounts/_field.html" with field=form.invoice_terms full=True hint=True %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="form-section-title">🧺 {% translate "Hamali (loading / unloading labour)" %}</div>
+      <p class="hint">{% translate "Worked out on every bill as quantity × rate × times handled. Each bill can change it." %}</p>
+      <div class="form-grid">
+        {% include "accounts/_field.html" with field=form.purchase_hamali_basis hint=True %}
+        {% include "accounts/_field.html" with field=form.purchase_hamali_rate hint=True %}
+        {% include "accounts/_field.html" with field=form.purchase_hamali_times hint=True %}
+        {% include "accounts/_field.html" with field=form.sale_hamali_basis hint=True %}
+        {% include "accounts/_field.html" with field=form.sale_hamali_rate hint=True %}
+        {% include "accounts/_field.html" with field=form.sale_hamali_times hint=True %}
+        {% include "accounts/_field.html" with field=form.sale_hamali_billed full=True hint=True %}
       </div>
     </section>
 

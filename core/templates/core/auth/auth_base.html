@@ -4,13 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#4f46e5">
-  <title>{% block title %}{% translate "Login" %}{% endblock %} · Trade Billing</title>
+  <title>{% block title %}{% translate "Login" %}{% endblock %} · {{ APP_NAME }}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'core/style.css' %}?v={{ asset_version }}">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+  <link rel="icon" type="image/svg+xml" href="{% static 'core/brand/favicon.svg' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/brand/lekha-mark.svg' %}">
 
   {# Same saved theme as the app, applied before the first paint. #}
   <script>
@@ -30,8 +31,8 @@
     <!-- Brand panel: hidden on phones, where every pixel goes to the form. -->
     <aside class="auth-brand">
       <div class="auth-brand-top">
-        <span class="auth-logo">📦</span>
-        <span class="auth-name">Trade Billing</span>
+        <img class="auth-logo auth-logo-img" src="{% static 'core/brand/lekha-mark.svg' %}" alt="" width="44" height="44">
+        <span class="auth-name">{{ APP_NAME }}</span>
       </div>
 
       <div class="auth-pitch">
@@ -49,7 +50,7 @@
 
     <main class="auth-main">
       <div class="auth-top">
-        <a class="auth-mobile-brand" href="{% url 'login' %}"><span>📦</span> Trade Billing</a>
+        <a class="auth-mobile-brand" href="{% url 'login' %}"><img src="{% static 'core/brand/lekha-mark.svg' %}" alt="" width="28" height="28" style="vertical-align:middle;border-radius:7px;"> {{ APP_NAME }}</a>
         <div class="auth-top-actions">
           {% include "core/partials/language_switch.html" %}
           <button class="icon-btn" type="button" data-toggle-theme
@@ -72,7 +73,7 @@
         {% block content %}{% endblock %}
       </div>
 
-      <div class="auth-foot">© {% now "Y" %} Trade Billing</div>
+      <div class="auth-foot">© {% now "Y" %} {{ APP_NAME }}</div>
     </main>
   </div>
 

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Rice Billing App - interface behaviour
+   Lekha Management System - interface behaviour
    Plain JavaScript, no framework, no build step.
 
    Handles: light/dark theme, sidebar collapse, mobile drawer, user menu,

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Rice Billing App - design system
+   Lekha Management System - design system
    --------------------------------------------------------------------------
    One stylesheet, three layers:
      1. tokens      - colours, spacing, radius, shadows (light + dark)
@@ -278,6 +278,17 @@ body.app { display: flex; }
   place-items: center;
   font-size: 17px;
 }
+/* Lekha logo mark (static/core/brand/lekha-mark.svg) */
+.brand-mark-img { background: none; padding: 0; object-fit: contain; display: block; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.brand-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-product { font-size: 10.5px; font-weight: 500; letter-spacing: .3px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
+body.sidebar-collapsed .brand-text { display: none; }
+
+/* Hamali rule row on purchase / sale forms */
+.hamali-rule { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-2) var(--s-3); margin-bottom: var(--s-3); }
+.hamali-rule .hint { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--muted, #64748b); }
+input.is-auto { background: var(--surface-2, #f1f5f9); }
 
 .menu { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 
@@ -1297,6 +1308,7 @@ body.auth { display: block; min-height: 100vh; min-height: 100dvh; }
 }
 .auth-brand-top { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: #fff; }
 .auth-logo { font-size: 28px; }
+.auth-logo-img { width: 44px; height: 44px; border-radius: 12px; display: block; }
 .auth-pitch h2 { font-size: 28px; line-height: 1.25; color: #fff; margin-bottom: 22px; max-width: 420px; }
 .auth-pitch ul { list-style: none; display: grid; gap: 14px; padding: 0; }
 .auth-pitch li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; color: #c7d2fe; }

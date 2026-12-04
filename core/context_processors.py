@@ -16,6 +16,7 @@ _ASSETS = [
     "core/static/core/app.js",
     "core/static/core/purchase_form.js",
     "core/static/core/sale_form.js",
+    "core/static/core/hamali.js",
 ]
 _cached_version = None
 
@@ -43,3 +44,11 @@ def asset_version(request):
         _cached_version = _compute_version()
 
     return {"asset_version": _cached_version}
+
+
+def brand(request):
+    """The product's name and logo, for every page (settings.APP_NAME...)."""
+    return {
+        "APP_NAME": getattr(settings, "APP_NAME", "Lekha Management System"),
+        "APP_SHORT_NAME": getattr(settings, "APP_SHORT_NAME", "Lekha"),
+    }

@@ -469,6 +469,64 @@ def _round_off_choice(form, cleaned):
         cleaned["round_off_enabled"] = getattr(company, "default_round_off", True)
 
 
+class HamaliFieldsMixin:
+    """
+    Hamali rule fields on a purchase or sale form: basis, rate, times (and,
+    on a sale, billed to the buyer). A new bill starts from the company's
+    rule. A post without these fields (old app, API) keeps what the bill
+    had - or the company's rule for a new bill - so nothing is lost.
+    """
+
+    hamali_side = "purchase"
+    HAMALI_FIELDS = ("hamali_basis", "hamali_rate", "hamali_times")
+
+    def setup_hamali(self):
+        from core.services.hamali import company_defaults
+
+        defaults = company_defaults(self.company, self.hamali_side)
+        names = list(self.HAMALI_FIELDS) + (["hamali_billed"] if "hamali_billed" in self.fields else [])
+        for name in names:
+            field = self.fields[name]
+            field.required = False
+            if name == "hamali_basis":
+                field.widget = forms.Select(attrs={"class": "select", "data-hamali": "basis"}, choices=field.choices)
+            elif name == "hamali_rate":
+                field.widget = forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0", "data-hamali": "rate", "placeholder": "0"})
+            elif name == "hamali_times":
+                field.widget = forms.Select(attrs={"class": "select", "data-hamali": "times"}, choices=field.choices)
+            elif name == "hamali_billed":
+                field.widget = forms.CheckboxInput(attrs={"data-hamali": "billed"})
+            if not self.is_bound and not self.instance.pk:
+                key = name.replace("hamali_", "")
+                self.initial.setdefault(name, defaults[key])
+        self.fields["hamali_basis"].label = _("Hamali charged")
+        self.fields["hamali_rate"].label = _("Hamali rate (₹)")
+        self.fields["hamali_times"].label = _("Handled")
+        self.fields["hamali_rate"].help_text = _("Leave 0 to type the amount by hand.")
+        if "hamali_billed" in self.fields:
+            self.fields["hamali_billed"].label = _("Charge hamali to the buyer on the invoice")
+
+    def clean_hamali(self, cleaned):
+        from core.services.hamali import company_defaults
+
+        defaults = company_defaults(self.company, self.hamali_side)
+        posted = "hamali_rate" in self.data or self.add_prefix("hamali_rate") in self.data
+        for name in self.HAMALI_FIELDS + (("hamali_billed",) if "hamali_billed" in self.fields else ()):
+            key = name.replace("hamali_", "")
+            if not posted:
+                cleaned[name] = getattr(self.instance, name) if self.instance.pk else defaults[key]
+            elif name == "hamali_billed":
+                cleaned[name] = bool(cleaned.get(name))
+            elif cleaned.get(name) in (None, ""):
+                cleaned[name] = defaults[key] if name != "hamali_rate" else 0
+        rate = cleaned.get("hamali_rate") or 0
+        if rate < 0:
+            self.add_error("hamali_rate", _("Cannot be negative."))
+        if int(cleaned.get("hamali_times") or 1) not in (1, 2):
+            self.add_error("hamali_times", _("Choose once or twice."))
+        return cleaned
+
+
 class ManualGSTMixin:
     """
     Manual CGST / SGST / IGST on a sale or purchase form. Leave a box empty to
@@ -511,7 +569,7 @@ class ManualGSTMixin:
         return cleaned
 
 
-class PurchaseForm(ManualGSTMixin, forms.ModelForm):
+class PurchaseForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
     """
     The header of a purchase bill: which mill, their bill number, the date,
     how tax is charged, and the bill-level charges.
@@ -592,6 +650,9 @@ class PurchaseForm(ManualGSTMixin, forms.ModelForm):
             "scheme_note",
             "scheme_discount",
             "bonus_value",
+            "hamali_basis",
+            "hamali_rate",
+            "hamali_times",
             "notes",
         ]
         widgets = {
@@ -633,6 +694,7 @@ class PurchaseForm(ManualGSTMixin, forms.ModelForm):
             self.fields[name].required = False
         if company is not None and not self.is_bound and not self.instance.pk:
             self.initial.setdefault("round_off_enabled", company.default_round_off)
+        self.setup_hamali()
 
         # Only this company's active mills may be chosen.
         self.fields["mill"].queryset = Mill.objects.filter(
@@ -700,6 +762,7 @@ class PurchaseForm(ManualGSTMixin, forms.ModelForm):
             self.add_error("payment_mode", _("Choose how you paid."))
 
         _round_off_choice(self, cleaned)
+        self.clean_hamali(cleaned)
         return self.clean_manual_gst(cleaned)
 
 
@@ -906,7 +969,9 @@ PAYMENT_MODE_CHOICES = [
 ]
 
 
-class SaleForm(ManualGSTMixin, forms.ModelForm):
+class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
+    hamali_side = "sale"
+
     """
     The header of a sale invoice: who is buying, through which broker, the
     truck, transport, and money received on the spot.
@@ -936,6 +1001,10 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
             "transport_paid_by_customer",
             "loading_weight_kg",
             "loading_charge",
+            "hamali_basis",
+            "hamali_rate",
+            "hamali_times",
+            "hamali_billed",
             "broker_paid_by",
             "cash_discount_type",
             "cash_discount_percent",
@@ -1014,7 +1083,7 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
             "broker": _("Optional. The invoice still goes to the customer. His usual CD and brokerage fill in below - change them for this truck if the deal is different."),
             "broker_commission_rate": _("For this truck. Can be changed again at unloading."),
             "advance_received": _("Money the customer paid at the time of sale. Later payments are added from the invoice page."),
-            "loading_charge": _("Your cost for loading this truck - counted in profit, not billed. Filled as weight × your loading rate."),
+            "loading_charge": _("What you pay the labour for loading this truck - counted in profit. With a hamali rate it is worked out as quantity × rate × times."),
             "loading_weight_kg": _("Leave empty if it equals quantity × pack size."),
             "freight_amount": _("Leave empty to use weight × rate per ton, or what was paid to the transporter."),
             "freight_customer_share": _("Only for shared freight: the part the buyer pays. It is added to the invoice."),
@@ -1058,6 +1127,7 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
         if company is not None and not self.is_bound and not self.instance.pk:
             self.initial.setdefault("round_off_enabled", company.default_round_off)
 
+        self.setup_hamali()
         self.setup_manual_gst()
 
     def clean_freight_borne_by(self):
@@ -1125,6 +1195,7 @@ class SaleForm(ManualGSTMixin, forms.ModelForm):
             cleaned["freight_customer_share"] = 0
 
         _round_off_choice(self, cleaned)
+        self.clean_hamali(cleaned)
         return self.clean_manual_gst(cleaned)
 
 

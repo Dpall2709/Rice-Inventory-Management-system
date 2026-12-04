@@ -56,3 +56,5 @@ from .product.product_views import (
 )
 from .quick.quick_create import quick_customer, quick_product, quick_supplier
 from .reports.stock_report import stock_report_pdf, stock_report_view as stock_report
+
+from .numbering import numbering_settings  # noqa: E402,F401

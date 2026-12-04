@@ -69,6 +69,7 @@ urlpatterns = [
     path("sales/<int:sale_id>/transport-invoice.pdf", views.sale_transport_invoice_pdf, name="sale_transport_invoice_pdf"),
     path("sales/<int:sale_id>/statement.pdf", views.sale_statement_pdf, name="sale_statement_pdf"),
     path("reports/trucks/", view.trade_register, name="trade_register"),
+    path("settings/numbering/", view.numbering_settings, name="numbering_settings"),
     path("stock/", view.stock_report, name="stock_report"),
     path("stock/pdf/", view.stock_report_pdf, name="stock_report_pdf"),
     path("customers/<int:customer_id>/statement.<str:fmt>", view.customer_statement_export, name="customer_statement_export"),

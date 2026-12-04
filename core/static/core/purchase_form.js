@@ -114,6 +114,12 @@
         return { amount: amount, byMill: byMill, onBill: byMill ? amount : 0, mine: byMill ? 0 : amount };
     }
 
+    // Hamali rule: with a rate, the labour amount is quantity x rate x times
+    // (paid + free packs - all of them are handled).
+    if (window.LekhaHamali) {
+      window.LekhaHamali.sync(form, form.querySelector('[data-charge-amount="labour"]'), kg, bags);
+    }
+
     var transport = charge("transport");
     var labourCharge = charge("labour");
 
