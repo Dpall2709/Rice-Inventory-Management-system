@@ -35,6 +35,11 @@
           <option value="">{% translate "All categories" %}</option>
           {% for c in categories %}<option value="{{ c.id }}" {% if category_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}{% if not c.is_active %} ({% translate "off" %}){% endif %}</option>{% endfor %}
         </select></label>
+      <label class="filter-field"><span>{% translate "Product type" %}</span>
+        <select class="select" name="kind">
+          <option value="">{% translate "All types" %}</option>
+          {% for value, label in kinds %}<option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></label>
       <label class="filter-field"><span>{% translate "Product" %}</span>
         <input class="input" type="search" name="q" value="{{ search }}" placeholder="{% translate 'Name or SKU' %}"></label>
       <label class="filter-field" style="flex-direction:row; display:flex; gap:8px; align-items:center;">
@@ -93,7 +98,9 @@
           <th>{% translate "Unit" %}</th>
           <th class="right">{% translate "Opening stock" %}</th>
           <th class="right">{% translate "Purchased" %}</th>
+          {% if report.has_production %}<th class="right">{% translate "Produced" %}</th>{% endif %}
           <th class="right">{% translate "Sold" %}</th>
+          {% if report.has_production %}<th class="right">{% translate "Used in production" %}</th>{% endif %}
           <th class="right">{% translate "Closing balance" %}</th>
           <th class="right">{% translate "Avg cost" %}</th>
           <th class="right">{% translate "Stock value" %}</th>
@@ -102,7 +109,7 @@
       {% for group in report.groups %}
       <tbody>
         <tr class="group-row">
-          <th colspan="9" style="text-align:left; background:var(--surface-2, #eef2ff);">🏷 {{ group.category }}</th>
+          <th colspan="{% if report.has_production %}11{% else %}9{% endif %}" style="text-align:left; background:var(--surface-2, #eef2ff);">🏷 {{ group.category }}</th>
         </tr>
         {% for row in group.rows %}
         <tr>
@@ -113,7 +120,9 @@
           <td data-label="{% translate 'Unit' %}">{{ row.unit }}</td>
           <td data-label="{% translate 'Opening stock' %}" class="right">{{ row.opening|qty }} {{ row.unit }}</td>
           <td data-label="{% translate 'Purchased' %}" class="right">{{ row.purchased|qty }} {{ row.unit }}</td>
+          {% if report.has_production %}<td data-label="{% translate 'Produced' %}" class="right">{{ row.produced|qty }} {{ row.unit }}</td>{% endif %}
           <td data-label="{% translate 'Sold' %}" class="right">{{ row.sold|qty }} {{ row.unit }}</td>
+          {% if report.has_production %}<td data-label="{% translate 'Used in production' %}" class="right">{{ row.consumed|qty }} {{ row.unit }}</td>{% endif %}
           <td data-label="{% translate 'Closing balance' %}" class="right bold" {% if row.closing < 0 %}style="color:var(--danger);"{% endif %}>{{ row.closing|qty }} {{ row.unit }}</td>
           <td data-label="{% translate 'Avg cost' %}" class="right">{% if row.avg_cost %}₹ {{ row.avg_cost }}/{{ row.rate_unit }}{% else %}–{% endif %}</td>
           <td data-label="{% translate 'Stock value' %}" class="right inr" data-value="{{ row.value }}">₹ {{ row.value }}</td>
@@ -124,10 +133,12 @@
           {% if group.unit %}
             <td class="right bold">{{ group.opening|qty }} {{ group.unit }}</td>
             <td class="right bold">{{ group.purchased|qty }} {{ group.unit }}</td>
+            {% if report.has_production %}<td class="right bold">{{ group.produced|qty }} {{ group.unit }}</td>{% endif %}
             <td class="right bold">{{ group.sold|qty }} {{ group.unit }}</td>
+            {% if report.has_production %}<td class="right bold">{{ group.consumed|qty }} {{ group.unit }}</td>{% endif %}
             <td class="right bold">{{ group.closing|qty }} {{ group.unit }}</td>
           {% else %}
-            <td colspan="4" class="right muted small">{% translate "mixed units" %}</td>
+            <td colspan="{% if report.has_production %}6{% else %}4{% endif %}" class="right muted small">{% translate "mixed units" %}</td>
           {% endif %}
           <td></td>
           <td class="right bold inr" data-value="{{ group.value }}">₹ {{ group.value }}</td>
@@ -140,10 +151,12 @@
           {% if report.totals.unit %}
             <th class="right">{{ report.totals.opening|qty }} {{ report.totals.unit }}</th>
             <th class="right">{{ report.totals.purchased|qty }} {{ report.totals.unit }}</th>
+            {% if report.has_production %}<th class="right">{{ report.totals.produced|qty }} {{ report.totals.unit }}</th>{% endif %}
             <th class="right">{{ report.totals.sold|qty }} {{ report.totals.unit }}</th>
+            {% if report.has_production %}<th class="right">{{ report.totals.consumed|qty }} {{ report.totals.unit }}</th>{% endif %}
             <th class="right">{{ report.totals.closing|qty }} {{ report.totals.unit }}</th>
           {% else %}
-            <th colspan="4" class="right muted small">{% translate "Quantities are not added up because products use different units." %}</th>
+            <th colspan="{% if report.has_production %}6{% else %}4{% endif %}" class="right muted small">{% translate "Quantities are not added up because products use different units." %}</th>
           {% endif %}
           <th></th>
           <th class="right inr" data-value="{{ report.totals.value }}">₹ {{ report.totals.value }}</th>

@@ -132,6 +132,7 @@
                 </div>
                 <div class="unit-hint" data-cell="unit_hint"></div>
                 {% for error in item_form.product.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                <div class="lot-meta">{{ item_form.lot_number }}{% if item_form.warehouse %}{{ item_form.warehouse }}{% endif %}</div>
               </td>
               <td data-label="{% translate 'HSN' %}"><span class="muted" data-cell="hsn">—</span></td>
               <td data-label="{% translate 'Pack size' %}">
@@ -185,6 +186,7 @@
             <button type="button" class="btn btn-ghost btn-sm" data-quick-create="product" data-quick-url="{% url 'quick_product' %}" data-quick-target="row" title="{% translate 'New product' %}">➕</button>
           </div>
           <div class="unit-hint" data-cell="unit_hint"></div>
+          <div class="lot-meta">{{ formset.empty_form.lot_number }}{% if formset.empty_form.warehouse %}{{ formset.empty_form.warehouse }}{% endif %}</div>
         </td>
         <td data-label="{% translate 'HSN' %}"><span class="muted" data-cell="hsn">—</span></td>
         <td data-label="{% translate 'Pack size' %}">{{ formset.empty_form.bag_weight }}</td>

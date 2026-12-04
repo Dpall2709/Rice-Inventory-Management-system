@@ -1,0 +1,27 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block nav_kind %}form{% endblock %}
+{% block back_url %}{% url 'production:recipe_list' %}{% endblock %}
+{% block page_title %}{% if creating %}{% translate "New recipe" %}{% else %}{{ recipe.name }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'production:recipe_list' %}">{% translate "Recipes" %}</a> › <span>{% if creating %}{% translate "New recipe" %}{% else %}{{ recipe.name }}{% endif %}</span></div>
+    <h1>📋 {% if creating %}{% translate "New recipe" %}{% else %}{{ recipe.name }}{% endif %}</h1>
+    <p class="muted">{% translate "Example: paddy milling per 1000 kg of paddy - rice 67%, broken 10%, bran 8%, husk 13%; labour and electricity per batch." %}</p>
+  </div>
+</div>
+<form method="POST" novalidate>
+  {% csrf_token %}
+  <div class="card">{% include "core/partials/form_fields.html" with form=form %}</div>
+  {% translate "Inputs per batch" as t1 %}{% include "production/partials/formset_table.html" with formset=input_formset title=t1 hint="" %}
+  {% translate "Expected outputs" as t2 %}{% translate "Yield % is of the total input, in the batch unit." as h2 %}{% include "production/partials/formset_table.html" with formset=output_formset title=t2 hint=h2 %}
+  {% translate "Standard expenses per batch" as t3 %}{% include "production/partials/formset_table.html" with formset=expense_formset title=t3 hint="" %}
+  <div class="form-actions" style="margin-top:16px;">
+    <button type="submit" class="btn btn-primary">💾 {% translate "Save recipe" %}</button>
+    <a class="btn btn-ghost" href="{% url 'production:recipe_list' %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% include "production/partials/formset_js.html" %}
+{% endblock %}

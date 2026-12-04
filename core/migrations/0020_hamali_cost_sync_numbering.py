@@ -18,7 +18,7 @@ def carry_loading_rate(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0017_every_product_has_a_category'),
+        ('core', '0019_seed_unit_categories_and_warehouses'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

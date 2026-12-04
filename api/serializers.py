@@ -41,7 +41,9 @@ def _own(serializer, model, value, label):
 class UnitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Unit
-        fields = ["id", "name", "symbol", "allow_decimal", "is_active"]
+        fields = ["id", "name", "symbol", "allow_decimal", "category", "factor", "is_active"]
+        # Unit categories and factors are managed on the web (Units & categories).
+        read_only_fields = ["category", "factor"]
 
     def validate_name(self, value):
         value = value.strip()
@@ -78,7 +80,7 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "sku", "category", "category_name", "unit", "unit_label",
             "rate_unit", "rate_unit_label", "default_pack_size", "hsn_code", "gst_percent",
-            "description", "is_active",
+            "description", "kind", "is_active",
         ]
 
     def validate_category(self, value):
@@ -182,9 +184,11 @@ class PurchaseItemSerializer(serializers.ModelSerializer):
         fields = [
             "id", "product", "product_name", "unit", "rate_unit", "pack_size", "quantity", "free_quantity",
             "rate", "gst_percent", "total_units", "taxable_amount", "gst_amount", "line_total",
+            "lot_number", "warehouse",
         ]
         read_only_fields = ["taxable_amount", "gst_amount", "line_total"]
-        extra_kwargs = {"gst_percent": {"required": False}}
+        extra_kwargs = {"gst_percent": {"required": False}, "lot_number": {"required": False},
+                        "warehouse": {"required": False, "allow_null": True}}
 
     def to_representation(self, item):
         data = super().to_representation(item)
@@ -230,6 +234,9 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
         for item in real:
             if item["product"].company_id != company.id:
                 raise serializers.ValidationError("Unknown product.")
+            warehouse = item.get("warehouse")
+            if warehouse is not None and warehouse.company_id != company.id:
+                raise serializers.ValidationError("Unknown warehouse.")
             paid = item.get("bag_count") or Decimal("0")
             free = item.get("free_bags") or Decimal("0")
             if item["bag_weight"] <= 0 or paid < 0 or free < 0 or (paid > 0 and item["purchase_price"] <= 0):

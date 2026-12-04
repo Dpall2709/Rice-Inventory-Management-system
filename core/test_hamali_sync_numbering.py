@@ -421,3 +421,35 @@ class StartingNumberTests(_Base):
         response = self.client.get(reverse("numbering_settings"))
         self.assertContains(response, f"MBB-{self.year}-0001")
         self.assertContains(response, f"TRN-{self.year}-0007")
+
+
+class ProductionGuardTests(_Base):
+    """Raw material used by a production batch is protected like sold stock."""
+
+    def test_line_used_in_production_cannot_drop_below_or_bill_be_deleted(self):
+        from core.models import StockConsumption
+
+        purchase = self.first_purchase
+        item = purchase.purchaseitem_set.get()
+        StockConsumption.objects.create(
+            company=self.company, purchase_item=item, product=self.rice, bag_weight=50, bag_count=30,
+            total_kg=1500, cost_per_kg=30, cost_amount=45000, date=timezone.localdate(), reference="PRD-TEST-0001",
+        )
+        response = self.client.post(reverse("edit_purchase", args=[purchase.id]),
+                                    self.edit_post(purchase, **{"purchaseitem_set-0-bag_count": "20"}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "PRD-TEST-0001")
+        response = self.client.post(reverse("delete_purchase", args=[purchase.id]))
+        self.assertTrue(Purchase.objects.filter(pk=purchase.pk).exists())
+
+    def test_lot_number_and_warehouse_saved_on_purchase_lines(self):
+        from core.models import Warehouse
+
+        main = Warehouse.default_for(self.company) if hasattr(Warehouse, "default_for") else None
+        godown = Warehouse.objects.create(company=self.company, name="Godown 2")
+        purchase = self.make_purchase(**{"purchaseitem_set-0-lot_number": "LOT-77",
+                                         "purchaseitem_set-0-warehouse": str(godown.id)})
+        item = purchase.purchaseitem_set.get()
+        self.assertEqual(item.lot_number, "LOT-77")
+        self.assertEqual(item.warehouse, godown)
+        self.assertIsNotNone(main)

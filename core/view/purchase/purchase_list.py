@@ -249,17 +249,20 @@ def delete_purchase(request, purchase_id):
             )
             return redirect("purchase_detail", purchase_id=purchase.id)
 
-        from core.models import SaleLot
+        from core.models import SaleLot, StockConsumption
 
         sold = list(
             SaleLot.objects.filter(purchase_item__purchase=purchase)
             .values_list("sale__invoice_no", flat=True).distinct()[:5]
+        ) + list(
+            StockConsumption.objects.filter(purchase_item__purchase=purchase)
+            .values_list("reference", flat=True).distinct()[:5]
         )
         if sold:
             messages.error(
                 request,
-                _("Goods from this bill are already sold (%(sales)s), so it cannot be deleted. "
-                  "Delete those sales first, or edit the bill instead.") % {"sales": ", ".join(sold)},
+                _("Goods from this bill are already sold or used in production (%(sales)s), so it cannot be deleted. "
+                  "Delete those sales / cancel those batches first, or edit the bill instead.") % {"sales": ", ".join(sold)},
             )
             return redirect("purchase_detail", purchase_id=purchase.id)
 

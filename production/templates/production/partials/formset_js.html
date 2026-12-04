@@ -1,0 +1,15 @@
+<script>
+  // "Add row" for every formset table on the page: copy the empty form, number it, bump TOTAL_FORMS.
+  document.querySelectorAll("[data-formset]").forEach(function (box) {
+    var prefix = box.getAttribute("data-formset");
+    var total = box.querySelector("#id_" + prefix + "-TOTAL_FORMS");
+    var button = box.querySelector("[data-add-row]");
+    if (!total || !button) return;
+    button.addEventListener("click", function () {
+      var index = parseInt(total.value, 10);
+      var html = box.querySelector("template[data-empty]").innerHTML.replace(/__prefix__/g, index);
+      box.querySelector("[data-rows]").insertAdjacentHTML("beforeend", html);
+      total.value = index + 1;
+    });
+  });
+</script>

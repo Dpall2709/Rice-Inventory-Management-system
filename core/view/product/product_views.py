@@ -42,6 +42,11 @@ def product_list(request):
         products = products.filter(category__isnull=True)
     elif category_id.isdigit():
         products = products.filter(category_id=int(category_id))
+    kind = request.GET.get("kind", "")
+    if kind in dict(Product.KIND_CHOICES):
+        products = products.filter(kind=kind)
+    else:
+        kind = ""
 
     # Stock in hand per product, split by pack size (25 kg and 50 kg bags).
     from core.services.sale_service import product_stock
@@ -60,6 +65,8 @@ def product_list(request):
         "products": products,
         "categories": ProductCategory.objects.for_company(company).filter(is_active=True),
         "category_id": category_id,
+        "kinds": Product.KIND_CHOICES,
+        "kind": kind,
         "uncategorised": Product.objects.for_company(company).filter(category__isnull=True).exists(),
     })
 
@@ -111,20 +118,32 @@ def edit_product(request, product_id):
 
 @login_required
 def units_and_categories(request):
-    """One page to add units and categories, and switch them on or off."""
+    """
+    Units, unit categories and product categories on one page.
+
+    Everyone can look; adding needs a manager or the owner (the role rule of
+    every other master).
+    """
+    from core.forms import UnitCategoryForm
+    from core.models import UnitCategory
+    from core.permissions import MANAGER, OWNER, role_of
+
     company = company_of(request)
     _ensure_units(company)
+    can_edit = request.user.is_superuser or role_of(request) in (OWNER, MANAGER)
 
     unit_form = UnitForm(company=company, prefix="unit")
     category_form = ProductCategoryForm(company=company, prefix="cat")
+    unit_category_form = UnitCategoryForm(company=company, prefix="ucat")
 
     if request.method == "POST":
+        if not can_edit:
+            messages.error(request, _("You do not have permission for this action. Ask the account owner."))
+            return redirect("units_and_categories")
         if "add_unit" in request.POST:
             unit_form = UnitForm(request.POST, company=company, prefix="unit")
             if unit_form.is_valid():
-                unit = unit_form.save(commit=False)
-                unit.company = company
-                unit.save()
+                unit = unit_form.save()
                 messages.success(request, _("Unit “%(name)s” added.") % {"name": unit.name})
                 return redirect("units_and_categories")
         elif "add_category" in request.POST:
@@ -135,13 +154,34 @@ def units_and_categories(request):
                 category.save()
                 messages.success(request, _("Category “%(name)s” added.") % {"name": category.name})
                 return redirect("units_and_categories")
+        elif "add_unit_category" in request.POST:
+            unit_category_form = UnitCategoryForm(request.POST, company=company, prefix="ucat")
+            if unit_category_form.is_valid():
+                unit_category = unit_category_form.save()
+                messages.success(request, _("Unit category “%(name)s” added. Now add its base unit (factor 1).")
+                                 % {"name": unit_category.name})
+                return redirect("units_and_categories")
 
     products = Product.objects.for_company(company)
-    units = list(Unit.objects.for_company(company).order_by("-is_active", "name"))
+    units = list(
+        Unit.objects.for_company(company).select_related("category", "category__base_unit")
+        .order_by("-is_active", "name")
+    )
     for unit in units:
         used = products.filter(Q(unit=unit) | Q(rate_unit=unit))
         unit.product_count = used.count()
         unit.active_product_count = used.filter(is_active=True).count()
+
+    unit_categories = list(
+        UnitCategory.objects.for_company(company).select_related("base_unit").order_by("-is_active", "name")
+    )
+    by_category = defaultdict(list)
+    for unit in units:
+        by_category[unit.category_id].append(unit)
+    for unit_category in unit_categories:
+        unit_category.unit_rows = sorted(by_category.get(unit_category.id, []), key=lambda u: (u.factor, u.name))
+    uncategorised_units = by_category.get(None, [])
+
     categories = list(
         ProductCategory.objects.for_company(company)
         .annotate(
@@ -153,10 +193,14 @@ def units_and_categories(request):
 
     return render(request, "core/units_categories.html", {
         "units": units,
+        "unit_categories": unit_categories,
+        "uncategorised_units": uncategorised_units,
         "categories": categories,
         "uncategorised": products.filter(category__isnull=True, is_active=True).count(),
         "unit_form": unit_form,
         "category_form": category_form,
+        "unit_category_form": unit_category_form,
+        "can_edit": can_edit,
     })
 
 

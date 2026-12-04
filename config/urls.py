@@ -60,6 +60,9 @@ urlpatterns = [
         name="password_reset_complete",
     ),
 
+    # Production / manufacturing: batches, packing, recipes, warehouses, reports.
+    path("production/", include("production.urls")),
+
     path("", include("core.urls")),
 ]
 

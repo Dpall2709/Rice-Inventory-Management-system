@@ -26,7 +26,7 @@ from decimal import Decimal
 from django.db.models import Sum
 from django.utils.translation import gettext as _
 
-from core.models import CostRevision, PurchaseItem, SaleLot
+from core.models import CostRevision, PurchaseItem, SaleLot, StockConsumption
 from core.services.sale_service import lot_cost_per_kg, money
 
 
@@ -39,21 +39,29 @@ def used_per_line(purchase):
     )
     used = {row["purchase_item_id"]: Decimal(row["packs"] or 0) for row in rows}
 
-    # Stock consumed by other modules (e.g. production) counts as used too,
-    # when such a module registers its usage helper.
-    extra = getattr(PurchaseItem, "extra_usage_per_line", None)
-    if callable(extra):
-        for item_id, packs in extra(purchase).items():
-            used[item_id] = used.get(item_id, Decimal("0")) + Decimal(packs or 0)
+    # Raw material / packaging used by production batches counts as used too.
+    consumed = (
+        StockConsumption.objects.filter(purchase_item__purchase=purchase)
+        .values("purchase_item_id")
+        .annotate(packs=Sum("bag_count"))
+    )
+    for row in consumed:
+        item_id = row["purchase_item_id"]
+        used[item_id] = used.get(item_id, Decimal("0")) + Decimal(row["packs"] or 0)
     return used
 
 
 def _sales_of(purchase_item_id):
-    numbers = (
+    """Where this line's stock went: sale numbers and production batch refs."""
+    numbers = list(
         SaleLot.objects.filter(purchase_item_id=purchase_item_id)
         .values_list("sale__invoice_no", flat=True).distinct()[:5]
     )
-    return ", ".join(numbers) or "-"
+    numbers += list(
+        StockConsumption.objects.filter(purchase_item_id=purchase_item_id)
+        .values_list("reference", flat=True).distinct()[:5]
+    )
+    return ", ".join(n for n in numbers if n) or "-"
 
 
 def check_sold_lines(purchase, formset):

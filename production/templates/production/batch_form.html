@@ -1,0 +1,60 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block nav_kind %}form{% endblock %}
+{% block back_url %}{% if creating %}{% url 'production:batch_list' %}{% else %}{% url 'production:batch_detail' batch.id %}{% endif %}{% endblock %}
+{% block page_title %}{% if creating %}{% if batch.batch_type == 'packing' %}{% translate "New packing batch" %}{% else %}{% translate "New production batch" %}{% endif %}{% else %}{% translate "Edit batch" %} {{ batch.batch_no }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'production:batch_list' %}">{% translate "Production" %}</a> › <span>{% if creating %}{% translate "New batch" %}{% else %}{{ batch.batch_no }}{% endif %}</span></div>
+    <h1>{% if batch.batch_type == 'packing' %}📦 {% else %}🏭 {% endif %}{% if creating %}{% if batch.batch_type == 'packing' %}{% translate "New packing batch" %}{% else %}{% translate "New production batch" %}{% endif %}{% else %}{{ batch.batch_no }}{% endif %}</h1>
+    <p class="muted">
+      {% if batch.batch_type == 'packing' %}
+        {% translate "Pack bulk stock into packs: the bulk product and the packaging material (bags, labels) go in, the packed product comes out. Cost per pack = bulk cost + packaging + packing expenses." %}
+      {% else %}
+        {% translate "What goes in (raw material, taken from stock oldest first), what it cost to run, and what came out. Outputs become stock you can sell." %}
+      {% endif %}
+    </p>
+  </div>
+</div>
+
+{% if creating and recipes %}
+<div class="card">
+  <form method="GET" class="filter-grid" data-no-loading>
+    <input type="hidden" name="type" value="{{ batch.batch_type }}">
+    <label class="filter-field"><span>{% translate "Start from a recipe" %}</span>
+      <select class="select" name="recipe">{% for r in recipes %}<option value="{{ r.id }}" {% if recipe and recipe.id == r.id %}selected{% endif %}>{{ r.name }} ({{ r.batch_size }} {{ r.batch_unit|default:"" }})</option>{% endfor %}</select></label>
+    <label class="filter-field"><span>{% translate "Input quantity (recipe's batch unit)" %}</span>
+      <input class="input" type="number" step="0.001" min="0" name="qty" value="{{ request.GET.qty }}"></label>
+    <div class="filter-field" style="align-self:end;"><button class="btn btn-outline" type="submit">{% translate "Fill in from recipe" %}</button></div>
+  </form>
+</div>
+{% endif %}
+
+<form method="POST" novalidate>
+  {% csrf_token %}
+  <div class="card" style="margin-top:16px;">
+    <div class="form-section-title">{% translate "Batch" %}</div>
+    {% include "core/partials/form_fields.html" with form=form %}
+  </div>
+
+  {% translate "Inputs - raw material and packaging used" as t_inputs %}
+  {% translate "Quantity in any unit of the product's unit category (kg, quintal, ton) or in its packs (bags, with the pack size). Leave the lot empty to take the oldest stock first." as h_inputs %}
+  {% include "production/partials/formset_table.html" with formset=input_formset title=t_inputs hint=h_inputs %}
+
+  {% translate "Expenses" as t_expenses %}
+  {% include "production/partials/formset_table.html" with formset=expense_formset title=t_expenses hint="" %}
+
+  {% translate "Outputs - what was produced" as t_outputs %}
+  {% translate "Main products and by-products. Market value (NRV for by-products) is needed for the sales-value and NRV cost methods; cost share % for fixed percentages. Pack size = rate units in one pack of the new stock lot." as h_outputs %}
+  {% include "production/partials/formset_table.html" with formset=output_formset title=t_outputs hint=h_outputs %}
+
+  <div class="form-actions" style="margin-top:16px;">
+    <button type="submit" class="btn btn-primary">💾 {% translate "Save draft" %}</button>
+    {% if can_manage %}<button type="submit" class="btn btn-outline" name="complete" value="1" onclick="return confirm('{% translate "Complete the batch now? Stock will be updated." %}')">✅ {% translate "Save and complete" %}</button>{% endif %}
+    <a class="btn btn-ghost" href="{% if creating %}{% url 'production:batch_list' %}{% else %}{% url 'production:batch_detail' batch.id %}{% endif %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% include "production/partials/formset_js.html" %}
+{% endblock %}

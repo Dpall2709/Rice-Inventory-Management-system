@@ -771,8 +771,11 @@ class PurchaseItemForm(forms.ModelForm):
 
     class Meta:
         model = PurchaseItem
-        fields = ["product", "bag_weight", "bag_count", "free_bags", "purchase_price", "gst_percent"]
+        fields = ["product", "bag_weight", "bag_count", "free_bags", "purchase_price", "gst_percent",
+                  "lot_number", "warehouse"]
         widgets = {
+            "lot_number": forms.TextInput(attrs={"class": "input input-sm", "placeholder": _("Lot / batch no. (optional)"), "maxlength": "40"}),
+            "warehouse": forms.Select(attrs={"class": "select select-sm"}),
             "product": forms.Select(attrs={"class": "select", "data-product": "1", "data-quick-kind": "product"}),
             "bag_weight": forms.NumberInput(attrs={"class": "input", "min": "0.001", "step": "0.001", "inputmode": "decimal", "data-cell": "bag_weight"}),
             "bag_count": forms.NumberInput(attrs={"class": "input", "min": "0", "step": "0.001", "inputmode": "decimal", "data-cell": "bag_count"}),
@@ -800,6 +803,21 @@ class PurchaseItemForm(forms.ModelForm):
 
         self.fields["bag_count"].label = _("Qty (paid)")
         self.fields["free_bags"].label = _("Free qty")
+        self.fields["lot_number"].label = _("Lot / batch no.")
+
+        # Godown: only this company's active warehouses; none set up beyond
+        # the default one -> the box is not shown (empty = default warehouse).
+        from core.models import Warehouse
+
+        warehouses = Warehouse.objects.for_company(company).filter(is_active=True).order_by("-is_default", "name")
+        if self.instance.pk and self.instance.warehouse_id:
+            warehouses = warehouses | Warehouse.objects.filter(pk=self.instance.warehouse_id)
+        if warehouses.count() > 1:
+            self.fields["warehouse"].queryset = warehouses
+            self.fields["warehouse"].empty_label = _("Default warehouse")
+            self.fields["warehouse"].label = _("Warehouse")
+        else:
+            del self.fields["warehouse"]
 
         for name in self.fields:
             self.fields[name].required = False
@@ -1480,13 +1498,14 @@ class ProductForm(forms.ModelForm):
     class Meta:
         model = Product
         fields = [
-            "name", "sku", "category", "unit", "rate_unit", "default_pack_size",
+            "name", "sku", "category", "kind", "unit", "rate_unit", "default_pack_size",
             "hsn_code", "gst_percent", "description", "is_active",
         ]
         widgets = {
             "name": forms.TextInput(attrs={"class": "input", "placeholder": _("e.g. Parle-G 100 g, IR-64 rice, OPC cement"), "autofocus": True}),
             "sku": forms.TextInput(attrs={"class": "input", "placeholder": _("Optional code")}),
             "category": forms.Select(attrs={"class": "select"}),
+            "kind": forms.Select(attrs={"class": "select"}),
             "unit": forms.Select(attrs={"class": "select"}),
             "rate_unit": forms.Select(attrs={"class": "select"}),
             "default_pack_size": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0.001"}),
@@ -1498,6 +1517,7 @@ class ProductForm(forms.ModelForm):
             "name": _("Product name"),
             "sku": _("SKU / item code"),
             "category": _("Category"),
+            "kind": _("Product type"),
             "unit": _("Counted in (pack unit)"),
             "rate_unit": _("Priced per (rate unit)"),
             "default_pack_size": _("Rate units in one pack"),
@@ -1507,6 +1527,7 @@ class ProductForm(forms.ModelForm):
             "is_active": _("Active"),
         }
         help_texts = {
+            "kind": _("Trading goods are bought and sold as they are. Raw material, finished goods, by-products and packaging take part in production."),
             "unit": _("What you count when goods come in and go out: bag, box, carton, piece."),
             "rate_unit": _("What the price is quoted per. Same as the pack unit if you sell per box."),
             "default_pack_size": _("50 for a 50 kg bag priced per kg · 24 for a carton of 24 priced per piece · 1 when both units are the same."),
@@ -1535,6 +1556,8 @@ class ProductForm(forms.ModelForm):
         self.fields["unit"].error_messages["required"] = _("Choose the unit you count this product in.")
         self.fields["unit"].empty_label = _("Choose")
         self.fields["rate_unit"].empty_label = _("Same as pack unit")
+        # Quick-create pop-ups post without a type: keep the product's own.
+        self.fields["kind"].required = False
         if not self.instance.pk:
             self.fields["is_active"].initial = True
         self.order_fields(["name", "sku", "category", "new_category"])
@@ -1561,6 +1584,9 @@ class ProductForm(forms.ModelForm):
         if gst < 0 or gst > 100:
             raise forms.ValidationError(_("Enter a GST rate between 0 and 100."))
         return gst
+
+    def clean_kind(self):
+        return self.cleaned_data.get("kind") or self.instance.kind or Product.TRADING
 
     def clean(self):
         cleaned = super().clean()
@@ -1606,32 +1632,216 @@ class ProductForm(forms.ModelForm):
         return product
 
 
+from .models import UnitCategory  # noqa: E402  (kept beside the unit forms that use it)
+
+
 class UnitForm(forms.ModelForm):
+    """
+    A unit and where it sits in its unit category:
+
+        Quintal · qtl · Weight · factor 100   (1 quintal = 100 kg, the base)
+
+    Rules, per company and case-insensitive: no two units share a name or a
+    short form; the factor is more than zero; a measure category has exactly
+    one base unit (factor 1); every pack unit (bag, box) has factor 1.
+    """
+
     class Meta:
         model = Unit
-        fields = ["name", "symbol", "allow_decimal"]
+        fields = ["name", "symbol", "category", "factor", "allow_decimal", "is_active"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "input", "placeholder": _("e.g. Dozen, Roll, Sheet")}),
             "symbol": forms.TextInput(attrs={"class": "input", "placeholder": _("e.g. dz")}),
+            "category": forms.Select(attrs={"class": "select"}),
+            "factor": forms.NumberInput(attrs={"class": "input", "step": "0.000001", "min": "0.000001"}),
         }
         labels = {
             "name": _("Unit name"),
             "symbol": _("Short form"),
+            "category": _("Unit category"),
+            "factor": _("Base units in one of this unit"),
             "allow_decimal": _("Allow decimals (12.345)"),
+            "is_active": _("Active"),
+        }
+        help_texts = {
+            "factor": _("Kg is the base of Weight, so quintal = 100, ton = 1000, gram = 0.001. "
+                        "The base unit itself is 1. Packs (bag, box) are always 1."),
         }
 
     def __init__(self, *args, company=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.company = company or getattr(self.instance, "company", None)
+        categories = UnitCategory.objects.filter(company=self.company, is_active=True)
+        current = getattr(self.instance, "category_id", None)
+        if current:
+            categories = categories | UnitCategory.objects.filter(pk=current)
+        self.fields["category"].queryset = categories.order_by("name")
+        self.fields["category"].empty_label = _("No category (cannot be converted)")
+        self.fields["category"].required = False
+        self.fields["factor"].required = False
+        self.fields["is_active"].required = False
+        if not self.instance.pk:
+            self.fields["is_active"].initial = True
+
+    def _posted(self, name):
+        return self.add_prefix(name) in self.data
 
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError(_("Enter a name."))
         duplicates = Unit.objects.filter(company=self.company, name__iexact=name)
         if self.instance.pk:
             duplicates = duplicates.exclude(pk=self.instance.pk)
         if duplicates.exists():
             raise forms.ValidationError(_("This unit already exists."))
         return name
+
+    def clean_symbol(self):
+        symbol = (self.cleaned_data.get("symbol") or "").strip()
+        if not symbol:
+            raise forms.ValidationError(_("Enter a short form."))
+        duplicates = Unit.objects.filter(company=self.company, symbol__iexact=symbol)
+        if self.instance.pk:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise forms.ValidationError(
+                _("“%(symbol)s” is already the short form of %(unit)s.")
+                % {"symbol": symbol, "unit": duplicates.first().name}
+            )
+        return symbol
+
+    def clean_factor(self):
+        factor = self.cleaned_data.get("factor")
+        if factor is None:
+            return self.instance.factor if self.instance.pk else Decimal("1")
+        if factor <= 0:
+            raise forms.ValidationError(_("The factor must be more than zero."))
+        return factor
+
+    def clean_is_active(self):
+        # The quick "add unit" form has no Active box: a new unit starts on.
+        if not self.instance.pk and not self._posted("is_active"):
+            return True
+        return self.cleaned_data.get("is_active")
+
+    def clean(self):
+        cleaned = super().clean()
+        category = cleaned.get("category")
+        factor = cleaned.get("factor")
+        if category is None or factor is None:
+            return cleaned
+        if category.company_id != getattr(self.company, "pk", None):
+            self.add_error("category", _("Choose one of your unit categories."))
+            return cleaned
+
+        siblings = Unit.objects.filter(category=category)
+        if self.instance.pk:
+            siblings = siblings.exclude(pk=self.instance.pk)
+
+        if category.kind == "pack":
+            if factor != 1:
+                self.add_error("factor", _("Pack units (bag, box, carton) always have factor 1 - "
+                                           "what they hold is the product's pack size."))
+            return cleaned
+
+        base = siblings.filter(factor=1).first()
+        if factor == 1 and base is not None:
+            self.add_error("factor", _(
+                "%(base)s is already the base unit (factor 1) of %(category)s. A category has exactly one "
+                "base unit - give this unit its size in %(base)s instead."
+            ) % {"base": base.name, "category": category.name})
+        elif factor != 1 and base is None:
+            if self.instance.pk and self.instance.category_id == category.id and self.instance.factor == 1:
+                message = _("%(unit)s is the base unit of %(category)s, so its factor must stay 1.")
+            else:
+                message = _("%(category)s has no base unit yet. Add its base unit first (factor 1), "
+                            "then the other units as multiples of it.")
+            self.add_error("factor", message % {"unit": cleaned.get("name") or self.instance.name,
+                                                "category": category.name})
+        return cleaned
+
+    def save(self, commit=True):
+        from .services.units import sync_base_unit
+
+        old_category = None
+        if self.instance.pk:
+            old_category = Unit.objects.filter(pk=self.instance.pk).values_list("category_id", flat=True).first()
+        unit = super().save(commit=False)
+        if self.company is not None:
+            unit.company = self.company
+        if not unit.category_id:
+            unit.factor = Decimal("1")
+        if commit:
+            unit.save()
+            for category_id in {old_category, unit.category_id} - {None}:
+                sync_base_unit(UnitCategory.objects.get(pk=category_id))
+        return unit
+
+
+class UnitCategoryForm(forms.ModelForm):
+    """A unit category: Weight, Volume, Count, Length, Pack, or your own."""
+
+    class Meta:
+        model = UnitCategory
+        fields = ["name", "kind", "description", "is_active"]
+        widgets = {
+            "name": forms.TextInput(attrs={"class": "input", "placeholder": _("e.g. Weight, Volume, Area")}),
+            "kind": forms.Select(attrs={"class": "select"}),
+            "description": forms.TextInput(attrs={"class": "input", "placeholder": _("Optional")}),
+        }
+        labels = {
+            "name": _("Category name"),
+            "kind": _("Type"),
+            "description": _("Description"),
+            "is_active": _("Active"),
+        }
+
+    def __init__(self, *args, company=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.company = company or getattr(self.instance, "company", None)
+        self.fields["is_active"].required = False
+        if not self.instance.pk:
+            self.fields["is_active"].initial = True
+
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError(_("Enter a name."))
+        duplicates = self._meta.model.objects.filter(company=self.company, name__iexact=name)
+        if self.instance.pk:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise forms.ValidationError(_("This unit category already exists."))
+        return name
+
+    def clean_is_active(self):
+        if not self.instance.pk and self.add_prefix("is_active") not in self.data:
+            return True
+        return self.cleaned_data.get("is_active")
+
+    def clean_kind(self):
+        kind = self.cleaned_data.get("kind")
+        if self.instance.pk and kind != self.instance.kind:
+            units = self.instance.units.all()
+            if kind == "pack" and units.exclude(factor=1).exists():
+                raise forms.ValidationError(_("Some units of this category have a factor other than 1, "
+                                              "so it cannot become a pack category."))
+            if kind == "measure" and units.filter(factor=1).count() > 1:
+                raise forms.ValidationError(_("More than one unit here has factor 1; a measure category "
+                                              "has exactly one base unit. Fix the factors first."))
+        return kind
+
+    def save(self, commit=True):
+        category = super().save(commit=False)
+        if self.company is not None:
+            category.company = self.company
+        if commit:
+            category.save()
+            from .services.units import sync_base_unit
+
+            sync_base_unit(category)
+        return category
 
 
 class ProductCategoryForm(forms.ModelForm):

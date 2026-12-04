@@ -12,7 +12,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.models import ProductCategory
+from core.models import Product, ProductCategory
 from core.services.periods import parse_date
 from core.services.stock_report import financial_year_start, stock_report
 from core.services.stock_report_export import build_excel, build_pdf
@@ -36,8 +36,12 @@ def _filters(request):
         category = ProductCategory.objects.for_company(company).filter(pk=int(category_id)).first()
     search = request.GET.get("q", "").strip()
     hide_zero = request.GET.get("hide_zero") in ("1", "on", "true")
+    kind = request.GET.get("kind", "")
+    if kind not in dict(Product.KIND_CHOICES):
+        kind = ""
 
-    report = stock_report(company, date_from, date_to, category=category, search=search, hide_zero=hide_zero)
+    report = stock_report(company, date_from, date_to, category=category, search=search, hide_zero=hide_zero,
+                          kind=kind or None)
 
     applied = []                       # (label, value) for the PDF / Excel header
     if category:
@@ -46,6 +50,8 @@ def _filters(request):
         applied.append(("Search", search))
     if hide_zero:
         applied.append(("Zero stock", "hidden"))
+    if kind:
+        applied.append(("Type", str(dict(Product.KIND_CHOICES)[kind])))
 
     return {
         "company": company,
@@ -57,6 +63,8 @@ def _filters(request):
         "category_id": str(category.pk) if category else "",
         "search": search,
         "hide_zero": hide_zero,
+        "kind": kind,
+        "kinds": Product.KIND_CHOICES,
         "report": report,
         "applied": applied,
     }
@@ -96,7 +104,7 @@ def stock_report_view(request):
         ],
         "export_query": params.urlencode(),
         "excel_query": excel_params.urlencode(),
-        "filtered": bool(ctx["category"] or ctx["search"] or ctx["hide_zero"])
+        "filtered": bool(ctx["category"] or ctx["search"] or ctx["hide_zero"] or ctx["kind"])
                     or (ctx["date_from"], ctx["date_to"]) != (ctx["default_from"], today),
     })
 

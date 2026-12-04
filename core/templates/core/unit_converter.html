@@ -1,0 +1,23 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block nav_kind %}form{% endblock %}
+{% block back_url %}{% url 'units_and_categories' %}{% endblock %}
+{% block content_class %}page-narrow{% endblock %}
+{% block page_title %}{% translate "Unit converter" %}{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <h2 class="list-title">🔁 {% translate "Unit converter" %}</h2>
+  <p class="muted">{% translate "Convert between units of the same category, e.g. quintal to kg or dozen to pieces." %}</p>
+  <form method="GET" class="form-grid" data-no-loading>
+    <div class="field"><label for="qty">{% translate "Quantity" %}</label><input class="input" id="qty" type="number" step="any" name="qty" value="{{ qty }}"></div>
+    <div class="field"><label for="from">{% translate "From" %}</label>
+      <select class="select" id="from" name="from">{% for u in units %}<option value="{{ u.id }}" {% if from_id == u.id|stringformat:'s' %}selected{% endif %}>{{ u.name }} ({{ u.category.name|default:"—" }})</option>{% endfor %}</select></div>
+    <div class="field"><label for="to">{% translate "To" %}</label>
+      <select class="select" id="to" name="to">{% for u in units %}<option value="{{ u.id }}" {% if to_id == u.id|stringformat:'s' %}selected{% endif %}>{{ u.name }} ({{ u.category.name|default:"—" }})</option>{% endfor %}</select></div>
+    <div class="field" style="align-self:end;"><button class="btn btn-primary" type="submit">{% translate "Convert" %}</button></div>
+  </form>
+  {% if result %}<p class="stat-value" style="margin-top:16px;">{{ result.text }}</p>{% endif %}
+  {% if error %}<p class="field-error" style="margin-top:16px;">⛔ {{ error }}</p>{% endif %}
+</div>
+{% endblock %}
