@@ -201,7 +201,7 @@ def batch_detail(request, batch_id):
 
         consumption = (StockConsumption.objects.for_company(batch.company)
                        .filter(source=StockConsumption.SOURCE_PRODUCTION, source_id=batch.id)
-                       .select_related("product", "purchase_item__purchase__mill"))
+                       .select_related("product", "purchase_item__purchase__mill", "purchase_item__warehouse"))
     return render(request, "production/batch_detail.html", {
         "batch": batch, "figures": figures, "error": error, "consumption": consumption,
         "events": batch.events.select_related("user"), "can_manage": can_manage(request),

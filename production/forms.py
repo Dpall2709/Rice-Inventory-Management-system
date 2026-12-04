@@ -88,8 +88,9 @@ class BatchForm(CompanyFormMixin, forms.ModelForm):
 
 
 def _lot_label(lot):
+    extra = "".join(f" · {part}" for part in (lot.lot_number, getattr(lot.warehouse, "name", "")) if part)
     return (f"{lot.product.name} · {lot.purchase.invoice_no} · {lot.purchase.purchase_date:%d %b %Y} · "
-            f"{qty_str(lot.bags_left)} × {qty_str(lot.bag_weight)} {lot.product.rate_unit_label}")
+            f"{qty_str(lot.bags_left)} × {qty_str(lot.bag_weight)} {lot.product.rate_unit_label}{extra}")
 
 
 class BatchInputForm(CompanyFormMixin, forms.ModelForm):

@@ -240,7 +240,7 @@ def stock_lots(company, exclude_sale=None, only_available=True):
     lots = (
         PurchaseItem.objects
         .for_company(company)
-        .select_related("product", "product__unit", "product__rate_unit", "purchase", "purchase__mill")
+        .select_related("product", "product__unit", "product__rate_unit", "purchase", "purchase__mill", "warehouse")
         .order_by("purchase__purchase_date", "purchase__id", "id")
     )
 

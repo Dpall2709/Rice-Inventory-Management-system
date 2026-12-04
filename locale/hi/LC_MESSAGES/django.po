@@ -9149,8 +9149,900 @@ msgstr "गलत यूज़रनेम या पासवर्ड।"
 #~ msgid "Your profit"
 #~ msgstr "आपका मुनाफ़ा"
 
-#~ msgid "Gross profit"
-#~ msgstr "सकल मुनाफ़ा"
-
 #~ msgid "expected on open trucks"
 #~ msgstr "खुले ट्रकों पर अनुमानित"
+
+# --- Units, unit categories, production (added by hand, December 2026) ---
+
+msgid "Product type"
+msgstr "उत्पाद का प्रकार"
+
+msgid "Trading goods are bought and sold as they are. Raw material, finished goods, by-products and packaging take part in production."
+msgstr "ट्रेडिंग माल जैसा है वैसा खरीदा और बेचा जाता है। कच्चा माल, तैयार माल, उप-उत्पाद और पैकेजिंग उत्पादन में काम आते हैं।"
+
+msgid "Unit category"
+msgstr "इकाई श्रेणी"
+
+msgid "Base units in one of this unit"
+msgstr "इस इकाई में मूल इकाइयाँ"
+
+msgid "Kg is the base of Weight, so quintal = 100, ton = 1000, gram = 0.001. The base unit itself is 1. Packs (bag, box) are always 1."
+msgstr "वज़न की मूल इकाई किलो है, इसलिए क्विंटल = 100, टन = 1000, ग्राम = 0.001। मूल इकाई स्वयं 1 है। पैक (बोरी, डिब्बा) हमेशा 1 होते हैं।"
+
+msgid "No category (cannot be converted)"
+msgstr "कोई श्रेणी नहीं (बदली नहीं जा सकती)"
+
+msgid "Enter a name."
+msgstr "नाम लिखें।"
+
+msgid "Enter a short form."
+msgstr "संक्षिप्त रूप लिखें।"
+
+#, python-format
+msgid "“%(symbol)s” is already the short form of %(unit)s."
+msgstr "“%(symbol)s” पहले से %(unit)s का संक्षिप्त रूप है।"
+
+msgid "The factor must be more than zero."
+msgstr "गुणक शून्य से अधिक होना चाहिए।"
+
+msgid "Choose one of your unit categories."
+msgstr "अपनी इकाई श्रेणियों में से एक चुनें।"
+
+msgid "Pack units (bag, box, carton) always have factor 1 - what they hold is the product's pack size."
+msgstr "पैक इकाइयों (बोरी, डिब्बा, कार्टन) का गुणक हमेशा 1 होता है - उनमें कितना आता है यह उत्पाद के पैक साइज़ से तय होता है।"
+
+#, python-format
+msgid "%(base)s is already the base unit (factor 1) of %(category)s. A category has exactly one base unit - give this unit its size in %(base)s instead."
+msgstr "%(base)s पहले से %(category)s की मूल इकाई (गुणक 1) है। एक श्रेणी में केवल एक मूल इकाई होती है - इस इकाई का आकार %(base)s में दें।"
+
+#, python-format
+msgid "%(unit)s is the base unit of %(category)s, so its factor must stay 1."
+msgstr "%(unit)s, %(category)s की मूल इकाई है, इसलिए इसका गुणक 1 ही रहना चाहिए।"
+
+#, python-format
+msgid "%(category)s has no base unit yet. Add its base unit first (factor 1), then the other units as multiples of it."
+msgstr "%(category)s की अभी कोई मूल इकाई नहीं है। पहले मूल इकाई (गुणक 1) जोड़ें, फिर बाकी इकाइयाँ उसके गुणज के रूप में।"
+
+msgid "e.g. Weight, Volume, Area"
+msgstr "जैसे वज़न, आयतन, क्षेत्रफल"
+
+msgid "Optional"
+msgstr "वैकल्पिक"
+
+msgid "This unit category already exists."
+msgstr "यह इकाई श्रेणी पहले से मौजूद है।"
+
+msgid "Some units of this category have a factor other than 1, so it cannot become a pack category."
+msgstr "इस श्रेणी की कुछ इकाइयों का गुणक 1 नहीं है, इसलिए यह पैक श्रेणी नहीं बन सकती।"
+
+msgid "More than one unit here has factor 1; a measure category has exactly one base unit. Fix the factors first."
+msgstr "यहाँ एक से अधिक इकाइयों का गुणक 1 है; माप श्रेणी में केवल एक मूल इकाई होती है। पहले गुणक ठीक करें।"
+
+msgid "Measure (units convert into each other)"
+msgstr "माप (इकाइयाँ एक-दूसरे में बदलती हैं)"
+
+msgid "Packs / containers (content comes from the product's pack size)"
+msgstr "पैक / पात्र (सामग्री उत्पाद के पैक साइज़ से)"
+
+msgid "Trading goods"
+msgstr "ट्रेडिंग माल"
+
+msgid "Raw material"
+msgstr "कच्चा माल"
+
+msgid "Finished good"
+msgstr "तैयार माल"
+
+msgid "By-product"
+msgstr "उप-उत्पाद"
+
+msgid "Packaging material"
+msgstr "पैकेजिंग सामग्री"
+
+msgid "Supplier bill"
+msgstr "सप्लायर बिल"
+
+msgid "Own production"
+msgstr "स्वयं का उत्पादन"
+
+msgid "A unit is missing, so the quantity cannot be converted."
+msgstr "इकाई नहीं है, इसलिए मात्रा बदली नहीं जा सकती।"
+
+msgid "These units belong to different businesses."
+msgstr "ये इकाइयाँ अलग-अलग व्यवसायों की हैं।"
+
+#, python-format
+msgid "“%(unit)s” has no unit category, so it cannot be converted to another unit. Put it in a category in Products → Units & categories."
+msgstr "“%(unit)s” की कोई इकाई श्रेणी नहीं है, इसलिए इसे दूसरी इकाई में नहीं बदला जा सकता। इसे उत्पाद → इकाइयाँ और श्रेणियाँ में किसी श्रेणी में डालें।"
+
+#, python-format
+msgid "Cannot convert %(from)s (%(from_cat)s) to %(to)s (%(to_cat)s): they measure different things."
+msgstr "%(from)s (%(from_cat)s) को %(to)s (%(to_cat)s) में नहीं बदला जा सकता: ये अलग चीज़ें मापती हैं।"
+
+#, python-format
+msgid "%(from)s and %(to)s are both packs; how much each holds depends on the product's pack size."
+msgstr "%(from)s और %(to)s दोनों पैक हैं; इनमें कितना आता है यह उत्पाद के पैक साइज़ पर निर्भर है।"
+
+msgid "Production"
+msgstr "उत्पादन"
+
+msgid "Batches"
+msgstr "बैच"
+
+msgid "Packing"
+msgstr "पैकिंग"
+
+msgid "Recipes"
+msgstr "विधियाँ"
+
+msgid "Warehouses"
+msgstr "गोदाम"
+
+msgid "Production reports"
+msgstr "उत्पादन रिपोर्ट"
+
+msgid "All types"
+msgstr "सभी प्रकार"
+
+msgid "Produced"
+msgstr "उत्पादित"
+
+msgid "Used in production"
+msgstr "उत्पादन में लगा"
+
+msgid "Delete this unit category?"
+msgstr "यह इकाई श्रेणी हटाएँ?"
+
+msgid "Base unit"
+msgstr "मूल इकाई"
+
+msgid "None yet - add a unit with factor 1"
+msgstr "अभी नहीं - गुणक 1 वाली इकाई जोड़ें"
+
+msgid "Factor"
+msgstr "गुणक"
+
+msgid "Conversion"
+msgstr "रूपांतरण"
+
+msgid "base"
+msgstr "मूल"
+
+msgid "content from the product's pack size"
+msgstr "सामग्री उत्पाद के पैक साइज़ से"
+
+msgid "No units in this category yet."
+msgstr "इस श्रेणी में अभी कोई इकाई नहीं है।"
+
+msgid "Unit converter"
+msgstr "इकाई परिवर्तक"
+
+msgid "Convert between units of the same category, e.g. quintal to kg or dozen to pieces."
+msgstr "एक ही श्रेणी की इकाइयों में बदलें, जैसे क्विंटल से किलो या दर्जन से पीस।"
+
+msgid "Convert"
+msgstr "बदलें"
+
+#, python-format
+msgid "Used by %(counter)s product."
+msgid_plural "Used by %(counter)s products."
+msgstr[0] "%(counter)s उत्पाद में उपयोग।"
+msgstr[1] "%(counter)s उत्पादों में उपयोग।"
+
+msgid "Unit categories"
+msgstr "इकाई श्रेणियाँ"
+
+msgid "Units in the same category convert into each other through their factor: Weight has kg as its base (1), so quintal = 100 and ton = 1000. Pack units (bag, box, carton) never convert - what they hold is the product's pack size."
+msgstr "एक ही श्रेणी की इकाइयाँ अपने गुणक से एक-दूसरे में बदलती हैं: वज़न की मूल इकाई किलो (1) है, इसलिए क्विंटल = 100 और टन = 1000। पैक इकाइयाँ (बोरी, डिब्बा, कार्टन) कभी नहीं बदलतीं - उनमें कितना आता है यह उत्पाद का पैक साइज़ है।"
+
+msgid "Units (factor)"
+msgstr "इकाइयाँ (गुणक)"
+
+msgid "Packs"
+msgstr "पैक"
+
+msgid "Measure"
+msgstr "माप"
+
+msgid "No unit categories yet."
+msgstr "अभी कोई इकाई श्रेणी नहीं है।"
+
+msgid "Add a unit category"
+msgstr "इकाई श्रेणी जोड़ें"
+
+msgid "Add unit category"
+msgstr "इकाई श्रेणी जोड़ें"
+
+msgid "Edit the unit to put it in a category, so it can be converted"
+msgstr "इकाई को श्रेणी में डालने के लिए संपादित करें, ताकि उसे बदला जा सके"
+
+msgid "Delete this unit?"
+msgstr "यह इकाई हटाएँ?"
+
+#, python-format
+msgid "%(counter)s unit has no unit category and cannot be converted."
+msgid_plural "%(counter)s units have no unit category and cannot be converted."
+msgstr[0] "%(counter)s इकाई की कोई इकाई श्रेणी नहीं है और वह बदली नहीं जा सकती।"
+msgstr[1] "%(counter)s इकाइयों की कोई इकाई श्रेणी नहीं है और वे बदली नहीं जा सकतीं।"
+
+msgid "Product categories"
+msgstr "उत्पाद श्रेणियाँ"
+
+msgid "You do not have permission for this action. Ask the account owner."
+msgstr "आपको इस काम की अनुमति नहीं है। खाते के मालिक से पूछें।"
+
+#, python-format
+msgid "Unit category “%(name)s” added. Now add its base unit (factor 1)."
+msgstr "इकाई श्रेणी “%(name)s” जोड़ी गई। अब इसकी मूल इकाई (गुणक 1) जोड़ें।"
+
+#, python-format
+msgid "Switch off its %(count)d active unit(s) first."
+msgstr "पहले इसकी %(count)d सक्रिय इकाई(याँ) बंद करें।"
+
+#, python-format
+msgid "Unit category “%(name)s” saved."
+msgstr "इकाई श्रेणी “%(name)s” सहेजी गई।"
+
+msgid "Edit unit category"
+msgstr "इकाई श्रेणी संपादित करें"
+
+#, python-format
+msgid "“%(name)s” still has active units. Delete or switch them off first."
+msgstr "“%(name)s” में अभी सक्रिय इकाइयाँ हैं। पहले उन्हें हटाएँ या बंद करें।"
+
+#, python-format
+msgid "“%(name)s” has units, so it was switched off instead of deleted."
+msgstr "“%(name)s” में इकाइयाँ हैं, इसलिए इसे हटाने के बजाय बंद किया गया।"
+
+#, python-format
+msgid "Unit category “%(name)s” deleted."
+msgstr "इकाई श्रेणी “%(name)s” हटाई गई।"
+
+#, python-format
+msgid "Used by %(count)d active product(s), so it cannot be switched off."
+msgstr "%(count)d सक्रिय उत्पाद(ों) में उपयोग, इसलिए बंद नहीं की जा सकती।"
+
+#, python-format
+msgid "Unit “%(name)s” saved."
+msgstr "इकाई “%(name)s” सहेजी गई।"
+
+msgid "Edit unit"
+msgstr "इकाई संपादित करें"
+
+#, python-format
+msgid "%(unit)s is the base unit of %(category)s. Delete the other units of the category first."
+msgstr "%(unit)s, %(category)s की मूल इकाई है। पहले श्रेणी की बाकी इकाइयाँ हटाएँ।"
+
+#, python-format
+msgid "Unit “%(name)s” deleted."
+msgstr "इकाई “%(name)s” हटाई गई।"
+
+#, python-format
+msgid "“%(name)s” is used by %(count)d active product(s). Change their unit first."
+msgstr "“%(name)s” का %(count)d सक्रिय उत्पाद(ों) में उपयोग है। पहले उनकी इकाई बदलें।"
+
+#, python-format
+msgid "“%(name)s” is used in your records, so it was switched off instead of deleted."
+msgstr "“%(name)s” आपके रिकॉर्ड में उपयोग हुई है, इसलिए हटाने के बजाय बंद की गई।"
+
+msgid "Enter a valid quantity."
+msgstr "सही मात्रा लिखें।"
+
+#, python-format
+msgid "%(name)s is used in production records, so it was deactivated instead of deleted."
+msgstr "%(name)s उत्पादन रिकॉर्ड में उपयोग हुआ है, इसलिए हटाने के बजाय निष्क्रिय किया गया।"
+
+msgid "e.g. stones, dust"
+msgstr "जैसे कंकड़, धूल"
+
+msgid "Recipe"
+msgstr "विधि"
+
+msgid "Warehouse"
+msgstr "गोदाम"
+
+msgid "Share the cost by"
+msgstr "लागत बाँटने का तरीका"
+
+msgid "Allow more output than input (e.g. water added)"
+msgstr "इनपुट से अधिक आउटपुट की अनुमति दें (जैसे पानी मिलाया)"
+
+msgid "Recorded wastage"
+msgstr "दर्ज बर्बादी"
+
+msgid "Wastage unit"
+msgstr "बर्बादी की इकाई"
+
+msgid "Wastage note"
+msgstr "बर्बादी टिप्पणी"
+
+msgid "Any warehouse"
+msgstr "कोई भी गोदाम"
+
+msgid "Material"
+msgstr "सामग्री"
+
+msgid "Lot (empty = oldest first)"
+msgstr "लॉट (खाली = पुराना पहले)"
+
+msgid "Product's rate unit"
+msgstr "उत्पाद की दर इकाई"
+
+msgid "FIFO"
+msgstr "FIFO (पुराना पहले)"
+
+msgid "This lot is a different product."
+msgstr "यह लॉट किसी दूसरे उत्पाद का है।"
+
+msgid "Output"
+msgstr "आउटपुट"
+
+msgid "Main / by-product"
+msgstr "मुख्य / उप-उत्पाद"
+
+msgid "Market value / NRV per rate unit"
+msgstr "बाज़ार मूल्य / NRV प्रति दर इकाई"
+
+msgid "Cost share %"
+msgstr "लागत हिस्सा %"
+
+msgid "Expense"
+msgstr "खर्च"
+
+msgid "e.g. Paddy milling, Wheat to atta"
+msgstr "जैसे धान मिलिंग, गेहूँ से आटा"
+
+msgid "Recipe name"
+msgstr "विधि का नाम"
+
+msgid "Standard batch size"
+msgstr "मानक बैच आकार"
+
+msgid "Batch unit"
+msgstr "बैच इकाई"
+
+msgid "A recipe with this name already exists."
+msgstr "इस नाम की विधि पहले से मौजूद है।"
+
+msgid "Expected yield %"
+msgstr "अपेक्षित उपज %"
+
+msgid "…or quantity per batch"
+msgstr "…या प्रति बैच मात्रा"
+
+msgid "Give an expected yield % or a quantity per batch."
+msgstr "अपेक्षित उपज % या प्रति बैच मात्रा दें।"
+
+msgid "e.g. Main godown, Mill store"
+msgstr "जैसे मुख्य गोदाम, मिल स्टोर"
+
+msgid "Warehouse name"
+msgstr "गोदाम का नाम"
+
+msgid "Code"
+msgstr "कोड"
+
+msgid "Default warehouse"
+msgstr "डिफ़ॉल्ट गोदाम"
+
+msgid "A warehouse with this name already exists."
+msgstr "इस नाम का गोदाम पहले से मौजूद है।"
+
+msgid "The default warehouse cannot be switched off."
+msgstr "डिफ़ॉल्ट गोदाम बंद नहीं किया जा सकता।"
+
+msgid "Production / processing"
+msgstr "उत्पादन / प्रसंस्करण"
+
+msgid "Physical quantity (by weight / volume)"
+msgstr "भौतिक मात्रा (वज़न / आयतन से)"
+
+msgid "Relative sales value"
+msgstr "सापेक्ष बिक्री मूल्य"
+
+msgid "By-products at net realisable value, rest to main products"
+msgstr "उप-उत्पाद शुद्ध वसूली मूल्य पर, बाकी मुख्य उत्पादों पर"
+
+msgid "Fixed percentages"
+msgstr "तय प्रतिशत"
+
+msgid "Main product"
+msgstr "मुख्य उत्पाद"
+
+msgid "Electricity / power"
+msgstr "बिजली"
+
+msgid "Machine / maintenance"
+msgstr "मशीन / रखरखाव"
+
+msgid "Processing charges"
+msgstr "प्रसंस्करण शुल्क"
+
+msgid "Packaging / packing"
+msgstr "पैकेजिंग / पैकिंग"
+
+msgid "Transport"
+msgstr "परिवहन"
+
+msgid "Input quantities and expenses below are for a batch of this size."
+msgstr "नीचे की इनपुट मात्राएँ और खर्च इस आकार के बैच के लिए हैं।"
+
+msgid "Draft"
+msgstr "ड्राफ़्ट"
+
+msgid "In progress"
+msgstr "चालू"
+
+msgid "Completed"
+msgstr "पूर्ण"
+
+msgid "Cancelled"
+msgstr "रद्द"
+
+#, python-format
+msgid "“%(name)s” is not measured in the same unit category as the other outputs, so the cost cannot be shared by quantity. Choose sales value or fixed percentages."
+msgstr "“%(name)s” बाकी आउटपुट की इकाई श्रेणी में नहीं मापा जाता, इसलिए लागत मात्रा से नहीं बाँटी जा सकती। बिक्री मूल्य या तय प्रतिशत चुनें।"
+
+#, python-format
+msgid "Enter the %(what)s per unit of “%(name)s”."
+msgstr "“%(name)s” का प्रति इकाई %(what)s लिखें।"
+
+msgid "The outputs have nothing to share the cost by (all zero)."
+msgstr "आउटपुट में लागत बाँटने का कोई आधार नहीं है (सब शून्य)।"
+
+msgid "Add at least one output."
+msgstr "कम से कम एक आउटपुट जोड़ें।"
+
+msgid "market value"
+msgstr "बाज़ार मूल्य"
+
+#, python-format
+msgid "Enter the cost share % of “%(name)s”."
+msgstr "“%(name)s” का लागत हिस्सा % लिखें।"
+
+#, python-format
+msgid "The fixed percentages add up to %(sum)s%%; they must add up to 100%%."
+msgstr "तय प्रतिशतों का जोड़ %(sum)s%% है; यह 100%% होना चाहिए।"
+
+msgid "Mark at least one output as the main product for the NRV method."
+msgstr "NRV तरीके के लिए कम से कम एक आउटपुट को मुख्य उत्पाद चिह्नित करें।"
+
+msgid "net realisable value"
+msgstr "शुद्ध वसूली मूल्य"
+
+msgid "Unknown allocation method."
+msgstr "अज्ञात आवंटन तरीका।"
+
+#, python-format
+msgid "Wastage: %(error)s"
+msgstr "बर्बादी: %(error)s"
+
+#, python-format
+msgid "%(product)s: the chosen lot is empty."
+msgstr "%(product)s: चुना गया लॉट खाली है।"
+
+#, python-format
+msgid "%(product)s: the chosen lot is %(other)s."
+msgstr "%(product)s: चुना गया लॉट %(other)s का है।"
+
+#, python-format
+msgid "%(product)s: only %(have)s %(unit)s in stock%(where)s, the batch needs %(need)s %(unit)s."
+msgstr "%(product)s: स्टॉक में केवल %(have)s %(unit)s है%(where)s, बैच को %(need)s %(unit)s चाहिए।"
+
+#, python-format
+msgid "in %(warehouse)s"
+msgstr "%(warehouse)s में"
+
+#, python-format
+msgid "%(product)s (pack size %(size)s): only %(left)s in stock, the batch needs %(need)s."
+msgstr "%(product)s (पैक साइज़ %(size)s): स्टॉक में केवल %(left)s, बैच को %(need)s चाहिए।"
+
+msgid "Add at least one input (raw material or bulk stock)."
+msgstr "कम से कम एक इनपुट जोड़ें (कच्चा माल या खुला स्टॉक)।"
+
+#, python-format
+msgid "%(product)s: the quantity must be more than zero."
+msgstr "%(product)s: मात्रा शून्य से अधिक होनी चाहिए।"
+
+msgid "Expenses cannot be negative."
+msgstr "खर्च ऋणात्मक नहीं हो सकता।"
+
+#, python-format
+msgid "%(product)s: the pack size must be more than zero."
+msgstr "%(product)s: पैक साइज़ शून्य से अधिक होना चाहिए।"
+
+#, python-format
+msgid "%(product)s: %(qty)s %(unit)s is not a whole number of %(size)s %(unit)s packs. Change the quantity or the pack size."
+msgstr "%(product)s: %(qty)s %(unit)s, %(size)s %(unit)s के पूरे पैक नहीं बनते। मात्रा या पैक साइज़ बदलें।"
+
+msgid "Only a draft batch can be started."
+msgstr "केवल ड्राफ़्ट बैच शुरू किया जा सकता है।"
+
+#, python-format
+msgid "This batch is %(status)s; only a draft or running batch can be completed."
+msgstr "यह बैच %(status)s है; केवल ड्राफ़्ट या चालू बैच पूर्ण किया जा सकता है।"
+
+#, python-format
+msgid "Outputs (%(out)s %(unit)s) plus wastage (%(waste)s %(unit)s) are more than the input (%(in)s %(unit)s). Check the quantities, or tick “allow more output than input” (e.g. water added in processing)."
+msgstr "आउटपुट (%(out)s %(unit)s) और बर्बादी (%(waste)s %(unit)s) इनपुट (%(in)s %(unit)s) से अधिक हैं। मात्राएँ जाँचें, या “इनपुट से अधिक आउटपुट की अनुमति” चुनें (जैसे प्रसंस्करण में पानी मिलाया)।"
+
+msgid "This batch is already cancelled."
+msgstr "यह बैच पहले से रद्द है।"
+
+msgid "Some output of this batch has already been sold or used in another batch, so it cannot be cancelled. Cancel those sales / batches first."
+msgstr "इस बैच का कुछ आउटपुट बिक चुका है या दूसरे बैच में लग चुका है, इसलिए इसे रद्द नहीं किया जा सकता। पहले वे बिक्री / बैच रद्द करें।"
+
+msgid "Daily production"
+msgstr "दैनिक उत्पादन"
+
+msgid "Monthly production"
+msgstr "मासिक उत्पादन"
+
+msgid "Raw material consumption"
+msgstr "कच्चे माल की खपत"
+
+msgid "Production expenses"
+msgstr "उत्पादन खर्च"
+
+msgid "Batch-wise costing"
+msgstr "बैच-वार लागत"
+
+msgid "Yield & wastage"
+msgstr "उपज और बर्बादी"
+
+msgid "Product-wise profit / loss"
+msgstr "उत्पाद-वार लाभ / हानि"
+
+msgid "Raw material vs finished goods"
+msgstr "कच्चा माल बनाम तैयार माल"
+
+msgid "Input"
+msgstr "इनपुट"
+
+msgid "Yield %"
+msgstr "उपज %"
+
+msgid "Material cost"
+msgstr "सामग्री लागत"
+
+msgid "Expenses"
+msgstr "खर्च"
+
+msgid "Share %"
+msgstr "हिस्सा %"
+
+msgid "Batch"
+msgstr "बैच"
+
+msgid "Outputs"
+msgstr "आउटपुट"
+
+msgid "Its cost / unit"
+msgstr "उसकी लागत / इकाई"
+
+msgid "Loss %"
+msgstr "हानि %"
+
+msgid "Quantity sold"
+msgstr "बेची गई मात्रा"
+
+msgid "Sales (before GST)"
+msgstr "बिक्री (GST से पहले)"
+
+msgid "Cost of goods sold"
+msgstr "बेचे गए माल की लागत"
+
+msgid "Margin %"
+msgstr "मार्जिन %"
+
+msgid "Sales with unknown cost"
+msgstr "अज्ञात लागत वाली बिक्री"
+
+msgid "Cost of goods sold comes from the cost saved with each sale: landed purchase cost, or production cost for goods you made. Old sales without a lot breakup have no known cost and are left out of the profit."
+msgstr "बेचे गए माल की लागत हर बिक्री के साथ सहेजी गई लागत से आती है: खरीद की पहुँच लागत, या स्वयं बनाए माल की उत्पादन लागत। बिना लॉट विवरण वाली पुरानी बिक्री की लागत ज्ञात नहीं, वह लाभ में शामिल नहीं है।"
+
+msgid "Raw material used"
+msgstr "लगा कच्चा माल"
+
+msgid "Raw material cost"
+msgstr "कच्चे माल की लागत"
+
+msgid "Packaging cost"
+msgstr "पैकेजिंग लागत"
+
+msgid "Main products made"
+msgstr "बने मुख्य उत्पाद"
+
+msgid "Main products cost"
+msgstr "मुख्य उत्पादों की लागत"
+
+msgid "By-products made"
+msgstr "बने उप-उत्पाद"
+
+msgid "By-products cost"
+msgstr "उप-उत्पादों की लागत"
+
+msgid "Quantities are in each product's rate unit (kg for a rice mill)."
+msgstr "मात्राएँ हर उत्पाद की दर इकाई में हैं (राइस मिल के लिए किलो)।"
+
+msgid "Cost shared by"
+msgstr "लागत बाँटी गई"
+
+msgid "Start"
+msgstr "शुरू करें"
+
+msgid "Complete the batch now? Stock will be updated."
+msgstr "बैच अभी पूर्ण करें? स्टॉक अपडेट होगा।"
+
+msgid "Complete batch"
+msgstr "बैच पूर्ण करें"
+
+msgid "Reason for cancelling?"
+msgstr "रद्द करने का कारण?"
+
+msgid "Output already sold or used"
+msgstr "आउटपुट बिक चुका या उपयोग हो चुका"
+
+msgid "Cancel batch"
+msgstr "बैच रद्द करें"
+
+msgid "Delete this draft?"
+msgstr "यह ड्राफ़्ट हटाएँ?"
+
+msgid "Total production cost"
+msgstr "कुल उत्पादन लागत"
+
+msgid "material"
+msgstr "सामग्री"
+
+msgid "estimate"
+msgstr "अनुमान"
+
+msgid "Input → output"
+msgstr "इनपुट → आउटपुट"
+
+msgid "yield"
+msgstr "उपज"
+
+msgid "Processing loss"
+msgstr "प्रसंस्करण हानि"
+
+msgid "recorded wastage"
+msgstr "दर्ज बर्बादी"
+
+msgid "Inputs"
+msgstr "इनपुट"
+
+msgid "In rate unit"
+msgstr "दर इकाई में"
+
+msgid "lot"
+msgstr "लॉट"
+
+msgid "Taken from lots"
+msgstr "लॉट से लिया गया"
+
+msgid "No expenses."
+msgstr "कोई खर्च नहीं।"
+
+msgid "Outputs and cost allocation"
+msgstr "आउटपुट और लागत आवंटन"
+
+msgid "Yield %%"
+msgstr "उपज %%"
+
+msgid "Cost share"
+msgstr "लागत हिस्सा"
+
+msgid "Cost / rate unit"
+msgstr "लागत / दर इकाई"
+
+msgid "Cost / pack"
+msgstr "लागत / पैक"
+
+msgid "stock lot"
+msgstr "स्टॉक लॉट"
+
+msgid "Total allocated"
+msgstr "कुल आवंटित"
+
+msgid "Loss and wastage carry no cost - the good output absorbs it. Rounding paise go to the main product."
+msgstr "हानि और बर्बादी पर कोई लागत नहीं - अच्छा आउटपुट उसे वहन करता है। पैसों का पूर्णांकन मुख्य उत्पाद पर जाता है।"
+
+msgid "Cancel reason"
+msgstr "रद्द करने का कारण"
+
+msgid "History"
+msgstr "इतिहास"
+
+msgid "No history yet."
+msgstr "अभी कोई इतिहास नहीं।"
+
+msgid "New packing batch"
+msgstr "नया पैकिंग बैच"
+
+msgid "New production batch"
+msgstr "नया उत्पादन बैच"
+
+msgid "Edit batch"
+msgstr "बैच संपादित करें"
+
+msgid "New batch"
+msgstr "नया बैच"
+
+msgid "Pack bulk stock into packs: the bulk product and the packaging material (bags, labels) go in, the packed product comes out. Cost per pack = bulk cost + packaging + packing expenses."
+msgstr "खुले स्टॉक को पैक में भरें: खुला उत्पाद और पैकेजिंग सामग्री (बोरी, लेबल) अंदर, पैक उत्पाद बाहर। प्रति पैक लागत = खुले माल की लागत + पैकेजिंग + पैकिंग खर्च।"
+
+msgid "What goes in (raw material, taken from stock oldest first), what it cost to run, and what came out. Outputs become stock you can sell."
+msgstr "क्या लगा (कच्चा माल, स्टॉक से पुराना पहले), चलाने में कितना खर्च हुआ, और क्या निकला। आउटपुट बेचने योग्य स्टॉक बनता है।"
+
+msgid "Start from a recipe"
+msgstr "विधि से शुरू करें"
+
+msgid "Input quantity (recipe's batch unit)"
+msgstr "इनपुट मात्रा (विधि की बैच इकाई में)"
+
+msgid "Fill in from recipe"
+msgstr "विधि से भरें"
+
+msgid "Inputs - raw material and packaging used"
+msgstr "इनपुट - लगा कच्चा माल और पैकेजिंग"
+
+msgid "Quantity in any unit of the product's unit category (kg, quintal, ton) or in its packs (bags, with the pack size). Leave the lot empty to take the oldest stock first."
+msgstr "मात्रा उत्पाद की इकाई श्रेणी की किसी भी इकाई में (किलो, क्विंटल, टन) या उसके पैक में (बोरी, पैक साइज़ के साथ)। पुराना स्टॉक पहले लेने के लिए लॉट खाली छोड़ें।"
+
+msgid "Outputs - what was produced"
+msgstr "आउटपुट - क्या बना"
+
+msgid "Main products and by-products. Market value (NRV for by-products) is needed for the sales-value and NRV cost methods; cost share %% for fixed percentages. Pack size = rate units in one pack of the new stock lot."
+msgstr "मुख्य उत्पाद और उप-उत्पाद। बिक्री-मूल्य और NRV तरीकों के लिए बाज़ार मूल्य (उप-उत्पादों के लिए NRV) चाहिए; तय प्रतिशत के लिए लागत हिस्सा %%। पैक साइज़ = नए स्टॉक लॉट के एक पैक में दर इकाइयाँ।"
+
+msgid "Save draft"
+msgstr "ड्राफ़्ट सहेजें"
+
+msgid "Save and complete"
+msgstr "सहेजें और पूर्ण करें"
+
+msgid "Production batches"
+msgstr "उत्पादन बैच"
+
+msgid "Turn raw material into finished goods and by-products, and bulk stock into packs. Completed batches update stock and carry their cost to the outputs."
+msgstr "कच्चे माल से तैयार माल और उप-उत्पाद बनाएँ, और खुले स्टॉक को पैक करें। पूर्ण बैच स्टॉक अपडेट करते हैं और अपनी लागत आउटपुट पर ले जाते हैं।"
+
+msgid "New packing"
+msgstr "नई पैकिंग"
+
+msgid "Batch no, product, recipe"
+msgstr "बैच नं., उत्पाद, विधि"
+
+msgid "No production batches yet"
+msgstr "अभी कोई उत्पादन बैच नहीं"
+
+msgid "Remove"
+msgstr "हटाएँ"
+
+msgid "Add row"
+msgstr "पंक्ति जोड़ें"
+
+msgid "New recipe"
+msgstr "नई विधि"
+
+msgid "Example: paddy milling per 1000 kg of paddy - rice 67%%, broken 10%%, bran 8%%, husk 13%%; labour and electricity per batch."
+msgstr "उदाहरण: प्रति 1000 किलो धान की मिलिंग - चावल 67%%, टुकड़ा 10%%, चोकर 8%%, भूसी 13%%; प्रति बैच मज़दूरी और बिजली।"
+
+msgid "Inputs per batch"
+msgstr "प्रति बैच इनपुट"
+
+msgid "Expected outputs"
+msgstr "अपेक्षित आउटपुट"
+
+msgid "Yield %% is of the total input, in the batch unit."
+msgstr "उपज %% कुल इनपुट का है, बैच इकाई में।"
+
+msgid "Standard expenses per batch"
+msgstr "प्रति बैच मानक खर्च"
+
+msgid "Save recipe"
+msgstr "विधि सहेजें"
+
+msgid "Recipes / processes"
+msgstr "विधियाँ / प्रक्रियाएँ"
+
+msgid "The standard inputs, expected outputs and usual costs of a process. A new batch can start from a recipe, scaled to the quantity you put in."
+msgstr "किसी प्रक्रिया के मानक इनपुट, अपेक्षित आउटपुट और सामान्य खर्च। नया बैच विधि से शुरू हो सकता है, आपकी डाली मात्रा के अनुसार।"
+
+msgid "per"
+msgstr "प्रति"
+
+msgid "Use"
+msgstr "उपयोग करें"
+
+msgid "Delete this recipe?"
+msgstr "यह विधि हटाएँ?"
+
+msgid "In"
+msgstr "अंदर"
+
+msgid "No recipes yet"
+msgstr "अभी कोई विधि नहीं"
+
+msgid "completed batches only"
+msgstr "केवल पूर्ण बैच"
+
+msgid "Finished goods stock"
+msgstr "तैयार माल स्टॉक"
+
+msgid "By-product stock"
+msgstr "उप-उत्पाद स्टॉक"
+
+msgid "Raw material stock"
+msgstr "कच्चे माल का स्टॉक"
+
+msgid "Nothing for this period"
+msgstr "इस अवधि में कुछ नहीं"
+
+msgid "Warehouses / godowns"
+msgstr "गोदाम"
+
+msgid "Where stock lots are kept. A lot without a warehouse is in the default one."
+msgstr "जहाँ स्टॉक लॉट रखे जाते हैं। बिना गोदाम वाला लॉट डिफ़ॉल्ट गोदाम में है।"
+
+msgid "Lots in stock"
+msgstr "स्टॉक में लॉट"
+
+msgid "default"
+msgstr "डिफ़ॉल्ट"
+
+msgid "Add a warehouse"
+msgstr "गोदाम जोड़ें"
+
+msgid "Add warehouse"
+msgstr "गोदाम जोड़ें"
+
+msgid "A completed or cancelled batch cannot be edited."
+msgstr "पूर्ण या रद्द बैच संपादित नहीं किया जा सकता।"
+
+#, python-format
+msgid "Batch %(no)s saved."
+msgstr "बैच %(no)s सहेजा गया।"
+
+#, python-format
+msgid "Batch %(no)s completed: stock updated."
+msgstr "बैच %(no)s पूर्ण: स्टॉक अपडेट हुआ।"
+
+#, python-format
+msgid "Batch %(no)s cancelled."
+msgstr "बैच %(no)s रद्द हुआ।"
+
+msgid "Only a draft can be deleted. Cancel the batch instead."
+msgstr "केवल ड्राफ़्ट हटाया जा सकता है। इसके बजाय बैच रद्द करें।"
+
+#, python-format
+msgid "Draft %(no)s deleted."
+msgstr "ड्राफ़्ट %(no)s हटाया गया।"
+
+#, python-format
+msgid "Recipe “%(name)s” saved."
+msgstr "विधि “%(name)s” सहेजी गई।"
+
+#, python-format
+msgid "“%(name)s” is used by batches, so it was switched off instead of deleted."
+msgstr "“%(name)s” बैचों में उपयोग हुई है, इसलिए हटाने के बजाय बंद की गई।"
+
+#, python-format
+msgid "Recipe “%(name)s” deleted."
+msgstr "विधि “%(name)s” हटाई गई।"
+
+#, python-format
+msgid "Warehouse “%(name)s” added."
+msgstr "गोदाम “%(name)s” जोड़ा गया।"
+
+#, python-format
+msgid "Warehouse “%(name)s” saved."
+msgstr "गोदाम “%(name)s” सहेजा गया।"
+
+msgid "Edit warehouse"
+msgstr "गोदाम संपादित करें"
+
+msgid "Gross profit"
+msgstr "सकल लाभ"

@@ -69,7 +69,7 @@
   </table></div>
   {% if consumption %}
     <p class="muted small" style="margin-top:8px;">{% translate "Taken from lots" %}:
-      {% for c in consumption %}{{ c.product.name }} · {{ c.purchase_item.purchase.invoice_no }} · {{ c.bag_count|qty }} × {{ c.bag_weight|qty }} @ ₹{{ c.cost_per_kg|qty:4 }} = ₹{{ c.cost_amount }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>
+      {% for c in consumption %}{{ c.product.name }} · {{ c.purchase_item.purchase.invoice_no }}{% if c.purchase_item.lot_number %} ({% translate "lot" %} {{ c.purchase_item.lot_number }}){% endif %}{% if c.purchase_item.warehouse %} · {{ c.purchase_item.warehouse.name }}{% endif %} · {{ c.bag_count|qty }} × {{ c.bag_weight|qty }} @ ₹{{ c.cost_per_kg|qty:4 }} = ₹{{ c.cost_amount }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>
   {% endif %}
 </section>
 
