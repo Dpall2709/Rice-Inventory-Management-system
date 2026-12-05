@@ -1,0 +1,25 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block nav_kind %}form{% endblock %}
+{% block back_url %}{% url cancel_url %}{% endblock %}
+{% block content_class %}page-narrow{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="list-header">
+    <div>
+      <h2 class="list-title">{{ title }} · {{ object.name }}</h2>
+      {% if usage %}<p class="muted">{% blocktranslate count counter=usage %}Used by {{ counter }} product.{% plural %}Used by {{ counter }} products.{% endblocktranslate %}</p>{% endif %}
+    </div>
+  </div>
+  <form method="POST" novalidate>
+    {% csrf_token %}
+    {% include "core/partials/form_fields.html" with form=form %}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">💾 {% translate "Save" %}</button>
+      <a href="{% url cancel_url %}" class="btn btn-ghost">{% translate "Cancel" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -14,6 +14,8 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
+from accounts import password_views
+
 urlpatterns = [
     path("admin/", admin.site.urls),
 
@@ -28,16 +30,9 @@ urlpatterns = [
     # POST /i18n/setlang/ switches the language (English / Hindi).
     path("i18n/", include("django.conf.urls.i18n")),
 
-    # Password reset, using Django's own screens with our templates.
-    path(
-        "password-reset/",
-        auth_views.PasswordResetView.as_view(
-            template_name="core/auth/password_reset.html",
-            email_template_name="core/auth/password_reset_email.txt",
-            subject_template_name="core/auth/password_reset_subject.txt",
-        ),
-        name="password_reset",
-    ),
+    # Forgot password: an emailed 6-digit code (accounts/password_views.py).
+    # The link-based screens below stay so links already emailed still work.
+    path("password-reset/", password_views.forgot, name="password_reset"),
     path(
         "password-reset/sent/",
         auth_views.PasswordResetDoneView.as_view(
@@ -59,6 +54,9 @@ urlpatterns = [
         ),
         name="password_reset_complete",
     ),
+
+    # Production / manufacturing: batches, packing, recipes, warehouses, reports.
+    path("production/", include("production.urls")),
 
     path("", include("core.urls")),
 ]

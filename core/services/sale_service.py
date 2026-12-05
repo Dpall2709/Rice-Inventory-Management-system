@@ -12,9 +12,11 @@ Sale money maths and stock, in one place.
 How freight is carried is chosen per sale - see Sale.FREIGHT_CHOICES and
 freight_figures() below.
 
-Stock is tracked per purchase lot (one PurchaseItem = one lot):
+Stock is tracked per purchase lot (one PurchaseItem = one lot; production
+output is a lot too, filed under an internal "production" purchase):
 
-    lot stock = bags bought in that lot - bags sold out of it (SaleLot)
+    lot stock = bags in that lot - bags sold out of it (SaleLot)
+                - bags consumed by production (StockConsumption)
 
 Every bag sold is tied to the lot it came out of. If the user does not pick a
 lot, the oldest stock of that rice and bag size goes first (FIFO), which is
@@ -69,12 +71,13 @@ def suggested_tax_type(company, customer):
     return Sale.CGST_SGST
 
 
-def compute_totals(items, tax_type, freight=0, manual=(None, None, None), round_off=True):
+def compute_totals(items, tax_type, freight=0, manual=(None, None, None), round_off=True, hamali=0):
     """
     Work out every total for one sale. Each SaleItem gets its computed fields
     filled in as a side effect, so the caller can just save them.
 
-    `freight` is freight added to this invoice (scenarios B and C). `manual`
+    `freight` is freight added to this invoice (scenarios B and C), `hamali`
+    the loading hamali billed to the buyer - both after GST. `manual`
     is the hand-typed (cgst, sgst, igst), None where automatic. With
     `round_off` False the total is kept to the paisa.
     """
@@ -98,7 +101,8 @@ def compute_totals(items, tax_type, freight=0, manual=(None, None, None), round_
     cgst, sgst, igst = apply_manual(split_gst(gst_total, tax_type), manual, tax_type)
 
     freight = money(freight)
-    before_round = taxable + cgst + sgst + igst + freight
+    hamali = money(hamali)
+    before_round = taxable + cgst + sgst + igst + freight + hamali
     rounded = before_round.quantize(Decimal("1"), rounding=ROUND_HALF_UP) if round_off else money(before_round)
 
     # One rate across the bill is shown on old screens; mixed rates show 0.
@@ -115,6 +119,7 @@ def compute_totals(items, tax_type, freight=0, manual=(None, None, None), round_
         "igst_amount": money(igst),
         "gst_amount": money(cgst + sgst + igst),
         "freight_on_invoice": freight,
+        "hamali_on_invoice": hamali,
         "round_off": money(rounded - before_round),
         "total_amount": money(rounded),
     }
@@ -210,26 +215,20 @@ def cash_discount(cd_type, rate, party_value, received_kg):
 # --------------------------------------------------------------------------
 
 def _sold_per_lot(company, exclude_sale=None):
-    lots = SaleLot.objects.for_company(company)
-    if exclude_sale is not None and exclude_sale.pk:
-        lots = lots.exclude(sale=exclude_sale)
+    """Packs out of each lot: sold, plus consumed by production (see services/stock_moves.py)."""
+    from core.services.stock_moves import taken_per_lot
 
-    return {
-        row["purchase_item"]: row["bags"] or 0
-        for row in lots.values("purchase_item").annotate(bags=Sum("bag_count"))
-    }
+    return taken_per_lot(company, exclude_sale)
 
 
 def _sold_per_product(company, exclude_sale=None):
-    """Bags sold per (product, bag weight), counting old sales that have no lots."""
-    items = SaleItem.objects.for_company(company)
-    if exclude_sale is not None and exclude_sale.pk:
-        items = items.exclude(sale=exclude_sale)
+    """
+    Packs out per (product, pack size): every sale line (old sales without
+    lots too), plus production consumption.
+    """
+    from core.services.stock_moves import taken_per_product
 
-    return {
-        (row["product"], row["bag_weight"]): row["bags"] or 0
-        for row in items.values("product", "bag_weight").annotate(bags=Sum("bag_count"))
-    }
+    return taken_per_product(company, exclude_sale)
 
 
 def stock_lots(company, exclude_sale=None, only_available=True):
@@ -244,7 +243,7 @@ def stock_lots(company, exclude_sale=None, only_available=True):
     lots = (
         PurchaseItem.objects
         .for_company(company)
-        .select_related("product", "product__unit", "product__rate_unit", "purchase", "purchase__mill")
+        .select_related("product", "product__unit", "product__rate_unit", "purchase", "purchase__mill", "warehouse")
         .order_by("purchase__purchase_date", "purchase__id", "id")
     )
 
@@ -414,14 +413,19 @@ def save_sale(sale, items, company):
         clear_unused_manual(sale)
         manual = manual_values(sale)
         rounding = sale.round_off_enabled
-        totals = compute_totals(items, sale.tax_type, manual=manual, round_off=rounding)
+        from core.services.hamali import apply_sale_hamali
+
+        apply_sale_hamali(sale, items)
+        hamali = sale.hamali_on_invoice
+        totals = compute_totals(items, sale.tax_type, manual=manual, round_off=rounding, hamali=hamali)
         for field, value in totals.items():
             setattr(sale, field, value)
 
         # Freight on the invoice needs the weight, so it is added second.
         on_invoice = freight_figures(sale)["on_invoice"]
         if on_invoice:
-            totals = compute_totals(items, sale.tax_type, freight=on_invoice, manual=manual, round_off=rounding)
+            totals = compute_totals(items, sale.tax_type, freight=on_invoice, manual=manual,
+                                    round_off=rounding, hamali=hamali)
             for field, value in totals.items():
                 setattr(sale, field, value)
 
@@ -573,9 +577,10 @@ def settlement(sale):
     # The party pays the invoice rate on the weight they received.
     ratio = (received / billed) if billed else Decimal("1")
 
-    # Freight on the invoice is not shrunk by a transit shortage, and no CD
-    # is taken on it - only the goods are.
-    goods_total = Decimal(sale.total_amount or 0) - Decimal(sale.freight_on_invoice or 0)
+    # Freight and hamali on the invoice are not shrunk by a transit shortage,
+    # and no CD is taken on them - only the goods are.
+    hamali_billed = money(getattr(sale, "hamali_on_invoice", 0))
+    goods_total = Decimal(sale.total_amount or 0) - Decimal(sale.freight_on_invoice or 0) - hamali_billed
     party_value = money(goods_total * ratio)
     party_taxable = money(Decimal(sale.taxable_amount or 0) * ratio)
 
@@ -601,7 +606,7 @@ def settlement(sale):
     freight = freight_figures(sale, dispatched)
 
     goods_payable = party_value - cd - brokerage_cut - other
-    net_receivable = money(goods_payable + freight["adjustment"])
+    net_receivable = money(goods_payable + freight["adjustment"] + hamali_billed)
 
     return {
         "dispatched_kg": quantity(dispatched),
@@ -616,6 +621,7 @@ def settlement(sale):
         "brokerage_cut": brokerage_cut,
         "other_deductions": other,
         "goods_payable": money(goods_payable),
+        "hamali_billed": hamali_billed,
         "freight_total": freight["total"],
         "freight_paid_by_us": freight["paid_by_us"],
         "freight_paid_by_party": freight["paid_by_party"],
@@ -660,9 +666,12 @@ def sale_profit(sale):
     lots = list(sale.lots.select_related("purchase_item__product", "mill", "purchase_item__purchase"))
     figures = settlement(sale)
 
+    # Hamali billed to the buyer comes back as income; what you paid the
+    # labour is the loading cost below, so billed hamali nets to nothing.
     income = (
         figures["party_taxable"] - figures["cash_discount"]
         - figures["brokerage_cut"] - figures["other_deductions"]
+        + figures["hamali_billed"]
     )
     commission_we_pay = Decimal("0.00") if figures["party_pays_broker"] else figures["commission"]
     loading = money(sale.loading_charge)

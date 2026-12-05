@@ -34,6 +34,13 @@
       <div class="info-value">{{ total_sale_bags|qty }} {{ product.unit_label }}</div>
     </div>
 
+    {% if total_produced_bags or total_consumed_bags %}
+    <div class="info-card">
+      <div class="info-label">{% translate "Produced" %} / {% translate "Used in production" %}</div>
+      <div class="info-value">{{ total_produced_bags|qty }} / {{ total_consumed_bags|qty }} {{ product.unit_label }}</div>
+    </div>
+    {% endif %}
+
     <div class="info-card">
       <div class="info-label">{% translate "Current Stock Qty" %}</div>
       <div class="info-value" style="color:#16a34a;">{{ current_stock_bags|qty }} {{ product.unit_label }}</div>

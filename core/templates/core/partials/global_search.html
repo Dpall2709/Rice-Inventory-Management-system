@@ -1,0 +1,28 @@
+{% load static i18n %}{% if request.user.is_authenticated %}
+{# Global search in the top bar: customers, suppliers, brokers, products, sales and purchases. #}
+{# Press "/" anywhere to jump here. Also loads the searchable dropdowns used on every form.   #}
+<div class="gsearch" role="search">
+  <span class="gsearch-icon" aria-hidden="true">🔍</span>
+  <input class="gsearch-input" type="search" data-live-search="all" data-global-search
+         data-live-search-url="{% url 'search_suggest' %}"
+         placeholder="{% translate 'Search parties, products, bills…' %}"
+         aria-label="{% translate 'Search customers, suppliers, brokers, products, sales and purchases' %}"
+         title="{% translate 'Search (press / to jump here)' %}">
+  <kbd class="gsearch-key" aria-hidden="true">/</kbd>
+</div>
+<script type="application/json" id="live-search-config">{
+  "url": "{% url 'search_suggest' %}",
+  "i18n": {
+    "loading": "{% filter escapejs %}{% translate 'Searching…' %}{% endfilter %}",
+    "noResults": "{% filter escapejs %}{% translate 'No matches for' %}{% endfilter %}",
+    "noMatches": "{% filter escapejs %}{% translate 'No matches' %}{% endfilter %}",
+    "results": "{% filter escapejs %}{% translate 'results' %}{% endfilter %}",
+    "error": "{% filter escapejs %}{% translate 'Could not search right now. Check the connection and try again.' %}{% endfilter %}",
+    "typeToSearch": "{% filter escapejs %}{% translate 'Type to search…' %}{% endfilter %}",
+    "none": "{% filter escapejs %}{% translate '— None —' %}{% endfilter %}",
+    "more": "{% filter escapejs %}{% translate 'more - keep typing to narrow down' %}{% endfilter %}"
+  }
+}</script>
+<script defer src="{% static 'core/live_search.js' %}?v={{ asset_version }}"></script>
+<script defer src="{% static 'core/searchable_select.js' %}?v={{ asset_version }}"></script>
+{% endif %}

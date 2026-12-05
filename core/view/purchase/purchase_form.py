@@ -80,7 +80,7 @@ def next_bill_numbers(company):
     })
 
 
-def split_charges(purchase, form):
+def split_charges(purchase, form, items=None):
     """
     Decide where transport and labour belong.
 
@@ -92,8 +92,18 @@ def split_charges(purchase, form):
                    stays pure rice and the money is recorded as your expense
 
     Either way it counts towards the cost per kg - it is what the rice cost you.
+
+    With a hamali rate on the bill, the labour amount is worked out from the
+    lines (quantity x rate x times) instead of the typed figure.
     """
     data = form.cleaned_data
+
+    if items is not None:
+        from core.services.hamali import apply_purchase_hamali
+
+        worked_out = apply_purchase_hamali(purchase, items)
+        if worked_out is not None:
+            data["labour_amount"] = worked_out
 
     transport = data.get("transport_amount") or 0
     labour = data.get("labour_amount") or 0
@@ -205,7 +215,7 @@ def add_purchase(request):
                     item.purchase = purchase
                     items.append(item)
 
-                split_charges(purchase, form)
+                split_charges(purchase, form, items)
 
                 apply_totals(
                     purchase,
@@ -289,6 +299,51 @@ def add_purchase(request):
     })
 
 
+
+def _save_purchase_edit(request, company, purchase, form, formset, gst_before, taxable_before):
+    """Save an edited bill: lines, charges, totals, GST audit, own expenses, payment."""
+    formset.save()          # applies edits, additions and deletions
+    items = list(purchase.purchaseitem_set.all())
+
+    split_charges(purchase, form, items)
+
+    apply_totals(
+        purchase,
+        items,
+        tax_type=form.cleaned_data["tax_type"],
+        discount=form.cleaned_data.get("discount_amount") or 0,
+        freight=purchase.freight_charge,
+        labour=purchase.labour_charge,
+    )
+
+    for item in items:
+        item.save()
+
+    discount = form.cleaned_data.get("discount_amount") or 0
+    record_adjustment(
+        purchase, gst_before,
+        calculated_gst(items, purchase.tax_type, discount, taxable_override=purchase.manual_taxable),
+        request.user,
+        taxable_before=taxable_before,
+        taxable_calculated=calculated_taxable(items, purchase.tax_type, discount),
+    )
+
+    if not purchase.invoice_no:
+        if not purchase.purchase_ref:
+            purchase.purchase_ref = next_purchase_ref(company, purchase.purchase_date)
+        purchase.invoice_no = purchase.purchase_ref
+    purchase.save()
+
+    save_own_expenses(purchase, form)
+
+    record_payment(
+        purchase,
+        form.cleaned_data.get("amount_paid_now") or 0,
+        form.cleaned_data.get("payment_mode"),
+        company,
+    )
+
+
 @login_required
 @manager_required
 def edit_purchase(request, purchase_id):
@@ -301,55 +356,32 @@ def edit_purchase(request, purchase_id):
         form = PurchaseForm(request.POST, instance=purchase, company=company)
         formset = PurchaseItemFormSet(request.POST, instance=purchase, form_kwargs={"company": company})
 
+        safe = False
         if form.is_valid() and formset.is_valid():
+            from core.services.purchase_sync import check_sold_lines, resync_sale_costs
+
             with transaction.atomic():
-                purchase = form.save(commit=False)
+                # Sales already made from this bill must stay possible: the
+                # check locks the lines and refuses unsafe edits (the whole
+                # save is then skipped and the form shown with the errors).
+                safe = check_sold_lines(purchase, formset)
+                if safe:
+                    purchase = form.save(commit=False)
+                    _save_purchase_edit(request, company, purchase, form, formset, gst_before, taxable_before)
+                    revisions = resync_sale_costs(purchase, request.user)
 
-                formset.save()          # applies edits, additions and deletions
-                items = list(purchase.purchaseitem_set.all())
-
-                split_charges(purchase, form)
-
-                apply_totals(
-                    purchase,
-                    items,
-                    tax_type=form.cleaned_data["tax_type"],
-                    discount=form.cleaned_data.get("discount_amount") or 0,
-                    freight=purchase.freight_charge,
-                    labour=purchase.labour_charge,
-                )
-
-                for item in items:
-                    item.save()
-
-                discount = form.cleaned_data.get("discount_amount") or 0
-                record_adjustment(
-                    purchase, gst_before,
-                    calculated_gst(items, purchase.tax_type, discount, taxable_override=purchase.manual_taxable),
-                    request.user,
-                    taxable_before=taxable_before,
-                    taxable_calculated=calculated_taxable(items, purchase.tax_type, discount),
-                )
-
-                if not purchase.invoice_no:
-                    if not purchase.purchase_ref:
-                        purchase.purchase_ref = next_purchase_ref(company, purchase.purchase_date)
-                    purchase.invoice_no = purchase.purchase_ref
-                purchase.save()
-
-                save_own_expenses(purchase, form)
-
-                record_payment(
-                    purchase,
-                    form.cleaned_data.get("amount_paid_now") or 0,
-                    form.cleaned_data.get("payment_mode"),
-                    company,
-                )
-
+        if safe:
+            if revisions:
+                sales = {r.sale_id for r in revisions}
+                messages.info(request, _(
+                    "Cost updated on %(n)s sale(s) made from this bill. Their prices are unchanged; profit now uses the new cost."
+                ) % {"n": len(sales)})
             messages.success(request, _("Purchase %(ref)s updated.") % {
                 "ref": purchase.purchase_ref or purchase.invoice_no,
             })
             return redirect("purchase_detail", purchase_id=purchase.id)
+        if form.is_bound and not form.errors and any(f.errors for f in formset.forms):
+            messages.error(request, _("Some lines of this bill are already sold - see the errors below."))
     else:
         from core.models import PurchaseExpense
 
@@ -375,5 +407,6 @@ def edit_purchase(request, purchase_id):
         "formset": formset,
         "purchase": purchase,
         "mode": "edit",
+        "line_errors": [e for f in formset.forms for e in f.non_field_errors()],
         "product_tax_json": product_tax_map(company),
     })

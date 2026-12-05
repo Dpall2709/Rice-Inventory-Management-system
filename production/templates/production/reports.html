@@ -1,0 +1,63 @@
+{% extends 'core/base.html' %}
+{% load i18n production_tags %}
+{% block page_title %}{% translate "Production reports" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'production:batch_list' %}">{% translate "Production" %}</a> › <span>{% translate "Reports" %}</span></div>
+    <h1>📊 {{ report.title }}</h1>
+    <p class="muted">{{ date_from|date:"d M Y" }} – {{ date_to|date:"d M Y" }} · {% translate "completed batches only" %}</p>
+  </div>
+  {% if can_export %}
+  <div class="page-actions">
+    <a class="btn btn-outline" href="?{{ query }}&export=pdf" target="_blank" rel="noopener">📄 {% translate "Download PDF" %}</a>
+    <a class="btn btn-outline" href="?{{ query }}&export=xlsx">⬇️ {% translate "Download Excel" %}</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="tabs">
+  {% for key, label in reports.items %}<a class="tab {% if report.key == key %}active{% endif %}" href="?report={{ key }}&from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}">{{ label }}</a>{% endfor %}
+  <a class="tab" href="{% url 'stock_report' %}?kind=finished">{% translate "Finished goods stock" %}</a>
+  <a class="tab" href="{% url 'stock_report' %}?kind=byproduct">{% translate "By-product stock" %}</a>
+  <a class="tab" href="{% url 'stock_report' %}?kind=raw">{% translate "Raw material stock" %}</a>
+</div>
+
+<div class="card register-filters">
+  <form class="filter-bar" method="GET" data-no-loading>
+    <input type="hidden" name="report" value="{{ report.key }}">
+    <div class="filter-grid">
+      <label class="filter-field"><span>{% translate "From" %}</span><input class="input" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}"></label>
+      <label class="filter-field"><span>{% translate "To" %}</span><input class="input" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}"></label>
+      {% if report.key == 'pnl' %}
+      <label class="filter-field"><span>{% translate "Product type" %}</span>
+        <select class="select" name="kind"><option value="">{% translate "All types" %}</option>
+          {% for value, label in kinds %}<option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      {% endif %}
+    </div>
+    <div class="filter-foot"><button class="btn btn-outline btn-sm" type="submit">{% translate "Apply" %}</button></div>
+  </form>
+</div>
+
+<section class="card">
+  {% if report.rows %}
+  <div class="table-wrap">
+    <table class="table table-cards">
+      <thead><tr>{% for field, label, kind in report.columns %}<th {% if kind != 'text' %}class="right"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in report.rows %}
+          <tr>{% for field, label, kind in report.columns %}<td data-label="{{ label }}" {% if kind != 'text' %}class="right"{% endif %}>{% if kind == 'money' %}₹ {% endif %}{% report_cell row field kind %}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+      {% if report.totals %}
+      <tfoot><tr>{% for field, label, kind in report.columns %}<th {% if kind != 'text' %}class="right"{% endif %}>{% report_cell report.totals field kind %}</th>{% endfor %}</tr></tfoot>
+      {% endif %}
+    </table>
+  </div>
+  {% else %}
+    <div class="empty"><div class="empty-icon">📊</div><div class="empty-title">{% translate "Nothing for this period" %}</div></div>
+  {% endif %}
+  {% if report.note %}<p class="muted small" style="margin-top:8px;">{{ report.note }}</p>{% endif %}
+</section>
+{% endblock %}

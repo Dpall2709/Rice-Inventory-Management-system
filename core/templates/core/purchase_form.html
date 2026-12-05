@@ -26,7 +26,7 @@
     </p>
   </div>
   <div class="page-actions">
-    {% if mode == 'add' %}<a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan bill" %}</a>{% endif %}
+    {% if mode == 'add' and BILL_SCAN_ENABLED %}<a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan bill" %}</a>{% endif %}
   </div>
 </div>
 
@@ -34,12 +34,13 @@
   {% include "core/partials/scan_review.html" %}
 {% endif %}
 
-{% if form.non_field_errors or formset.non_form_errors %}
+{% if form.non_field_errors or formset.non_form_errors or line_errors %}
   <div class="banner is-danger">
     <span>⛔</span>
     <div>
       {% for error in form.non_field_errors %}{{ error }}<br>{% endfor %}
       {% for error in formset.non_form_errors %}{{ error }}<br>{% endfor %}
+      {% for error in line_errors %}{{ error }}<br>{% endfor %}
     </div>
   </div>
 {% endif %}
@@ -131,6 +132,7 @@
                 </div>
                 <div class="unit-hint" data-cell="unit_hint"></div>
                 {% for error in item_form.product.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                <div class="lot-meta">{{ item_form.lot_number }}{% if item_form.warehouse %}{{ item_form.warehouse }}{% endif %}</div>
               </td>
               <td data-label="{% translate 'HSN' %}"><span class="muted" data-cell="hsn">—</span></td>
               <td data-label="{% translate 'Pack size' %}">
@@ -184,6 +186,7 @@
             <button type="button" class="btn btn-ghost btn-sm" data-quick-create="product" data-quick-url="{% url 'quick_product' %}" data-quick-target="row" title="{% translate 'New product' %}">➕</button>
           </div>
           <div class="unit-hint" data-cell="unit_hint"></div>
+          <div class="lot-meta">{{ formset.empty_form.lot_number }}{% if formset.empty_form.warehouse %}{{ formset.empty_form.warehouse }}{% endif %}</div>
         </td>
         <td data-label="{% translate 'HSN' %}"><span class="muted" data-cell="hsn">—</span></td>
         <td data-label="{% translate 'Pack size' %}">{{ formset.empty_form.bag_weight }}</td>
@@ -234,6 +237,17 @@
             <small>{% translate "Tick only if it is printed on the supplier's bill. Otherwise it is your own cost." %}</small>
           </span>
         </label>
+      </div>
+
+      <div class="hamali-rule">
+        {% for field in form %}{% if field.name|one_of:"hamali_basis,hamali_rate,hamali_times" %}
+          <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
+          </div>
+        {% endif %}{% endfor %}
+        <p class="hint" data-hamali-hint hidden>{% translate "Labour / hamali below is worked out automatically: quantity × rate × times. Set the rate to 0 to type it yourself." %}</p>
       </div>
 
       <div class="charge-row">
@@ -474,5 +488,6 @@
   })();
 </script>
 <script src="{% static 'core/quick_create.js' %}?v={{ asset_version }}"></script>
+<script src="{% static 'core/hamali.js' %}?v={{ asset_version }}"></script>
 <script src="{% static 'core/purchase_form.js' %}?v={{ asset_version }}"></script>
 {% endblock %}

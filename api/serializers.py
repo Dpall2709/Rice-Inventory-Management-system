@@ -41,7 +41,9 @@ def _own(serializer, model, value, label):
 class UnitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Unit
-        fields = ["id", "name", "symbol", "allow_decimal", "is_active"]
+        fields = ["id", "name", "symbol", "allow_decimal", "category", "factor", "is_active"]
+        # Unit categories and factors are managed on the web (Units & categories).
+        read_only_fields = ["category", "factor"]
 
     def validate_name(self, value):
         value = value.strip()
@@ -78,7 +80,7 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "sku", "category", "category_name", "unit", "unit_label",
             "rate_unit", "rate_unit_label", "default_pack_size", "hsn_code", "gst_percent",
-            "description", "is_active",
+            "description", "kind", "is_active",
         ]
 
     def validate_category(self, value):
@@ -182,9 +184,11 @@ class PurchaseItemSerializer(serializers.ModelSerializer):
         fields = [
             "id", "product", "product_name", "unit", "rate_unit", "pack_size", "quantity", "free_quantity",
             "rate", "gst_percent", "total_units", "taxable_amount", "gst_amount", "line_total",
+            "lot_number", "warehouse",
         ]
         read_only_fields = ["taxable_amount", "gst_amount", "line_total"]
-        extra_kwargs = {"gst_percent": {"required": False}}
+        extra_kwargs = {"gst_percent": {"required": False}, "lot_number": {"required": False},
+                        "warehouse": {"required": False, "allow_null": True}}
 
     def to_representation(self, item):
         data = super().to_representation(item)
@@ -209,7 +213,8 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
             "goods_amount", "discount_amount", "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount",
             "freight_charge", "labour_charge", "round_off", "round_off_enabled", "total_amount",
             "paid_amount", "due_amount", "manual_taxable", "manual_cgst", "manual_sgst", "manual_igst",
-            "gst_adjust_reason", "scheme_note", "scheme_discount", "bonus_value", "notes", "items",
+            "gst_adjust_reason", "scheme_note", "scheme_discount", "bonus_value",
+            "hamali_basis", "hamali_rate", "hamali_times", "notes", "items",
             "amount_paid_now", "payment_mode", "created_at",
         ]
         read_only_fields = [
@@ -229,6 +234,9 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
         for item in real:
             if item["product"].company_id != company.id:
                 raise serializers.ValidationError("Unknown product.")
+            warehouse = item.get("warehouse")
+            if warehouse is not None and warehouse.company_id != company.id:
+                raise serializers.ValidationError("Unknown warehouse.")
             paid = item.get("bag_count") or Decimal("0")
             free = item.get("free_bags") or Decimal("0")
             if item["bag_weight"] <= 0 or paid < 0 or free < 0 or (paid > 0 and item["purchase_price"] <= 0):
@@ -265,6 +273,13 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
                 if "gst_percent" not in line:
                     line["gst_percent"] = line["product"].gst_percent
                 items.append(PurchaseItem(purchase=purchase, **line))
+
+            # Hamali rule given: the labour on the bill is worked out from the lines.
+            from core.services.hamali import apply_purchase_hamali
+
+            worked_out = apply_purchase_hamali(purchase, items)
+            if worked_out is not None:
+                purchase.labour_charge = worked_out
 
             apply_totals(
                 purchase, items, tax_type=purchase.tax_type,
@@ -336,6 +351,7 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
             "transport_rate_per_ton", "transport_paid_by_dealer", "transport_paid_by_customer",
             "transport_charge", "freight_on_invoice", "transport_invoice_no",
             "vehicle_number", "driver_name", "driver_mobile", "transporter_name", "loading_charge",
+            "hamali_basis", "hamali_rate", "hamali_times", "hamali_billed", "hamali_on_invoice",
             "total_quantity", "total_units", "taxable_amount", "cgst_amount", "sgst_amount",
             "igst_amount", "gst_amount", "round_off", "round_off_enabled", "total_amount",
             "cash_discount_type", "cash_discount_percent", "cash_discount_amount",
@@ -346,7 +362,7 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
         read_only_fields = [
             "invoice_no", "customer_name", "customer_gst", "billing_address", "shipping_address",
             "place_of_supply", "transport_charge", "freight_on_invoice", "transport_invoice_no",
-            "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount", "gst_amount", "round_off",
+            "hamali_on_invoice", "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount", "gst_amount", "round_off",
             "total_amount", "cash_discount_amount", "net_receivable", "balance_amount", "created_at",
             "broker_commission",
         ]

@@ -1,4 +1,4 @@
-# Rice Inventory Management System — Full Architecture Guide
+# Lekha Management System — Full Architecture Guide
 
 *Last updated: 27 September 2026. Written for anyone who opens this codebase for the first time.*
 

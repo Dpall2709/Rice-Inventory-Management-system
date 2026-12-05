@@ -252,15 +252,15 @@
         </div>
         <div class="form-grid">
           {% for field in form %}
-            {% if field.name|one_of:"freight_amount,freight_customer_share,freight_advance_recover,transport_rate_per_ton,transport_paid_by_dealer,transport_paid_by_customer,vehicle_number,driver_name,driver_mobile,transporter_name,loading_weight_kg,loading_charge" %}
+            {% if field.name|one_of:"freight_amount,freight_customer_share,freight_advance_recover,transport_rate_per_ton,transport_paid_by_dealer,transport_paid_by_customer,vehicle_number,driver_name,driver_mobile,transporter_name,loading_weight_kg,hamali_basis,hamali_rate,hamali_times,loading_charge,hamali_billed" %}
               <div class="field {% if field.errors %}has-error{% endif %}" data-freight-field="{{ field.name }}">
-                {% if field.name == 'freight_advance_recover' %}
+                {% if field.name == 'freight_advance_recover' or field.name == 'hamali_billed' %}
                   <label class="check-line">{{ field }} {{ field.label }}</label>
                 {% else %}
                   <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                   {{ field }}
                 {% endif %}
-                {% if field.help_text and field.name|one_of:"freight_amount,freight_customer_share,transport_paid_by_customer,freight_advance_recover" %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+                {% if field.help_text and field.name|one_of:"freight_amount,freight_customer_share,transport_paid_by_customer,freight_advance_recover,hamali_rate,loading_charge" %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
                 {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
               </div>
             {% endif %}
@@ -312,6 +312,7 @@
         <dt data-tax-label="sgst">SGST</dt><dd class="num" data-tax-label="sgst">₹ <span data-sum="sgst">0.00</span></dd>
         <dt data-tax-label="igst">IGST</dt><dd class="num" data-tax-label="igst">₹ <span data-sum="igst">0.00</span></dd>
         <dt data-show-freight-invoice>{% translate "Freight (on invoice)" %}</dt><dd class="num" data-show-freight-invoice>+ ₹ <span data-sum="freight_invoice">0.00</span></dd>
+        <dt data-show-hamali-invoice>{% translate "Hamali (on invoice)" %}</dt><dd class="num" data-show-hamali-invoice>+ ₹ <span data-sum="hamali_invoice">0.00</span></dd>
         <dt>{% translate "Round off" %}</dt><dd class="num"><span data-sum="round">0.00</span></dd>
       </dl>
       <label class="check-line" style="margin:6px 0 10px;">{{ form.round_off_enabled }} {{ form.round_off_enabled.label }}</label>
@@ -402,5 +403,6 @@
 
 {% block extra_js %}
 <script src="{% static 'core/quick_create.js' %}?v={{ asset_version }}"></script>
+<script src="{% static 'core/hamali.js' %}?v={{ asset_version }}"></script>
 <script src="{% static 'core/sale_form.js' %}?v={{ asset_version }}"></script>
 {% endblock %}

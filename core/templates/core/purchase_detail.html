@@ -142,6 +142,7 @@
 </div>
 
 {% include "core/partials/gst_audit.html" with adjustments=purchase.tax_adjustments.all %}
+{% include "core/partials/cost_revisions.html" with revisions=cost_revisions %}
 
 <!-- ============ WHAT IT REALLY COST, AND WHAT TO SELL AT ============ -->
 <div class="card">

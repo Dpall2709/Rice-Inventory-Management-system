@@ -1,0 +1,35 @@
+{% load i18n form_tags %}
+{# Audit trail of sale costs updated after a purchase edit (`revisions`: CostRevision rows). #}
+{% if revisions %}
+<div class="card">
+  <div class="list-title" style="margin-bottom:8px;">🔁 {% translate "Sale costs updated from this bill (audit trail)" %}</div>
+  <p class="field-hint">{% translate "Editing a bill re-costs the sales made from it. Sale prices and customer balances are never changed - only the cost and so the profit." %}</p>
+  <div class="table-wrap">
+    <table class="table table-cards">
+      <thead>
+        <tr>
+          <th>{% translate "When" %}</th><th>{% translate "By" %}</th><th>{% translate "Sale" %}</th>
+          <th class="right">{% translate "Qty" %}</th>
+          <th class="right">{% translate "Cost / unit" %}</th>
+          <th class="right">{% translate "Cost" %}</th>
+          <th class="right">{% translate "Change" %}</th><th>{% translate "Reason" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in revisions %}
+        <tr>
+          <td data-label="{% translate 'When' %}">{{ r.created_at|date:"d M Y H:i" }}</td>
+          <td data-label="{% translate 'By' %}">{% if r.user %}{{ r.user.get_full_name|default:r.user.username }}{% else %}—{% endif %}</td>
+          <td data-label="{% translate 'Sale' %}"><a href="{% url 'sale_detail' r.sale_id %}">{{ r.sale.invoice_no }}</a></td>
+          <td data-label="{% translate 'Qty' %}" class="right">{{ r.total_kg|qty }}</td>
+          <td data-label="{% translate 'Cost / unit' %}" class="right small">₹ {{ r.old_cost_per_kg|floatformat:2 }} → ₹ {{ r.new_cost_per_kg|floatformat:2 }}</td>
+          <td data-label="{% translate 'Cost' %}" class="right small">₹ {{ r.old_cost_amount }} → ₹ {{ r.new_cost_amount }}</td>
+          <td data-label="{% translate 'Change' %}" class="right {% if r.difference > 0 %}text-danger{% endif %}">{{ r.difference|floatformat:2 }}</td>
+          <td data-label="{% translate 'Reason' %}">{{ r.reason|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}

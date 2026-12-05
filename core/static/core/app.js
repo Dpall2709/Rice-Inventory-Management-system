@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Rice Billing App - interface behaviour
+   Lekha Management System - interface behaviour
    Plain JavaScript, no framework, no build step.
 
    Handles: light/dark theme, sidebar collapse, mobile drawer, user menu,
@@ -225,14 +225,18 @@
 
   window.formatINR = formatINR;
 
-  document.querySelectorAll(".inr[data-value]").forEach(function (el) {
-    el.textContent = "₹ " + formatINR(el.getAttribute("data-value"));
-  });
+  function formatMoney(scope) {
+    scope.querySelectorAll(".inr[data-value]").forEach(function (el) {
+      el.textContent = "₹ " + formatINR(el.getAttribute("data-value"));
+    });
 
-  // The same, without the sign - for an advance, which is shown as "₹ X adv".
-  document.querySelectorAll(".inr-abs[data-value]").forEach(function (el) {
-    el.textContent = formatINR(Math.abs(Number(el.getAttribute("data-value"))));
-  });
+    // The same, without the sign - for an advance, which is shown as "₹ X adv".
+    scope.querySelectorAll(".inr-abs[data-value]").forEach(function (el) {
+      el.textContent = formatINR(Math.abs(Number(el.getAttribute("data-value"))));
+    });
+  }
+
+  formatMoney(document);
 
   /* --------------------------------------------------- submit button state */
 
@@ -261,9 +265,10 @@
   document.addEventListener("keydown", function (e) {
     if (e.target.matches("input, textarea, select")) return;
 
-    // "/" focuses the first search box on the page.
-    if (e.key === "/") {
-      var search = document.querySelector('[data-filter], input[name="q"]');
+    // "/" focuses the search box in the top bar (or, without one, the
+    // first search box on the page).
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.isContentEditable) {
+      var search = document.querySelector('[data-global-search], [data-filter], input[name="q"]');
       if (search) {
         e.preventDefault();
         search.focus();
@@ -388,17 +393,131 @@
     form.submit();
   }
 
+  // ------------------------------------------------------------------
+  // Filter as you type. The text box of a list filter refreshes the list
+  // 300 ms after the last key: the page is fetched with the new filter and
+  // everything around the box is swapped in, so the box keeps its focus,
+  // cursor and any half-typed text. The address bar follows (replaceState),
+  // so Reload and Back show the same list. If anything goes wrong the form
+  // is simply submitted the old way.
+  // ------------------------------------------------------------------
+  var LIVE_FILTER_DELAY = 300;
+  var canLiveFilter = typeof fetch === "function" && typeof DOMParser === "function" && !!window.history.replaceState;
+
+  function isLiveText(field) {
+    return !!field && field.tagName === "INPUT" && !field.hasAttribute("data-no-live")
+      && (field.type === "search" || field.type === "text" || field.name === "q");
+  }
+
+  function filterUrl(form) {
+    var params = new URLSearchParams();
+    new FormData(form).forEach(function (value, key) {
+      if (key === "page" || typeof value !== "string") return;   // a new filter starts at page 1
+      if (value.trim() !== "") params.append(key, value.trim());
+    });
+    var query = params.toString();
+    return (form.getAttribute("action") || window.location.pathname) + (query ? "?" + query : "");
+  }
+
+  function depthIn(node, top) {
+    var depth = 0;
+    while (node && node !== top) { node = node.parentNode; depth++; }
+    return node === top ? depth : -1;
+  }
+
+  // Replace everything in <main> except `anchor` (the box being typed in)
+  // and the elements that contain it, which are kept as they are.
+  function swapAround(anchor, freshAnchor, main, freshMain) {
+    var live = anchor, fresh = freshAnchor;
+    while (live !== main) {
+      var parent = live.parentNode, freshParent = fresh.parentNode;
+      while (parent.firstChild && parent.firstChild !== live) parent.removeChild(parent.firstChild);
+      while (live.nextSibling) parent.removeChild(live.nextSibling);
+      var before = [], after = [], seen = false;
+      Array.prototype.forEach.call(freshParent.childNodes, function (node) {
+        if (node === fresh) { seen = true; return; }
+        (seen ? after : before).push(node);
+      });
+      before.forEach(function (node) { parent.insertBefore(document.importNode(node, true), live); });
+      after.forEach(function (node) { parent.appendChild(document.importNode(node, true)); });
+      live = parent;
+      fresh = freshParent;
+    }
+  }
+
+  function liveRefresh(form) {
+    var main = document.querySelector("main.content");
+    if (!canLiveFilter || !main || !main.contains(form)) { submitFilter(form); return; }
+
+    if (form._liveRequest) form._liveRequest.abort();
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    form._liveRequest = ctrl;
+    var url = filterUrl(form);
+    form.classList.add("is-refreshing");
+    form.setAttribute("aria-busy", "true");
+
+    fetch(url, { credentials: "same-origin", signal: ctrl ? ctrl.signal : undefined })
+      .then(function (response) {
+        var type = response.headers.get("Content-Type") || "";
+        if (!response.ok || response.redirected || type.indexOf("text/html") === -1) throw new Error("bad response");
+        return response.text();
+      })
+      .then(function (html) {
+        if (form._liveRequest !== ctrl) return;      // a newer refresh is on its way
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        var freshMain = doc.querySelector("main.content");
+        var forms = Array.prototype.slice.call(main.querySelectorAll("form[data-filter-form]"));
+        var freshForm = freshMain && freshMain.querySelectorAll("form[data-filter-form]")[forms.indexOf(form)];
+        if (!freshForm) throw new Error("page changed shape");
+
+        var focused = document.activeElement;
+        var anchor = focused && form.contains(focused) && focused.name ? focused : form;
+        var freshAnchor = anchor === form ? freshForm
+          : freshForm.querySelector('[name="' + (window.CSS && CSS.escape ? CSS.escape(anchor.name) : anchor.name) + '"]');
+        if (!freshAnchor || depthIn(anchor, main) !== depthIn(freshAnchor, freshMain)) throw new Error("page changed shape");
+
+        swapAround(anchor, freshAnchor, main, freshMain);
+        if (doc.title) document.title = doc.title;
+        window.history.replaceState(window.history.state, "", url);
+        formatMoney(main);
+        form._liveRequest = null;
+        form.classList.remove("is-refreshing");
+        form.removeAttribute("aria-busy");
+        document.dispatchEvent(new CustomEvent("list-filter-updated", { detail: { form: form, url: url } }));
+      })
+      .catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        if (form._liveRequest !== ctrl) return;
+        form._liveRequest = null;
+        form.classList.remove("is-refreshing");
+        form.removeAttribute("aria-busy");
+        submitFilter(form);                          // the old, always-working way
+      });
+  }
+
   document.querySelectorAll("form[data-filter-form]").forEach(function (form) {
     form.addEventListener("change", function (e) {
       var field = e.target;
       if (field.tagName === "SELECT" || field.type === "date" || field.type === "month") {
         // a half-typed date fires no change; a cleared one submits "show all"
+        clearTimeout(form._liveTimer);
+        if (form._liveRequest) { form._liveRequest.abort(); form._liveRequest = null; }
         submitFilter(form);
       }
     });
+    form.addEventListener("input", function (e) {
+      if (!isLiveText(e.target)) return;
+      clearTimeout(form._liveTimer);
+      // Drop the answer for the text before this key at once.
+      if (form._liveRequest) { form._liveRequest.abort(); form._liveRequest = null; }
+      form._liveTimer = setTimeout(function () { liveRefresh(form); }, LIVE_FILTER_DELAY);
+    });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      submitFilter(form);
+      clearTimeout(form._liveTimer);
+      // Enter in the search box: refresh in place, keep typing.
+      if (isLiveText(document.activeElement) && form.contains(document.activeElement)) liveRefresh(form);
+      else submitFilter(form);
     });
   });
 

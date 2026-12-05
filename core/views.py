@@ -54,7 +54,21 @@ def delete_product(request, product_id):
             )
             return redirect("product_list")
 
-        product.delete()
+        # Used in production (consumed lots, recipes, batches): keep it, switch it off.
+        from django.db.models import ProtectedError
+
+        try:
+            with transaction.atomic():
+                product.delete()
+        except ProtectedError:
+            product.is_active = False
+            product.save(update_fields=["is_active"])
+            messages.warning(
+                request,
+                _("%(name)s is used in production records, so it was deactivated instead of deleted.")
+                % {"name": product.name},
+            )
+            return redirect("product_list")
         messages.success(request, "🗑 " + _("Product deleted successfully!"))
         return redirect("product_list")
 
@@ -73,12 +87,15 @@ def product_report(request, product_id):
         company=company
     )
 
+    # Supplier purchases only; production output and consumption are shown
+    # separately (an internal production lot is not a purchase).
     total_purchase_bags = (
         PurchaseItem.objects
         .filter(
             product=product,
             purchase__company=company
         )
+        .exclude(purchase__source="production")
         .aggregate(
             s=Sum("bag_count")
         )["s"] or 0
@@ -95,8 +112,19 @@ def product_report(request, product_id):
         )["s"] or 0
     )
 
+    total_produced_bags = (
+        PurchaseItem.objects.filter(product=product, purchase__company=company, purchase__source="production")
+        .aggregate(s=Sum("bag_count"))["s"] or 0
+    )
+    from .models import StockConsumption
+
+    total_consumed_bags = (
+        StockConsumption.objects.for_company(company).filter(product=product)
+        .aggregate(s=Sum("bag_count"))["s"] or 0
+    )
+
     current_stock_bags = (
-        total_purchase_bags - total_sale_bags
+        total_purchase_bags + total_produced_bags - total_sale_bags - total_consumed_bags
     )
 
     purchase_items = (
@@ -109,6 +137,7 @@ def product_report(request, product_id):
             product=product,
             purchase__company=company
         )
+        .exclude(purchase__source="production")
         .order_by(
             "-purchase__purchase_date"
         )
@@ -135,6 +164,8 @@ def product_report(request, product_id):
             "total_purchase_bags": total_purchase_bags,
             "total_sale_bags": total_sale_bags,
             "current_stock_bags": current_stock_bags,
+            "total_produced_bags": total_produced_bags,
+            "total_consumed_bags": total_consumed_bags,
             "purchase_items": purchase_items,
         }
     )

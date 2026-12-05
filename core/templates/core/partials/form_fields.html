@@ -1,0 +1,17 @@
+{% load i18n %}{# Every field of `form` in the app's form-grid look; checkboxes sit beside their label. #}
+{% for error in form.non_field_errors %}<div class="field-error" style="margin-bottom:8px;">⛔ {{ error }}</div>{% endfor %}
+<div class="form-grid">
+  {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+  {% for field in form.visible_fields %}
+    <div class="field {% if field.errors %}has-error{% endif %} {% if field.name == 'notes' or field.name == 'description' %}field-full{% endif %}">
+      {% if field.widget_type == 'checkbox' %}
+        <label style="flex-direction:row; display:flex; gap:8px; align-items:center;">{{ field }} {{ field.label }}</label>
+      {% else %}
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% endif %}</label>
+        {{ field }}
+      {% endif %}
+      {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+      {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+  {% endfor %}
+</div>

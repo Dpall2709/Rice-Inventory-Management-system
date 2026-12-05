@@ -91,6 +91,7 @@ INSTALLED_APPS = [
     'billing',
     'accounts',
     'api',
+    'production',
 ]
 
 MIDDLEWARE = [
@@ -127,6 +128,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.asset_version',
+                'core.context_processors.brand',
                 'accounts.context_processors.business_profile',
             ],
         },
@@ -255,6 +257,10 @@ SUBSCRIPTION_WARN_DAYS = int(os.getenv("SUBSCRIPTION_WARN_DAYS", "7"))
 # Leave the key empty to switch the photo reader off; QR scanning still works.
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 BILL_SCAN_MODEL = os.getenv("BILL_SCAN_MODEL", "claude-opus-5-5")
+# Bill scanning needs the API key above, so it is hidden until switched on:
+# off = no "Scan bill" buttons and /purchase/scan/ goes to the normal
+# purchase form. The scan code is kept; set BILL_SCAN_ENABLED=true to use it.
+BILL_SCAN_ENABLED = env_bool("BILL_SCAN_ENABLED", False)
 
 # Bill photos are uploaded through Django; allow phone-camera sized files.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
@@ -275,12 +281,35 @@ if os.getenv("EMAIL_HOST"):
     EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
     EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
     EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+    # Port 587 = STARTTLS (EMAIL_USE_TLS), port 465 = SSL (EMAIL_USE_SSL).
+    # Django refuses both at once, so SSL wins when it is switched on.
+    EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+    EMAIL_USE_TLS = False if EMAIL_USE_SSL else env_bool("EMAIL_USE_TLS", True)
+    # Seconds before giving up on the mail server, so a slow server shows an
+    # error instead of hanging the "send code" button.
+    EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 else:
     # Development: emails are printed in the terminal instead of being sent.
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@ricebilling.local")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@lekha.local")
+
+# Email codes (sign-up verification, forgot password). Off (the default,
+# for running without an email service): sign-up creates the account at
+# once, and "forgot password" explains how to get it reset instead of
+# sending a code. Logged-in users can always change their password. Turn on
+# once EMAIL_HOST etc. are set up: EMAIL_VERIFICATION_ENABLED=true.
+EMAIL_VERIFICATION_ENABLED = env_bool("EMAIL_VERIFICATION_ENABLED", False)
+
+# The product's name, shown in titles, the login page, e-mails and PDFs.
+APP_NAME = os.getenv("APP_NAME", "Lekha Management System")
+
+# Paid subscriptions. Off (the default) = free-access mode: every company
+# can use every feature; no trial/expiry checks, banners or payment prompts.
+# The billing app, its tables, plans, payments and Razorpay set-up are kept
+# untouched - set SUBSCRIPTIONS_ENABLED=true to turn enforcement back on.
+SUBSCRIPTIONS_ENABLED = env_bool("SUBSCRIPTIONS_ENABLED", False)
+APP_SHORT_NAME = os.getenv("APP_SHORT_NAME", "Lekha")
 
 
 # ---------------------------------------------------------------------------

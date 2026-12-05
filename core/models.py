@@ -11,6 +11,20 @@ from .tenancy import TenantManager
 # Create your models here.
 
 
+# Hamali (loading / unloading labour) is charged on one of these.
+HAMALI_PER_QTY = "qty"          # per rate unit (kg, litre, piece...)
+HAMALI_PER_PACK = "pack"        # per bag / packet / box handled
+HAMALI_PER_QUINTAL = "quintal"  # per 100 rate units
+HAMALI_PER_TON = "ton"          # per 1000 rate units
+HAMALI_BASIS_CHOICES = [
+    (HAMALI_PER_QTY, _("Per kg / unit")),
+    (HAMALI_PER_PACK, _("Per bag / packet")),
+    (HAMALI_PER_QUINTAL, _("Per quintal")),
+    (HAMALI_PER_TON, _("Per ton")),
+]
+HAMALI_TIMES_CHOICES = [(1, _("Once")), (2, _("Twice"))]
+
+
 class Company(models.Model):
     company_name = models.CharField(max_length=200)
     owner_name = models.CharField(max_length=200)
@@ -65,6 +79,19 @@ class Company(models.Model):
         default=0,
         help_text="Loading charge per kg, used to fill the loading charge on a sale.",
     )
+
+    # Automatic hamali (loading / unloading labour). Each side has its own
+    # rule: what it is charged on, the rate, and whether the goods are
+    # handled once or twice (e.g. unloading + stacking). Every bill gets these
+    # as defaults and can change them. See core/services/hamali.py.
+    purchase_hamali_basis = models.CharField(max_length=10, choices=HAMALI_BASIS_CHOICES, default=HAMALI_PER_QTY)
+    purchase_hamali_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    purchase_hamali_times = models.PositiveSmallIntegerField(choices=HAMALI_TIMES_CHOICES, default=1)
+    sale_hamali_basis = models.CharField(max_length=10, choices=HAMALI_BASIS_CHOICES, default=HAMALI_PER_QTY)
+    sale_hamali_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    sale_hamali_times = models.PositiveSmallIntegerField(choices=HAMALI_TIMES_CHOICES, default=1)
+    # Ticked: sale hamali is billed to the buyer on the invoice by default.
+    sale_hamali_billed = models.BooleanField(default=False)
 
     default_margin_percent = models.DecimalField(
         max_digits=5,
@@ -219,10 +246,62 @@ class Customer(models.Model):
             return self.shipping_address.strip()
         return self.full_billing_address
 
+class UnitCategory(models.Model):
+    """
+    A family of units that can be converted into each other: Weight (kg,
+    quintal, ton, gram), Volume (litre, ml), Count (piece, dozen), Length...
+
+    Every unit in a "measure" category has a factor = how many base units one
+    of it holds (quintal 100, ton 1000, gram 0.001 when the base is kg). The
+    base unit has factor 1, and there is exactly one per category.
+
+    A "pack" category (Bag, Box, Carton, Packet) holds containers: each has
+    factor 1, and they do NOT convert into each other - what is inside a bag
+    comes from the product's pack size (50 kg per bag), not from the unit.
+    """
+
+    MEASURE = "measure"
+    PACK = "pack"
+    KIND_CHOICES = [
+        (MEASURE, _("Measure (units convert into each other)")),
+        (PACK, _("Packs / containers (content comes from the product's pack size)")),
+    ]
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="unit_categories")
+    name = models.CharField(max_length=40)
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=MEASURE)
+    # Kept in step with the units by core.services.units.sync_base_unit().
+    base_unit = models.ForeignKey(
+        "Unit", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    description = models.CharField(max_length=200, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "unit categories"
+        constraints = [
+            models.UniqueConstraint(fields=["company", "name"], name="unique_unit_category_per_company"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_pack(self):
+        return self.kind == self.PACK
+
+
 class Unit(models.Model):
     """
     A unit the business counts or prices goods in: Bag, Box, Carton, Kg,
     Litre, or anything else the owner defines. Each company keeps its own list.
+
+    `category` + `factor` make units convertible: 1 quintal = 100 kg because
+    both are in Weight, kg has factor 1 and quintal 100. See
+    core.services.units.convert().
     """
 
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="units")
@@ -230,6 +309,11 @@ class Unit(models.Model):
     symbol = models.CharField(max_length=12, help_text="Short form printed on bills, e.g. kg, pcs, ctn.")
     # Kg and litres can be split (12.345 kg); boxes and pieces usually cannot.
     allow_decimal = models.BooleanField(default=True)
+    category = models.ForeignKey(
+        UnitCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="units",
+    )
+    # How many base units of the category one of this unit is (kg 1, quintal 100).
+    factor = models.DecimalField(max_digits=18, decimal_places=6, default=1)
     is_active = models.BooleanField(default=True)
 
     objects = TenantManager()
@@ -242,6 +326,10 @@ class Unit(models.Model):
 
     def __str__(self):
         return self.symbol or self.name
+
+    @property
+    def is_base(self):
+        return bool(self.category_id) and self.category.base_unit_id == self.pk
 
 
 class ProductCategory(models.Model):
@@ -278,6 +366,19 @@ class Product(models.Model):
     is simply 1.
     """
 
+    TRADING = "trading"
+    RAW = "raw"
+    FINISHED = "finished"
+    BYPRODUCT = "byproduct"
+    PACKAGING = "packaging"
+    KIND_CHOICES = [
+        (TRADING, _("Trading goods")),
+        (RAW, _("Raw material")),
+        (FINISHED, _("Finished good")),
+        (BYPRODUCT, _("By-product")),
+        (PACKAGING, _("Packaging material")),
+    ]
+
     company = models.ForeignKey(
     Company,
     on_delete=models.CASCADE,
@@ -303,6 +404,9 @@ class Product(models.Model):
     hsn_code = models.CharField(max_length=20, blank=True)
     gst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     description = models.TextField(blank=True)
+    # What the product is to the business. Trading goods are bought and sold
+    # as they are; the others take part in production (see the production app).
+    kind = models.CharField(max_length=12, choices=KIND_CHOICES, default=TRADING, db_index=True)
     is_active = models.BooleanField(default=True)
 
     objects = TenantManager()
@@ -318,6 +422,57 @@ class Product(models.Model):
     @property
     def rate_unit_label(self):
         return str(self.rate_unit) if self.rate_unit_id else self.unit_label
+
+class SupplierManager(TenantManager):
+    """Real suppliers only - the internal production supplier is left out."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_internal=False)
+
+
+class SupplierPurchaseManager(TenantManager):
+    """Supplier bills only - production entries are left out (see Purchase.source)."""
+
+    def get_queryset(self):
+        return super().get_queryset().exclude(source="production")
+
+
+class Warehouse(models.Model):
+    """
+    A godown / store where stock lots are kept. Every company has a default
+    one ("Main"); a lot with no warehouse is in the default warehouse.
+    """
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="warehouses")
+    name = models.CharField(max_length=80)
+    code = models.CharField(max_length=20, blank=True)
+    address = models.CharField(max_length=200, blank=True)
+    is_default = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-is_default", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["company", "name"], name="unique_warehouse_name_per_company"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def default_for(cls, company):
+        """The company's default warehouse, created ("Main") when missing."""
+        warehouse = cls.objects.filter(company=company, is_default=True).first()
+        if warehouse is None:
+            warehouse, _created = cls.objects.get_or_create(company=company, name="Main")
+            warehouse.is_default = True
+            warehouse.is_active = True
+            warehouse.save(update_fields=["is_default", "is_active"])
+        return warehouse
+
 
 class Mill(models.Model):
     company = models.ForeignKey(
@@ -340,13 +495,21 @@ class Mill(models.Model):
     # mills disappear from the dropdowns but keep all their records.
     is_active = models.BooleanField(default=True)
 
+    # The hidden "Own production" supplier that production output lots are
+    # filed under (see Purchase.source). Never a real supplier: the default
+    # manager leaves it out of every list, dropdown, ledger and report.
+    is_internal = models.BooleanField(default=False, editable=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
 
-    objects = TenantManager()
+    objects = SupplierManager()
+    # Every row, including the internal production supplier.
+    all_objects = TenantManager()
 
     class Meta:
         ordering = ["mill_name"]
+        base_manager_name = "all_objects"
         # "Mill" is the original rice-trade name; on screen it is a supplier.
         verbose_name = "supplier"
 
@@ -395,12 +558,28 @@ class Purchase(models.Model):
         (IGST, _("IGST (other state)")),
     ]
 
+    # Where the goods came from. A supplier bill is the normal case. A
+    # production entry is internal: the output of a completed production
+    # batch, kept as stock lots so the sales FIFO can sell it. It is never a
+    # supplier purchase - the default manager (`Purchase.objects`) leaves it
+    # out of every list, ledger, payable and report; only stock code reads it
+    # (through PurchaseItem) and the production app (`Purchase.all_objects`).
+    SOURCE_SUPPLIER = "supplier"
+    SOURCE_PRODUCTION = "production"
+    SOURCE_CHOICES = [
+        (SOURCE_SUPPLIER, _("Supplier bill")),
+        (SOURCE_PRODUCTION, _("Own production")),
+    ]
+
     company = models.ForeignKey(
     Company,
     on_delete=models.CASCADE,
     related_name="purchases"
     )
     mill = models.ForeignKey(Mill, on_delete=models.CASCADE)
+    source = models.CharField(
+        max_length=12, choices=SOURCE_CHOICES, default=SOURCE_SUPPLIER, editable=False, db_index=True,
+    )
 
     # The number printed on the MILL'S bill - typed in by the user.
     invoice_no = models.CharField(max_length=50)
@@ -427,6 +606,12 @@ class Purchase(models.Model):
     # separately in PurchaseExpense, because it is not owed to the mill.
     freight_charge = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     labour_charge = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Automatic hamali for this bill. With a rate, the labour amount is
+    # worked out from the lines (see core/services/hamali.py); rate 0 = the
+    # labour amount was typed by hand.
+    hamali_basis = models.CharField(max_length=10, choices=HAMALI_BASIS_CHOICES, default=HAMALI_PER_QTY)
+    hamali_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    hamali_times = models.PositiveSmallIntegerField(choices=HAMALI_TIMES_CHOICES, default=1)
 
     round_off = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     # Off = the total is kept to the paisa, exactly as on the supplier's bill.
@@ -478,10 +663,17 @@ class Purchase(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
 
-    objects = TenantManager()
+    objects = SupplierPurchaseManager()
+    # Supplier bills AND internal production entries.
+    all_objects = TenantManager()
 
     class Meta:
         ordering = ["-purchase_date", "-id"]
+        base_manager_name = "all_objects"
+
+    @property
+    def is_production(self):
+        return self.source == self.SOURCE_PRODUCTION
 
     def __str__(self):
         return f"{self.invoice_no} - {self.mill.mill_name}"
@@ -578,6 +770,14 @@ class PurchaseItem(models.Model):
     taxable_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     gst_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     line_total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    # Every purchase line is a stock lot. Both are optional: the batch / lot
+    # number printed on the goods, and the godown it is kept in (empty = the
+    # company's default warehouse).
+    lot_number = models.CharField(max_length=40, blank=True)
+    warehouse = models.ForeignKey(
+        "Warehouse", on_delete=models.PROTECT, null=True, blank=True, related_name="lots",
+    )
 
     objects = TenantManager()
 
@@ -811,6 +1011,14 @@ class Sale(models.Model):
 
     # Loading / hamali paid at the mill for this truck - your cost.
     loading_charge = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Automatic hamali: loading_charge = quantity x rate x times when a rate
+    # is set (rate 0 = typed by hand). Billed = the buyer pays it: it is
+    # added to the invoice after GST (hamali_on_invoice) and recovered.
+    hamali_basis = models.CharField(max_length=10, choices=HAMALI_BASIS_CHOICES, default=HAMALI_PER_QTY)
+    hamali_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0)
+    hamali_times = models.PositiveSmallIntegerField(choices=HAMALI_TIMES_CHOICES, default=1)
+    hamali_billed = models.BooleanField(default=False)
+    hamali_on_invoice = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
     # The truck's weight from the weighbridge at loading, when it differs
     # from bags x bag weight. Empty = bags x bag weight.
@@ -919,8 +1127,12 @@ class Sale(models.Model):
 
     @property
     def goods_total(self):
-        """The invoice total without the freight added to it."""
-        return (self.total_amount or Decimal("0")) - (self.freight_on_invoice or Decimal("0"))
+        """The invoice total without the freight and hamali added to it."""
+        return (
+            (self.total_amount or Decimal("0"))
+            - (self.freight_on_invoice or Decimal("0"))
+            - (self.hamali_on_invoice or Decimal("0"))
+        )
 
     @property
     def has_transport_invoice(self):
@@ -1267,3 +1479,103 @@ class TaxAdjustment(models.Model):
             )
         )
         return entered - calculated
+
+
+class CostRevision(models.Model):
+    """
+    Audit trail of a sale's cost being brought up to date after the purchase
+    it was sold from was edited (rate, freight, hamali, scheme...). Only the
+    cost side changes - the sale's agreed price is never touched.
+    """
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="cost_revisions")
+    purchase = models.ForeignKey(Purchase, on_delete=models.CASCADE, related_name="cost_revisions")
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="cost_revisions")
+    sale_lot = models.ForeignKey("SaleLot", on_delete=models.SET_NULL, null=True, blank=True, related_name="revisions")
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+
+    total_kg = models.DecimalField(max_digits=14, decimal_places=3, default=0)
+    old_buy_rate = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+    new_buy_rate = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+    old_cost_per_kg = models.DecimalField(max_digits=14, decimal_places=4, default=0)
+    new_cost_per_kg = models.DecimalField(max_digits=14, decimal_places=4, default=0)
+    old_cost_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    new_cost_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    reason = models.CharField(max_length=200, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Cost of {self.sale} revised from {self.purchase}"
+
+    @property
+    def difference(self):
+        return self.new_cost_amount - self.old_cost_amount
+
+
+class InvoiceSequenceChange(models.Model):
+    """Audit trail of the owner setting where a number series continues from."""
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="sequence_changes")
+    key = models.CharField(max_length=40)          # e.g. "MBB-2026"
+    old_next = models.PositiveIntegerField()
+    new_next = models.PositiveIntegerField()
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.key}: next {self.old_next} -> {self.new_next}"
+
+
+class StockConsumption(models.Model):
+    """
+    Stock taken out of a lot for anything other than a sale - today, raw
+    material and packaging used up by a production batch. It is to
+    production what SaleLot is to a sale: it ties the quantity used to the
+    lot it came out of, with a snapshot of that lot's landed cost.
+
+    Every stock figure subtracts these rows (core.services.stock_moves):
+
+        lot stock = packs in the lot - packs sold (SaleLot) - packs consumed (here)
+
+    `source` / `source_id` / `source_line_id` say what used the stock
+    ("production", batch id, batch input id) without core depending on the
+    production app.
+    """
+
+    SOURCE_PRODUCTION = "production"
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="stock_consumptions")
+    purchase_item = models.ForeignKey(PurchaseItem, on_delete=models.PROTECT, related_name="consumptions")
+    # Copied from the lot so stock per (product, pack size) needs no join.
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    bag_weight = models.DecimalField(max_digits=12, decimal_places=3)
+    bag_count = models.DecimalField(max_digits=12, decimal_places=3)       # packs taken out
+    total_kg = models.DecimalField(max_digits=14, decimal_places=3, default=0)   # rate units taken out
+    cost_per_kg = models.DecimalField(max_digits=14, decimal_places=4, default=0)
+    cost_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    date = models.DateField()
+    source = models.CharField(max_length=20, default=SOURCE_PRODUCTION, db_index=True)
+    source_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
+    source_line_id = models.PositiveIntegerField(null=True, blank=True)
+    reference = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.reference}: {self.bag_count:g} from lot {self.purchase_item_id}"

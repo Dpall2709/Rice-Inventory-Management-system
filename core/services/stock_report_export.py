@@ -90,7 +90,11 @@ def build_pdf(company, report, filters):
     story.append(Spacer(1, 8))
 
     # ---------------- the table ----------------
-    head = ["Product", "Category", "Unit", "Opening", "Purchased", "Sold", "Closing", "Avg cost", "Value (Rs)"]
+    prod = report.get("has_production")
+    moves = ["purchased", "produced", "sold", "consumed"] if prod else ["purchased", "sold"]
+    labels = {"purchased": "Purchased", "produced": "Produced", "sold": "Sold", "consumed": "Used in prod."}
+    head = ["Product", "Category", "Unit", "Opening"] + [labels[m] for m in moves] + ["Closing", "Avg cost", "Value (Rs)"]
+    columns = len(head)
     data = [head]
     style = [
         ("BACKGROUND", (0, 0), (-1, 0), INDIGO),
@@ -108,7 +112,7 @@ def build_pdf(company, report, filters):
 
     for group in report["groups"]:
         index = len(data)
-        data.append([Paragraph(f"<b>{escape(group['category'])}</b>", tight)] + [""] * 8)
+        data.append([Paragraph(f"<b>{escape(group['category'])}</b>", tight)] + [""] * (columns - 1))
         style += [("SPAN", (0, index), (-1, index)), ("BACKGROUND", (0, index), (-1, index), GROUP_BAND)]
 
         for number, row in enumerate(group["rows"]):
@@ -118,8 +122,7 @@ def build_pdf(company, report, filters):
                 Paragraph(escape(row["category"] or "-"), tight),
                 unit,
                 qty_str(row["opening"]),
-                qty_str(row["purchased"]),
-                qty_str(row["sold"]),
+                *[qty_str(row[m]) for m in moves],
                 qty_str(row["closing"]),
                 f"{money(row['avg_cost'])}/{row['rate_unit']}" if row["avg_cost"] else "-",
                 money(row["value"]),
@@ -130,7 +133,7 @@ def build_pdf(company, report, filters):
         index = len(data)
         data.append([
             Paragraph(f"<b>Subtotal - {escape(group['category'])}</b>", tight), "", group["unit"] or "",
-            _qty(group["opening"], None), _qty(group["purchased"], None), _qty(group["sold"], None),
+            _qty(group["opening"], None), *[_qty(group[m], None) for m in moves],
             _qty(group["closing"], None), "", money(group["value"]),
         ])
         style += [
@@ -143,7 +146,7 @@ def build_pdf(company, report, filters):
     index = len(data)
     data.append([
         Paragraph("<b>GRAND TOTAL</b>", tight), "", totals["unit"] or "",
-        _qty(totals["opening"], None), _qty(totals["purchased"], None), _qty(totals["sold"], None),
+        _qty(totals["opening"], None), *[_qty(totals[m], None) for m in moves],
         _qty(totals["closing"], None), "", money(totals["value"]),
     ])
     style += [
@@ -153,15 +156,20 @@ def build_pdf(company, report, filters):
         ("SPAN", (0, index), (1, index)),
     ]
 
-    fractions = [0.25, 0.11, 0.06, 0.08, 0.08, 0.08, 0.09, 0.11, 0.14]
+    if prod:
+        fractions = [0.21, 0.09, 0.05, 0.07, 0.07, 0.07, 0.07, 0.07, 0.08, 0.10, 0.12]
+    else:
+        fractions = [0.25, 0.11, 0.06, 0.08, 0.08, 0.08, 0.09, 0.11, 0.14]
     table = Table(data, colWidths=[width * f for f in fractions], repeatRows=1)
     table.setStyle(TableStyle(style))
     story.append(table)
 
     story.append(Spacer(1, 8))
     notes = [
-        "Quantities are in packs (the product's unit); Opening = bought before the start date minus sold "
-        "before it; Closing = Opening + Purchased - Sold.",
+        ("Quantities are in packs (the product's unit); Opening = in before the start date minus out "
+         "before it; Closing = Opening + Purchased + Produced - Sold - Used in production.") if prod else
+        ("Quantities are in packs (the product's unit); Opening = bought before the start date minus sold "
+         "before it; Closing = Opening + Purchased - Sold."),
         "Value = closing quantity x pack size x average landed cost (bill rate + freight, labour and own "
         "expenses, without GST) of the lots still in stock on the end date.",
     ]
@@ -199,8 +207,13 @@ def build_excel(company, report, filters):
     sheet["A3"] = " · ".join(f"{k}: {v}" for k, v in filters) or "All products"
     sheet["A3"].font = Font(size=9, color="64748B")
 
-    headers = ["Product", "Category", "Unit", "Pack size", "Opening", "Purchased", "Sold", "Closing",
-               "Avg cost / rate unit", "Value (Rs)"]
+    prod = report.get("has_production")
+    moves = ["purchased", "produced", "sold", "consumed"] if prod else ["purchased", "sold"]
+    labels = {"purchased": "Purchased", "produced": "Produced", "sold": "Sold", "consumed": "Used in production"}
+    headers = (["Product", "Category", "Unit", "Pack size", "Opening"] + [labels[m] for m in moves]
+               + ["Closing", "Avg cost / rate unit", "Value (Rs)"])
+    width = len(headers)
+    money_columns = (width - 1, width)
     _write_header(sheet, headers, row=5)
     line = 6
     group_fill = PatternFill("solid", fgColor="EEF2FF")
@@ -211,7 +224,7 @@ def build_excel(company, report, filters):
             c = sheet.cell(row=line, column=column, value=value)
             c.border = BOX
             if isinstance(value, Decimal):
-                c.number_format = RUPEES if column in (9, 10) else "0.###"
+                c.number_format = RUPEES if column in money_columns else "0.###"
             if bold:
                 c.font = Font(bold=True)
             if fill:
@@ -221,20 +234,20 @@ def build_excel(company, report, filters):
         line += 1
 
     for group in report["groups"]:
-        put([group["category"]] + [""] * 9, bold=True, fill=group_fill)
+        put([group["category"]] + [""] * (width - 1), bold=True, fill=group_fill)
         for row in group["rows"]:
             put([
                 row["label"], row["category"], row["unit"], row["pack_size"], row["opening"],
-                row["purchased"], row["sold"], row["closing"], row["avg_cost"], row["value"],
+                *[row[m] for m in moves], row["closing"], row["avg_cost"], row["value"],
             ])
         put([f"Subtotal - {group['category']}", "", group["unit"] or "", "", group["opening"],
-             group["purchased"], group["sold"], group["closing"], "", group["value"]], bold=True)
+             *[group[m] for m in moves], group["closing"], "", group["value"]], bold=True)
 
     totals = report["totals"]
-    put(["GRAND TOTAL", "", totals["unit"] or "", "", totals["opening"], totals["purchased"],
-         totals["sold"], totals["closing"], "", totals["value"]], bold=True, fill=TOTAL_FILL)
+    put(["GRAND TOTAL", "", totals["unit"] or "", "", totals["opening"], *[totals[m] for m in moves],
+         totals["closing"], "", totals["value"]], bold=True, fill=TOTAL_FILL)
 
-    _fit_columns(sheet, [38, 18, 8, 10, 12, 12, 12, 12, 16, 16])
+    _fit_columns(sheet, [38, 18, 8, 10] + [12] * (len(moves) + 2) + [16, 16])
     sheet.freeze_panes = "A6"
 
     buffer = BytesIO()

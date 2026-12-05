@@ -281,11 +281,20 @@
     var freightAdj = inBooks ? share - paidByParty : 0;
     var freightCost = inBooks ? freight - share : 0;
 
+    // Hamali - mirrors core/services/hamali.py. With a rate, the loading
+    // charge is quantity x rate x times; billed = also added to the invoice.
+    var loadingInput = form.querySelector("[data-loading]");
+    var loading = window.LekhaHamali
+      ? window.LekhaHamali.sync(form, loadingInput, dispatchedKg, bags)
+      : num(loadingInput);
+    var billedBox = form.querySelector('[data-hamali="billed"]');
+    var hamaliOnInvoice = (billedBox && billedBox.checked) ? Math.round(loading * 100) / 100 : 0;
+
     var goodsBeforeRound = taxable + cgst + sgst + igst;
-    var beforeRound = goodsBeforeRound + freightOnInvoice;
+    var beforeRound = goodsBeforeRound + freightOnInvoice + hamaliOnInvoice;
     var roundBox = form.querySelector("[data-round-off]");
     var total = (!roundBox || roundBox.checked) ? Math.round(beforeRound) : Math.round(beforeRound * 100) / 100;
-    var goodsTotal = total - freightOnInvoice;
+    var goodsTotal = total - freightOnInvoice - hamaliOnInvoice;
     var advance = num(form.querySelector("[data-advance]"));
 
     setAll('[data-total="bags"]', qty(bags));
@@ -300,6 +309,8 @@
     setAll('[data-sum="sgst"]', inr(sgst));
     setAll('[data-sum="igst"]', inr(igst));
     setAll('[data-sum="freight_invoice"]', inr(freightOnInvoice));
+    setAll('[data-sum="hamali_invoice"]', inr(hamaliOnInvoice));
+    form.querySelectorAll("[data-show-hamali-invoice]").forEach(function (el) { el.style.display = hamaliOnInvoice ? "" : "none"; });
     setAll('[data-sum="freight_bill"]', inr(freightBy === "bill" ? share : 0));
     setAll('[data-sum="round"]', money(total - beforeRound));
     setAll('[data-sum="total"]', inr(total));
@@ -363,14 +374,8 @@
     var partyPaysBroker = hasBroker && ((brokerPaidBy && brokerPaidBy.value === "customer") || brokerCollects);
     var brokerageCut = partyPaysBroker ? commission : 0;
     var commissionUs = partyPaysBroker ? 0 : commission;
-    var net = goodsTotal - cd - brokerageCut + freightAdj;
-    // Loading charge = weight x the company's loading rate, until typed by hand.
-    var loadingInput = form.querySelector("[data-loading]");
-    if (loadingInput && !loadingInput.dataset.touched && data.loading_rate) {
-      loadingInput.value = (Math.round(dispatchedKg * data.loading_rate * 100) / 100).toFixed(2);
-    }
-    var loading = num(loadingInput);
-    var income = taxable - cd - brokerageCut;
+    var net = goodsTotal - cd - brokerageCut + freightAdj + hamaliOnInvoice;
+    var income = taxable - cd - brokerageCut + hamaliOnInvoice;
 
     setAll('[data-sum="cd"]', inr(cd));
     setAll('[data-sum="brokerage_cut"]', inr(brokerageCut));

@@ -1,4 +1,4 @@
-# 🌾 Rice Billing App — multi-company billing & ledger SaaS
+# Lekha Management System — multi-company billing, inventory, manufacturing & ledger SaaS
 
 A Django billing and ledger system for rice trading businesses: purchases from mills,
 GST sale invoices, stock, ledgers and payments — sold to many businesses at once on a

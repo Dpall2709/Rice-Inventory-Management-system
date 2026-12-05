@@ -18,6 +18,25 @@ log = logging.getLogger(__name__)
 # Trial and activation
 # ---------------------------------------------------------------------------
 
+def subscriptions_enabled():
+    """
+    The one switch for paid plans (settings.SUBSCRIPTIONS_ENABLED).
+
+    False = free-access mode: nothing is blocked or made read-only because of
+    a trial, expiry or unpaid plan, and no subscription prompts are shown.
+    Subscription rows are still created and kept, so turning the switch back
+    on resumes exactly where each company was.
+    """
+    return bool(getattr(settings, "SUBSCRIPTIONS_ENABLED", False))
+
+
+def access_blocked(company):
+    """True when this company may only read (expired plan, enforcement on)."""
+    if company is None or not subscriptions_enabled():
+        return False
+    return subscription_for(company).mark_expired_if_due().is_expired
+
+
 def start_trial(company, days=None):
     """
     Give a brand new company a free trial.

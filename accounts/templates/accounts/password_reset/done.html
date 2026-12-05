@@ -1,0 +1,15 @@
+{% extends "core/auth/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Password changed" %}{% endblock %}
+{% block extra_head %}{% include "accounts/password_reset/_styles.html" %}
+<meta http-equiv="refresh" content="8;url={% url 'login' %}">{% endblock %}
+
+{% block content %}
+  <div class="done-mark" aria-hidden="true">✓</div>
+  <div class="auth-head" style="text-align:center;">
+    <h1>{% translate "Password changed" %}</h1>
+    <p>{% blocktranslate %}You can now log in as <strong>{{ username }}</strong> with your new password. Other devices were signed out.{% endblocktranslate %}</p>
+  </div>
+  <a class="btn btn-primary btn-block btn-lg" href="{% url 'login' %}">{% translate "Go to login" %}</a>
+  <p class="otp-help" style="text-align:center;margin-top:10px;">{% translate "Taking you to the login page in a few seconds…" %}</p>
+{% endblock %}

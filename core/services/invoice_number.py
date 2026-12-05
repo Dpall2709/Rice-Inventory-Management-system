@@ -17,6 +17,7 @@ receive the same number.
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _t
 
 from core.models import InvoiceSequence
 
@@ -126,3 +127,93 @@ def peek_supplier_bill_no(mill):
         candidate = f"{SUPPLIER_BILL_PREFIX}-{number:03d}"
         if not _taken(mill, candidate):
             return candidate
+
+
+# --------------------------------------------------------------------------
+# Starting a series from a chosen number (e.g. moving from another software)
+# --------------------------------------------------------------------------
+
+MAX_NUMBER = 999999
+
+
+class NumberingError(ValueError):
+    pass
+
+
+def series_for(company):
+    """
+    The company's series, as (code, label, prefix):
+        sale       - its own invoice prefix (MBB-2026-0051)
+        purchase   - PUR
+        transport  - TRN
+    """
+    from django.utils.translation import gettext as _
+
+    return [
+        ("sale", _("Sale invoices"), (company.invoice_prefix or "SAL").strip().upper()),
+        ("purchase", _("Purchase references"), "PUR"),
+        ("transport", _("Transport invoices"), "TRN"),
+    ]
+
+
+def _used_numbers(company, key):
+    """Every number already printed on a document of this series."""
+    from core.models import Purchase, Sale
+
+    start = f"{key}-"
+    values = []
+    values += Sale.objects.for_company(company).filter(invoice_no__startswith=start).values_list("invoice_no", flat=True)
+    values += Sale.objects.for_company(company).filter(transport_invoice_no__startswith=start).values_list("transport_invoice_no", flat=True)
+    values += Purchase.objects.for_company(company).filter(purchase_ref__startswith=start).values_list("purchase_ref", flat=True)
+    numbers = []
+    for value in values:
+        tail = value[len(start):]
+        if tail.isdigit():
+            numbers.append(int(tail))
+    return numbers
+
+
+def highest_used(company, prefix, on_date=None):
+    """The highest number of this series already on a document (0 if none)."""
+    key = _key(company, prefix, on_date or timezone.localdate())
+    return max(_used_numbers(company, key), default=0)
+
+
+@transaction.atomic
+def set_next_number(company, prefix, next_no, user=None, on_date=None):
+    """
+    Make the series continue from `next_no` this year: with 51, the next
+    document gets PREFIX-2026-0051, then 0052... Numbers already given are
+    left alone. The counter row is locked, so a sale being saved at the same
+    moment either gets its number before the change or after it - never a
+    duplicate. Going back to or below a number already used is refused.
+    Returns the InvoiceSequenceChange written.
+    """
+    from core.models import InvoiceSequenceChange
+
+    try:
+        next_no = int(next_no)
+    except (TypeError, ValueError):
+        raise NumberingError(_t("Enter a whole number."))
+    if next_no < 1 or next_no > MAX_NUMBER:
+        raise NumberingError(_t("Enter a number from 1 to %(max)s.") % {"max": MAX_NUMBER})
+
+    on_date = on_date or timezone.localdate()
+    key = _key(company, prefix, on_date)
+    sequence, _created = InvoiceSequence.objects.get_or_create(company=company, key=key)
+    sequence = InvoiceSequence.objects.select_for_update().get(pk=sequence.pk)
+
+    used = max(_used_numbers(company, key), default=0)
+    if next_no <= used:
+        raise NumberingError(
+            _t("%(number)s is already used. The next number must be %(next)s or more.")
+            % {"number": f"{key}-{used:04d}", "next": used + 1}
+        )
+
+    change = InvoiceSequenceChange.objects.create(
+        company=company, key=key, old_next=sequence.last_number + 1, new_next=next_no,
+        user=user if getattr(user, "is_authenticated", False) else None,
+    )
+    sequence.last_number = next_no - 1
+    sequence.save(update_fields=["last_number", "updated_at"])
+    return change

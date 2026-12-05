@@ -40,10 +40,10 @@ class SubscriptionAllowsWrites(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return True
-        from billing.services import subscription_for
+        from billing.services import access_blocked
 
-        subscription = subscription_for(request.company).mark_expired_if_due()
-        return not subscription.is_expired
+        # Free-access mode (SUBSCRIPTIONS_ENABLED off): never blocks.
+        return not access_blocked(request.company)
 
 
 class RoleAllowsChange(permissions.BasePermission):

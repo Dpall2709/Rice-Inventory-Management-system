@@ -45,7 +45,7 @@
 
   <div class="auth-head">
     <h1>{% translate "Create your business account" %}</h1>
-    <p>{% blocktranslate with days=14 %}{{ days }}-day free trial. No card needed.{% endblocktranslate %}</p>
+    <p>{% if SUBSCRIPTIONS_ENABLED %}{% blocktranslate with days=14 %}{{ days }}-day free trial. No card needed.{% endblocktranslate %}{% else %}{% translate "Free for every business - all features included. No card needed." %}{% endif %}</p>
   </div>
 
   {% if form.non_field_errors %}

@@ -274,12 +274,12 @@ def send_signup_code(pending):
             expires_at=now + OTP_TTL,
         )
 
-    subject = _("%(code)s is your Rice Billing verification code") % {"code": code}
+    subject = _("%(code)s is your Lekha verification code") % {"code": code}
     body = _(
         "Hello %(name)s,\n\n"
         "Your verification code is: %(code)s\n\n"
         "It expires in %(minutes)d minutes. If you did not try to sign up, ignore this email.\n\n"
-        "- Rice Billing"
+        "- Lekha Management System"
     ) % {"name": pending.owner_name, "code": code, "minutes": int(OTP_TTL.total_seconds() // 60)}
 
     send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [pending.email], fail_silently=False)
@@ -347,8 +347,13 @@ def signup_conflicts(pending):
     return problems
 
 
+def email_verification_enabled():
+    """settings.EMAIL_VERIFICATION_ENABLED - email codes on or off."""
+    return bool(_setting("EMAIL_VERIFICATION_ENABLED", False))
+
+
 @transaction.atomic
-def complete_signup(pending):
+def complete_signup(pending, email_verified=True):
     """Create Company + User + UserProfile + trial, mark the email verified."""
     from core.services.registration_service import register_company
 
@@ -370,7 +375,7 @@ def complete_signup(pending):
 
     now = timezone.now()
     AccountSecurity.objects.update_or_create(
-        user=user, defaults={"email_verified": True, "email_verified_at": now}
+        user=user, defaults={"email_verified": email_verified, "email_verified_at": now if email_verified else None}
     )
 
     pending.completed_at = now

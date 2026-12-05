@@ -138,8 +138,9 @@ def product_costing(company, product, margin_percent=None):
     """
     from core.models import Purchase
 
+    # Production output lots count too: their cost is the production cost.
     purchases = (
-        Purchase.objects
+        Purchase.all_objects
         .for_company(company)
         .filter(purchaseitem__product=product)
         .distinct()

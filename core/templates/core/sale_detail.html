@@ -159,6 +159,9 @@
       {% if sale.freight_on_invoice %}
         <dt>{% translate "Freight" %}</dt><dd class="num inr" data-value="{{ sale.freight_on_invoice }}">₹ {{ sale.freight_on_invoice }}</dd>
       {% endif %}
+      {% if sale.hamali_on_invoice %}
+        <dt>{% translate "Hamali" %}</dt><dd class="num inr" data-value="{{ sale.hamali_on_invoice }}">₹ {{ sale.hamali_on_invoice }}</dd>
+      {% endif %}
       {% if sale.round_off %}
         <dt>{% translate "Round off" %}</dt><dd class="num">{{ sale.round_off }}</dd>
       {% endif %}
@@ -258,6 +261,7 @@
 </div>
 
 {% include "core/partials/gst_audit.html" with adjustments=sale.tax_adjustments.all %}
+{% include "core/partials/cost_revisions.html" with revisions=sale.cost_revisions.all %}
 
 <!-- ===================== OWNER ONLY ===================== -->
 <div class="card">

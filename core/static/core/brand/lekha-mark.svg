@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Lekha">
+  <defs>
+    <linearGradient id="lk-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#lk-bg)"/>
+  <!-- an open ledger (लेखा = accounts) -->
+  <path d="M12 19c6-2.6 13-2.6 19 .8v29c-6-3.4-13-3.4-19-.8z" fill="#fff" opacity=".95"/>
+  <path d="M52 19c-6-2.6-13-2.6-19 .8v29c6-3.4 13-3.4 19-.8z" fill="#fff" opacity=".78"/>
+  <!-- the L, written in the left page -->
+  <path d="M18 25v15h8" fill="none" stroke="#4f46e5" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- rising ledger lines on the right page -->
+  <path d="M37 39l4-4 3 2.5 4.5-6" fill="none" stroke="#0d9488" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

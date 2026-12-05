@@ -189,3 +189,97 @@ old per-supplier BILL-001 series is no longer used for new bills).
   login; closing the browser, the Lock button or idle time asks for it; 5
   wrong tries log out. Owners manage it at `/account/security/`. Site-wide
   switch: `PIN_LOCK_ENABLED` environment variable (default on).
+
+# Round 3 — Lekha Management System
+
+## 15. Automatic hamali
+* Rule = basis (per kg/unit, per bag/packet, per quintal, per ton) × rate ×
+  times (once / twice). Company defaults: `Company.purchase_hamali_*`,
+  `sale_hamali_*`, `sale_hamali_billed` (business profile). Each purchase /
+  sale stores its own `hamali_basis/rate/times` (sale also `hamali_billed`).
+* One server rule, `core/services/hamali.py`; `static/core/hamali.js` mirrors
+  it for the live totals. **Rate 0 = typed by hand** (old bills unchanged).
+* Purchase: the amount becomes the labour amount — on the supplier's bill
+  (`labour_charge`, raises the bill total) or your own `PurchaseExpense`
+  LABOUR. Measured on packs received (free packs too). Either way it is in
+  the landed cost per kg exactly once.
+* Sale: the amount is `loading_charge` (your cost in profit). Billed to the
+  buyer → also `hamali_on_invoice`, added after GST, no CD on it, part of
+  net receivable; profit-neutral (income + hamali − loading).
+* The old `default_loading_rate_per_kg` was moved into the sale rule by
+  migration 0018 (field kept, no longer shown).
+
+## 16. Purchase edits flow to sales
+`core/services/purchase_sync.py`, called inside the edit transaction:
+* `check_sold_lines` (lines locked with select_for_update): a line that has
+  sales cannot be deleted, change product or pack size, or go below the
+  quantity sold. Deleting a bill with sales is refused.
+* `resync_sale_costs` re-costs every `SaleLot` from the bill
+  (`buy_rate_per_kg`, `cost_per_kg`, `cost_amount`) and writes a
+  `CostRevision` (old/new, user, reason). Also run when a purchase expense
+  is added or removed. **Sale price, qty, GST, totals and customer balance
+  are never touched**; profit is computed from SaleLot so it follows.
+* Shown on the purchase and the sale page ("Sale costs updated…").
+
+## 17. Starting invoice numbers
+`/settings/numbering/` (owner only): set where the current year's SAL
+(company prefix), PUR and TRN series continue from, e.g. 51 →
+`MBB-2026-0051`, `0052`… `invoice_number.set_next_number` locks the counter
+row, refuses a number ≤ the highest already printed in that series, keeps
+the format and 4-digit padding, and logs `InvoiceSequenceChange`.
+
+## 18. Branding
+Product name from `settings.APP_NAME` ("Lekha Management System",
+`APP_SHORT_NAME` "Lekha"; both env-overridable) via the `brand` context
+processor. Logo: `static/core/brand/lekha-mark.svg` (sidebar, login, favicon
+`favicon.svg`), wordmark `lekha-logo.svg`.
+
+## 19. Free-access mode (subscriptions switched off)
+* One switch: `settings.SUBSCRIPTIONS_ENABLED` (env `SUBSCRIPTIONS_ENABLED`,
+  default **false**). Read through `billing.services.subscriptions_enabled()`
+  / `access_blocked(company)`.
+* Off: `SubscriptionMiddleware` sets no subscription and never makes a
+  company read-only; the API write permission never blocks; `/billing/` and
+  checkout go back to the dashboard; the Subscription menu, day badges,
+  expiry/trial banners and "free trial" wording are hidden.
+* Kept as-is: billing app, Plan/Subscription/SubscriptionPayment tables and
+  migrations, Razorpay code, staff "manage companies" screen. New companies
+  still get a trial row, so turning the switch on later resumes normally.
+* Roles, company isolation and the PIN lock are not affected.
+
+## 20. Forgot password with an emailed code
+`/password-reset/` → `/account/password/verify/` → `/account/password/new/`
+→ `/account/password/done/` (`accounts/password_views.py`, rules in
+`accounts/password_reset.py`).
+* 6-digit code from `secrets`, stored only as an HMAC (`EmailOTP`, purpose
+  `password_reset`, bound to the user), valid **5 minutes**, single use;
+  a new request closes older codes. 5 wrong tries kill it; 60 s resend
+  cooldown, 5 codes/email/hour, per-IP caps on sending and checking.
+* Unknown emails get the same screens, messages and cooldown, and no mail.
+* A right code gives a 10-minute session grant for that email's logins only;
+  the password is set with Django's `SetPasswordForm` (validators + hashing).
+  All open codes are then closed, other sessions are signed out (password
+  hash changes) and a "password changed" notice is emailed.
+* Links already emailed by the old link-based reset still work.
+* E-mail: set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
+  `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`/`EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`
+  (see `.env.example`). Without `EMAIL_HOST` mail is only printed in the
+  terminal. Check delivery with `python manage.py send_test_email you@x.in`.
+
+## 21. Features that need paid API keys are hidden
+* Bill scanning (Anthropic API key): `BILL_SCAN_ENABLED` (env, default
+  false). Off = no "Scan bill" buttons (dashboard, purchase list, purchase
+  form, login page pitch) and `/purchase/scan/` redirects to the normal
+  purchase form. Code kept; set `BILL_SCAN_ENABLED=true` + `ANTHROPIC_API_KEY`.
+* Razorpay payments: only reachable when `SUBSCRIPTIONS_ENABLED=true` (§19).
+
+## 22. Running without an email service
+`EMAIL_VERIFICATION_ENABLED` (env, default **false**):
+* Off: sign-up creates the account immediately (no code; the user's
+  `AccountSecurity.email_verified` stays false); `/password-reset/` explains
+  that the administrator resets passwords (Django admin or
+  `python manage.py changepassword <username>`); the code screens redirect
+  there. Logged-in users change their own password at
+  `/account/password/change/` (current password required).
+* On: the emailed-code sign-up (§ accounts) and forgot password (§20).
+  Needs the SMTP settings; check with `send_test_email`.

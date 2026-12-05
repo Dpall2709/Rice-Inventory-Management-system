@@ -232,7 +232,8 @@ class BusinessProfileForm(forms.ModelForm):
             "logo",
             "bank_account_name", "bank_account_no", "bank_ifsc", "bank_name",
             "bank_branch", "upi_id",
-            "invoice_prefix", "invoice_terms", "default_margin_percent", "default_loading_rate_per_kg",
+            "invoice_prefix", "invoice_terms", "default_margin_percent",
+            "purchase_hamali_basis", "purchase_hamali_rate", "purchase_hamali_times", "sale_hamali_basis", "sale_hamali_rate", "sale_hamali_times", "sale_hamali_billed",
             "industry", "default_freight_mode", "numbering_year", "default_round_off",
         ]
         labels = {
@@ -255,7 +256,13 @@ class BusinessProfileForm(forms.ModelForm):
             "invoice_prefix": _("Invoice number prefix"),
             "invoice_terms": _("Terms printed on invoice"),
             "default_margin_percent": _("Default margin %"),
-            "default_loading_rate_per_kg": _("Loading charge per kg (₹)"),
+            "purchase_hamali_basis": _("Purchase hamali charged"),
+            "purchase_hamali_rate": _("Purchase hamali rate (₹)"),
+            "purchase_hamali_times": _("Purchase goods handled"),
+            "sale_hamali_basis": _("Sale hamali charged"),
+            "sale_hamali_rate": _("Sale hamali rate (₹)"),
+            "sale_hamali_times": _("Sale goods handled"),
+            "sale_hamali_billed": _("Charge sale hamali to the buyer on the invoice"),
             "industry": _("Type of business"),
             "default_freight_mode": _("Usual freight arrangement"),
             "numbering_year": _("Invoice numbers restart every"),
@@ -269,7 +276,9 @@ class BusinessProfileForm(forms.ModelForm):
             "invoice_prefix": _("2-6 capital letters or digits, e.g. SRT gives SRT-2026-0001."),
             "invoice_terms": _("For example: Goods once sold will not be taken back."),
             "default_margin_percent": _("Used to suggest a selling price from your cost."),
-            "default_loading_rate_per_kg": _("e.g. 0.10 - each truck's loading charge is filled as weight × this rate."),
+            "purchase_hamali_rate": _("e.g. 3 per bag or 0.10 per kg. Each purchase's labour is worked out as quantity × rate × times. 0 = type it on each bill."),
+            "sale_hamali_rate": _("Each sale's loading charge is worked out as quantity × rate × times. 0 = type it on each sale."),
+            "sale_hamali_billed": _("Off: hamali is your cost. On: it is added to the invoice and the buyer pays it. Can be changed on each sale."),
             "industry": _("Only used to suggest starting categories. Every feature works for every business."),
             "default_freight_mode": _("New sales start with this; it can be changed on each sale."),
             "numbering_year": _("Sales: PREFIX-2026-0001; purchases: PUR-2026-0001. The financial year runs April to March and is named by the year it starts."),
@@ -293,7 +302,8 @@ class BusinessProfileForm(forms.ModelForm):
             "invoice_prefix": forms.TextInput(attrs={"maxlength": "6", "style": "text-transform:uppercase"}),
             "invoice_terms": forms.Textarea(attrs={"rows": 3}),
             "default_margin_percent": forms.NumberInput(attrs={"step": "0.5", "min": "0", "max": "100", "inputmode": "decimal"}),
-            "default_loading_rate_per_kg": forms.NumberInput(attrs={"step": "0.01", "min": "0", "inputmode": "decimal"}),
+            "purchase_hamali_rate": forms.NumberInput(attrs={"step": "0.001", "min": "0", "inputmode": "decimal"}),
+            "sale_hamali_rate": forms.NumberInput(attrs={"step": "0.001", "min": "0", "inputmode": "decimal"}),
         }
 
     def __init__(self, *args, read_only=False, **kwargs):
@@ -311,7 +321,8 @@ class BusinessProfileForm(forms.ModelForm):
                 "Only needed when you change the account number."
             )
 
-        self.fields["default_loading_rate_per_kg"].required = False
+        for name in ("purchase_hamali_basis", "purchase_hamali_rate", "purchase_hamali_times", "sale_hamali_basis", "sale_hamali_rate", "sale_hamali_times", "sale_hamali_billed"):
+            self.fields[name].required = False
 
         from core.models import Sale
 
@@ -414,13 +425,42 @@ class BusinessProfileForm(forms.ModelForm):
             raise forms.ValidationError(_("Use 2 to 6 capital letters or digits."))
         return prefix
 
-    def clean_default_loading_rate_per_kg(self):
-        rate = self.cleaned_data.get("default_loading_rate_per_kg")
+    def _hamali_value(self, name):
+        """A hamali setting, or what the company already had when it is not posted."""
+        if name not in self.data:
+            return getattr(self.instance, name)
+        return self.cleaned_data.get(name)
+
+    def clean_purchase_hamali_basis(self):
+        return self._hamali_value("purchase_hamali_basis") or "qty"
+
+    def clean_sale_hamali_basis(self):
+        return self._hamali_value("sale_hamali_basis") or "qty"
+
+    def clean_purchase_hamali_times(self):
+        return self._hamali_value("purchase_hamali_times") or 1
+
+    def clean_sale_hamali_times(self):
+        return self._hamali_value("sale_hamali_times") or 1
+
+    def clean_sale_hamali_billed(self):
+        if "sale_hamali_rate" not in self.data:
+            return self.instance.sale_hamali_billed
+        return bool(self.cleaned_data.get("sale_hamali_billed"))
+
+    def _clean_hamali_rate(self, name):
+        rate = self._hamali_value(name)
         if rate is None:
             return Decimal("0")
-        if rate < 0 or rate > 100:
-            raise forms.ValidationError(_("Enter a rate per kg between 0 and 100."))
+        if rate < 0 or rate > 100000:
+            raise forms.ValidationError(_("Enter a rate between 0 and 1,00,000."))
         return rate
+
+    def clean_purchase_hamali_rate(self):
+        return self._clean_hamali_rate("purchase_hamali_rate")
+
+    def clean_sale_hamali_rate(self):
+        return self._clean_hamali_rate("sale_hamali_rate")
 
     def clean_default_margin_percent(self):
         margin = self.cleaned_data.get("default_margin_percent")

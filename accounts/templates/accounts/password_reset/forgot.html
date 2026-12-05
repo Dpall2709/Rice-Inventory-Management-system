@@ -1,0 +1,30 @@
+{% extends "core/auth/auth_base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Forgot password" %}{% endblock %}
+{% block extra_head %}{% include "accounts/password_reset/_styles.html" %}{% endblock %}
+
+{% block content %}
+  {% include "accounts/password_reset/_steps.html" with step=1 %}
+  <div class="auth-head">
+    <h1>{% translate "Forgot your password?" %}</h1>
+    <p>{% translate "Enter the email address you registered with. We will email you a 6-digit code to set a new password." %}</p>
+  </div>
+
+  {% for error in form.non_field_errors %}<div class="auth-msg is-error" role="alert"><span>⛔</span><div>{{ error }}</div></div>{% endfor %}
+
+  <form method="post" class="auth-form" novalidate>
+    {% csrf_token %}
+    <div class="field{% if form.email.errors %} has-error{% endif %}">
+      <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+      <input class="input" type="email" name="email" id="{{ form.email.id_for_label }}" value="{{ form.email.value|default:'' }}"
+             placeholder="name@example.com" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required autofocus>
+      {% for error in form.email.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary btn-block btn-lg">{% translate "Send verification code" %}</button>
+  </form>
+
+  <div class="auth-alt">
+    {% translate "Remembered it?" %}
+    <a href="{% url 'login' %}">{% translate "Back to login" %} →</a>
+  </div>
+{% endblock %}

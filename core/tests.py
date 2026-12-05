@@ -14,7 +14,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -113,6 +113,7 @@ class TenantIsolationTests(TestCase):
         self.assertEqual(Product.objects.for_company(self.company_a).count(), 0)
 
 
+@override_settings(SUBSCRIPTIONS_ENABLED=True)
 class SubscriptionTests(TestCase):
     """Trial, expiry, read-only mode and renewal."""
 
@@ -1834,7 +1835,8 @@ class DashboardTests(TestCase):
         response = self.client.get(reverse("dashboard"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Add a supplier")
-        self.assertContains(response, "/purchase/scan/")
+        # Bill scanning needs an API key, so it is hidden until switched on.
+        self.assertNotContains(response, "/purchase/scan/")
         self.assertNotContains(response, "Do this today")
 
     def test_numbers_for_a_purchase_sale_and_payments(self):

@@ -1,0 +1,38 @@
+{% extends 'core/base.html' %}
+{% load i18n form_tags %}
+{% block page_title %}{% translate "Recipes" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'production:batch_list' %}">{% translate "Production" %}</a> › <span>{% translate "Recipes" %}</span></div>
+    <h1>📋 {% translate "Recipes / processes" %}</h1>
+    <p class="muted">{% translate "The standard inputs, expected outputs and usual costs of a process. A new batch can start from a recipe, scaled to the quantity you put in." %}</p>
+  </div>
+  {% if can_manage %}<div class="page-actions"><a class="btn btn-primary" href="{% url 'production:recipe_create' %}">➕ {% translate "New recipe" %}</a></div>{% endif %}
+</div>
+
+{% for r in recipes %}
+<section class="card {% if not r.is_active %}muted{% endif %}">
+  <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+    <div><b>{{ r.name }}</b> {% if not r.is_active %}<span class="badge badge-muted">{% translate "off" %}</span>{% endif %}
+      <div class="row-sub">{{ r.get_batch_type_display }} · {% translate "per" %} {{ r.batch_size|qty }} {{ r.batch_unit|default:"" }} · {{ r.get_allocation_method_display }}</div></div>
+    <div style="display:flex; gap:4px; flex-wrap:wrap;">
+      <a class="btn btn-outline btn-sm" href="{% url 'production:batch_create' %}?recipe={{ r.id }}">▶️ {% translate "Use" %}</a>
+      {% if can_manage %}
+        <a class="btn btn-ghost btn-sm" href="{% url 'production:recipe_edit' r.id %}">✏️ {% translate "Edit" %}</a>
+        <form method="POST" action="{% url 'production:recipe_delete' r.id %}" onsubmit="return confirm('{% translate "Delete this recipe?" %}')">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">🗑</button></form>
+      {% endif %}
+    </div>
+  </div>
+  <p class="small" style="margin-top:8px;">
+    <b>{% translate "In" %}:</b> {% for i in r.inputs.all %}{{ i.product.name }} {{ i.quantity|qty }} {{ i.unit|default:"" }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}<br>
+    <b>{% translate "Out" %}:</b> {% for o in r.outputs.all %}{{ o.product.name }} {% if o.yield_percent is not None %}{{ o.yield_percent|qty }}%{% else %}{{ o.quantity|qty }} {{ o.unit|default:"" }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}<br>
+    <b>{% translate "Expenses" %}:</b> {% for e in r.expenses.all %}{{ e.get_head_display }} ₹{{ e.amount }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+  </p>
+</section>
+{% empty %}
+<section class="card"><div class="empty"><div class="empty-icon">📋</div><div class="empty-title">{% translate "No recipes yet" %}</div>
+  {% if can_manage %}<a class="btn btn-primary" href="{% url 'production:recipe_create' %}">➕ {% translate "New recipe" %}</a>{% endif %}</div></section>
+{% endfor %}
+{% endblock %}

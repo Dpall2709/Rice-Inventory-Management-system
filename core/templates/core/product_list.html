@@ -12,12 +12,16 @@
     </div>
 
     <div class="list-actions">
-      <form method="GET" class="search-box">
-        <input type="text" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Search name / SKU / HSN...' %}">
-        <select name="category" class="select" onchange="this.form.submit()" aria-label="{% translate 'Category' %}">
+      <form method="GET" class="search-box" data-no-loading data-filter-form>
+        <input type="search" name="q" value="{{ request.GET.q }}" autocomplete="off" placeholder="{% translate 'Search name / SKU / HSN...' %}">
+        <select name="category" class="select" aria-label="{% translate 'Category' %}">
           <option value="">{% translate "All categories" %}</option>
           {% for c in categories %}<option value="{{ c.id }}" {% if category_id == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
           {% if uncategorised %}<option value="none" {% if category_id == 'none' %}selected{% endif %}>{% translate "No category" %}</option>{% endif %}
+        </select>
+        <select name="kind" class="select" onchange="this.form.submit()" aria-label="{% translate 'Product type' %}">
+          <option value="">{% translate "All types" %}</option>
+          {% for value, label in kinds %}<option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
         <button type="submit" class="btn btn-outline">{% translate "Search" %}</button>
       </form>
@@ -47,6 +51,7 @@
           <td data-label="{% translate 'Product' %}">
             <a href="{% url 'product_report' p.id %}" class="link-btn"><b>{{ p.name }}</b></a>
             {% if p.sku %}<div class="row-sub">{{ p.sku }}</div>{% endif %}
+            {% if p.kind != 'trading' %}<span class="badge badge-blue">{{ p.get_kind_display }}</span>{% endif %}
           </td>
           <td data-label="{% translate 'Category' %}">{% if p.category %}{{ p.category.name }}{% else %}<span class="badge badge-orange" title="{% translate 'Edit the product and choose a category' %}">{% translate "No category" %}</span>{% endif %}</td>
           <td data-label="{% translate 'Unit / pack' %}">

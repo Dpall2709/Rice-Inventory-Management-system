@@ -43,11 +43,10 @@ def purchase_list(request):
     )
 
     if q:
-        purchases = purchases.filter(
-            Q(invoice_no__icontains=q)
-            | Q(purchase_ref__icontains=q)
-            | Q(mill__mill_name__icontains=q)
-        )
+        # Partial, any-order word match - the same rules as the live search box.
+        from core.services.search import FIELDS, text_filter
+
+        purchases = text_filter(purchases, q, FIELDS["purchase"])
     if mill_id.isdigit():
         purchases = purchases.filter(mill_id=int(mill_id))
     if date_from:
@@ -167,6 +166,7 @@ def purchase_detail(request, purchase_id):
         "costing": purchase_costing(purchase, margin),
         "line_costs": line_costing(purchase, margin),
         "expense_categories": PurchaseExpense.CATEGORIES,
+        "cost_revisions": purchase.cost_revisions.select_related("sale", "user")[:50],
     })
 
 
@@ -184,15 +184,23 @@ def add_purchase_expense(request, purchase_id):
         if amount <= 0:
             messages.error(request, _("Enter how much you spent."))
         else:
-            PurchaseExpense.objects.create(
-                purchase=purchase,
-                category=request.POST.get("category") or PurchaseExpense.OTHER,
-                amount=amount,
-                paid_to=request.POST.get("paid_to", "")[:150],
-                payment_mode=request.POST.get("payment_mode", "")[:50],
-                expense_date=request.POST.get("expense_date") or purchase.purchase_date,
-                notes=request.POST.get("notes", "")[:200],
-            )
+            from django.db import transaction
+
+            from core.services.purchase_sync import resync_sale_costs
+
+            with transaction.atomic():
+                PurchaseExpense.objects.create(
+                    purchase=purchase,
+                    category=request.POST.get("category") or PurchaseExpense.OTHER,
+                    amount=amount,
+                    paid_to=request.POST.get("paid_to", "")[:150],
+                    payment_mode=request.POST.get("payment_mode", "")[:50],
+                    expense_date=request.POST.get("expense_date") or purchase.purchase_date,
+                    notes=request.POST.get("notes", "")[:200],
+                )
+                # The expense raises the cost of what was already sold too.
+                resync_sale_costs(purchase, request.user, _("Expense added to purchase %(ref)s") % {
+                    "ref": purchase.purchase_ref or purchase.invoice_no})
             messages.success(request, _("Expense of ₹ %(amount)s added to this bill.") % {"amount": amount})
 
     return redirect("purchase_detail", purchase_id=purchase.id)
@@ -205,8 +213,15 @@ def delete_purchase_expense(request, purchase_id, expense_id):
     purchase = tenant_object_or_404(Purchase, request, purchase_id)
 
     if request.method == "POST":
+        from django.db import transaction
+
+        from core.services.purchase_sync import resync_sale_costs
+
         expense = get_object_or_404(PurchaseExpense, id=expense_id, purchase=purchase)
-        expense.delete()
+        with transaction.atomic():
+            expense.delete()
+            resync_sale_costs(purchase, request.user, _("Expense removed from purchase %(ref)s") % {
+                "ref": purchase.purchase_ref or purchase.invoice_no})
         messages.success(request, _("Expense removed."))
 
     return redirect("purchase_detail", purchase_id=purchase.id)
@@ -231,6 +246,23 @@ def delete_purchase(request, purchase_id):
                 request,
                 _("This bill has payments recorded against it, so it cannot be deleted. "
                   "Delete the payments first, or edit the bill instead."),
+            )
+            return redirect("purchase_detail", purchase_id=purchase.id)
+
+        from core.models import SaleLot, StockConsumption
+
+        sold = list(
+            SaleLot.objects.filter(purchase_item__purchase=purchase)
+            .values_list("sale__invoice_no", flat=True).distinct()[:5]
+        ) + list(
+            StockConsumption.objects.filter(purchase_item__purchase=purchase)
+            .values_list("reference", flat=True).distinct()[:5]
+        )
+        if sold:
+            messages.error(
+                request,
+                _("Goods from this bill are already sold or used in production (%(sales)s), so it cannot be deleted. "
+                  "Delete those sales / cancel those batches first, or edit the bill instead.") % {"sales": ", ".join(sold)},
             )
             return redirect("purchase_detail", purchase_id=purchase.id)
 

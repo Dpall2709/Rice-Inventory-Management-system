@@ -48,6 +48,26 @@ def _current_pending(request):
     return pending
 
 
+def _finish_signup_without_email(request, pending, form):
+    """EMAIL_VERIFICATION_ENABLED off: no code step - the account is made now."""
+    problems = services.signup_conflicts(pending)
+    if problems:
+        for problem in problems:
+            form.add_error(None, problem)
+        return render(request, "accounts/signup.html", {"form": form})
+    user = services.complete_signup(pending, email_verified=False)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    from billing.services import subscriptions_enabled
+
+    if subscriptions_enabled():
+        welcome = _("Your %(days)d-day trial has started. Add your business details so they print on your invoices.") % {
+            "days": getattr(settings, "TRIAL_DAYS", 14)}
+    else:
+        welcome = _("Your account is ready - every feature is free. Add your business details so they print on your invoices.")
+    messages.success(request, welcome)
+    return redirect("accounts:business_profile")
+
+
 def signup(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
@@ -68,6 +88,9 @@ def signup(request):
         form = SignupForm(request.POST)
         if form.is_valid():
             pending = services.create_pending_signup(form.cleaned_data)
+            if not services.email_verification_enabled():
+                # No email service: create the account straight away.
+                return _finish_signup_without_email(request, pending, form)
             request.session[SESSION_PENDING] = pending.token
             request.session.pop(SESSION_DEV_CODE, None)
             try:
@@ -90,9 +113,19 @@ def signup(request):
     return render(request, "accounts/signup.html", {"form": form})
 
 
+def _no_email_restart(request):
+    """Email codes switched off: a half-finished code sign-up starts again (no code needed now)."""
+    request.session.pop(SESSION_PENDING, None)
+    request.session.pop(SESSION_DEV_CODE, None)
+    messages.info(request, _("Email codes are not needed any more - please fill in your details again to create the account."))
+    return redirect("accounts:signup")
+
+
 def signup_verify(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
+    if not services.email_verification_enabled():
+        return _no_email_restart(request)
 
     pending = _current_pending(request)
     if pending is None:
@@ -115,11 +148,14 @@ def signup_verify(request):
             request.session.pop(SESSION_PENDING, None)
             request.session.pop(SESSION_DEV_CODE, None)
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-            messages.success(
-                request,
-                _("Your %(days)d-day trial has started. Add your business details so they print on your invoices.")
-                % {"days": getattr(settings, "TRIAL_DAYS", 14)},
-            )
+            from billing.services import subscriptions_enabled
+
+            if subscriptions_enabled():
+                welcome = _("Your %(days)d-day trial has started. Add your business details so they print on your invoices.") % {
+                    "days": getattr(settings, "TRIAL_DAYS", 14)}
+            else:
+                welcome = _("Your account is ready - every feature is free. Add your business details so they print on your invoices.")
+            messages.success(request, welcome)
             return redirect("accounts:business_profile")
 
         if outcome == services.CODE_WRONG:
@@ -144,6 +180,8 @@ def signup_verify(request):
 
 @require_POST
 def signup_resend(request):
+    if not services.email_verification_enabled():
+        return _no_email_restart(request)
     pending = _current_pending(request)
     if pending is None:
         messages.warning(request, _("Your sign-up expired. Please fill in your details again."))

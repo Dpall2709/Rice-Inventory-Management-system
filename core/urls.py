@@ -15,7 +15,14 @@ from .view.auth.register_view import register_view
 
 
 urlpatterns = [
-    path('', view.dashboard, name='dashboard'), 
+    path('', view.dashboard, name='dashboard'),
+
+    # Live search (JSON) and list exports (the list's own filters).
+    path("search/suggest/", view.search_suggest, name="search_suggest"),
+    path("mills/export.<str:fmt>", view.supplier_list_export, name="supplier_list_export"),
+    path("customers/export.<str:fmt>", view.customer_list_export, name="customer_list_export"),
+    path("brokers/export.<str:fmt>", view.broker_list_export, name="broker_list_export"),
+
     path('add_mill/', view.add_mill, name='add_mill'),
     path('mills/', view.mill_list, name='mill_list'),
     path('mills/edit/<int:mill_id>/', view.edit_mill, name='edit_mill'),
@@ -28,6 +35,12 @@ urlpatterns = [
     path('products/units/', view.units_and_categories, name='units_and_categories'),
     path('products/units/<int:unit_id>/toggle/', view.toggle_unit, name='toggle_unit'),
     path('products/categories/<int:category_id>/toggle/', view.toggle_category, name='toggle_category'),
+    path('products/units/<int:unit_id>/edit/', view.edit_unit, name='edit_unit'),
+    path('products/units/<int:unit_id>/delete/', view.delete_unit, name='delete_unit'),
+    path('products/units/convert/', view.unit_converter, name='unit_converter'),
+    path('products/unit-categories/<int:category_id>/', view.unit_category_detail, name='unit_category_detail'),
+    path('products/unit-categories/<int:category_id>/edit/', view.edit_unit_category, name='edit_unit_category'),
+    path('products/unit-categories/<int:category_id>/delete/', view.delete_unit_category, name='delete_unit_category'),
 
     # Create a master record from inside a sale / purchase (pop-up).
     path('quick/customer/', view.quick_customer, name='quick_customer'),
@@ -69,6 +82,7 @@ urlpatterns = [
     path("sales/<int:sale_id>/transport-invoice.pdf", views.sale_transport_invoice_pdf, name="sale_transport_invoice_pdf"),
     path("sales/<int:sale_id>/statement.pdf", views.sale_statement_pdf, name="sale_statement_pdf"),
     path("reports/trucks/", view.trade_register, name="trade_register"),
+    path("settings/numbering/", view.numbering_settings, name="numbering_settings"),
     path("stock/", view.stock_report, name="stock_report"),
     path("stock/pdf/", view.stock_report_pdf, name="stock_report_pdf"),
     path("customers/<int:customer_id>/statement.<str:fmt>", view.customer_statement_export, name="customer_statement_export"),

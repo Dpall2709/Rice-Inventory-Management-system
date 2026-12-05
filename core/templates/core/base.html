@@ -5,13 +5,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block browser_title %}{{ request.company.company_name|default:"Trade Billing" }}{% endblock %} · Trade Billing</title>
+  <title>{% block browser_title %}{{ request.company.company_name|default:APP_NAME }}{% endblock %} · {{ APP_SHORT_NAME }}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'core/style.css' %}?v={{ asset_version }}">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+  <link rel="icon" type="image/svg+xml" href="{% static 'core/brand/favicon.svg' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/brand/lekha-mark.svg' %}">
+  <meta name="application-name" content="{{ APP_NAME }}">
+  <meta name="theme-color" content="#4f46e5">
 
   {# Apply the saved theme before the first paint so the page never flashes. #}
   <script>
@@ -31,9 +34,12 @@
   <!-- ============================ SIDEBAR ============================ -->
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <span class="brand-mark">📦</span>
+      <img class="brand-mark brand-mark-img" src="{% static 'core/brand/lekha-mark.svg' %}" alt="{{ APP_NAME }}" width="34" height="34">
       <span class="brand-logo">
-        <span>{{ request.company.company_name|default:"Trade Billing" }}</span>
+        <span class="brand-text">
+          <span>{{ request.company.company_name|default:APP_SHORT_NAME }}</span>
+          <small class="brand-product">{{ APP_NAME }}</small>
+        </span>
       </span>
     </div>
 
@@ -82,6 +88,33 @@
         <span class="menu-icon">🤝</span><span>{% translate "Brokers" %}</span>
       </a>
 
+      <div class="menu-label">{% translate "Production" %}</div>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.resolver_match.url_name in 'batch_list,batch_create,batch_detail,batch_edit' and request.GET.type != 'packing' %}active{% endif %}"
+         href="{% url 'production:batch_list' %}">
+        <span class="menu-icon">🏭</span><span>{% translate "Batches" %}</span>
+      </a>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.GET.type == 'packing' %}active{% endif %}"
+         href="{% url 'production:batch_list' %}?type=packing">
+        <span class="menu-icon">🎁</span><span>{% translate "Packing" %}</span>
+      </a>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.resolver_match.url_name in 'recipe_list,recipe_create,recipe_edit' %}active{% endif %}"
+         href="{% url 'production:recipe_list' %}">
+        <span class="menu-icon">📋</span><span>{% translate "Recipes" %}</span>
+      </a>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.resolver_match.url_name in 'warehouse_list,warehouse_edit' %}active{% endif %}"
+         href="{% url 'production:warehouse_list' %}">
+        <span class="menu-icon">🏬</span><span>{% translate "Warehouses" %}</span>
+      </a>
+
+      <a class="menu-item {% if request.resolver_match.namespace == 'production' and request.resolver_match.url_name == 'reports' %}active{% endif %}"
+         href="{% url 'production:reports' %}">
+        <span class="menu-icon">📈</span><span>{% translate "Production reports" %}</span>
+      </a>
+
       <div class="menu-label">{% translate "Reports" %}</div>
 
       <a class="menu-item {% if request.resolver_match.url_name == 'trade_register' %}active{% endif %}"
@@ -104,10 +137,12 @@
         {% endif %}
       </a>
 
+      {% if SUBSCRIPTIONS_ENABLED %}
       <a class="menu-item {% if request.resolver_match.namespace == 'billing' and request.resolver_match.url_name == 'home' %}active{% endif %}"
          href="{% url 'billing:home' %}">
         <span class="menu-icon">💳</span><span>{% translate "Subscription" %}</span>
       </a>
+      {% endif %}
 
       {% if request.user.is_staff %}
         <a class="menu-item {% if request.resolver_match.url_name == 'manage_companies' %}active{% endif %}"
@@ -146,7 +181,7 @@
       </div>
 
       <div class="topbar-right">
-        {% block topbar_search %}{% endblock %}
+        {% block topbar_search %}{% include "core/partials/global_search.html" %}{% endblock %}
 
         {% include "core/partials/language_switch.html" %}
 
@@ -168,6 +203,7 @@
               <div class="bold">{{ request.company.company_name|default:"—" }}</div>
               <div class="muted">{{ request.user.email|default:request.user.username }}</div>
             </div>
+            {% if SUBSCRIPTIONS_ENABLED %}
             <a href="{% url 'billing:home' %}">💳 {% translate "Subscription" %}
               {% if request.subscription %}
                 <span class="badge {% if request.read_only %}badge-red{% elif request.subscription.in_trial %}badge-orange{% else %}badge-green{% endif %}" style="margin-left:auto;">
@@ -175,11 +211,12 @@
                 </span>
               {% endif %}
             </a>
+            {% endif %}
             {% if request.user.is_staff %}
               <a href="/admin/">🛠 {% translate "Django admin" %}</a>
             {% endif %}
             <a href="{% url 'accounts:business_profile' %}">🏪 {% translate "Business profile" %}</a>
-            <a href="{% url 'password_reset' %}">🔑 {% translate "Change password" %}</a>
+            <a href="{% url 'accounts:password_change' %}">🔑 {% translate "Change password" %}</a>
             {% include "accounts/partials/pin_lock_menu.html" %}
             <div class="divider" style="margin:6px 0;"></div>
             <a href="{% url 'logout' %}">⏻ {% translate "Logout" %}</a>
@@ -250,7 +287,7 @@
     </main>
 
     <footer class="footer">
-      © {% now "Y" %} {{ request.company.company_name|default:"Trade Billing" }} · {% translate "powered by Trade Billing" %}
+      © {% now "Y" %} {{ request.company.company_name|default:APP_NAME }} · {% blocktranslate %}powered by {{ APP_NAME }}{% endblocktranslate %}
     </footer>
 
   </div>
