@@ -1,0 +1,112 @@
+{% extends 'core/base.html' %}
+{% load i18n form_tags %}
+{% block back_url %}{% url 'purchase_list' %}{% endblock %}
+{% block page_title %}{% translate "Unloading / hamali charges" %}{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <div class="crumbs">
+      <a href="{% url 'dashboard' %}">{% translate "Dashboard" %}</a> ›
+      <a href="{% url 'purchase_list' %}">{% translate "Purchases" %}</a> ›
+      <span>{% translate "Unloading / hamali charges" %}</span>
+    </div>
+    <h1>🧺 {% translate "Unloading / hamali charges" %}</h1>
+    <p class="muted">{% translate "Labour, loading and unloading you pay yourself on purchases. Paid or pending, it is already part of the cost of the goods." %}</p>
+  </div>
+</div>
+
+<div class="card filter-panel">
+  <form class="filter-bar" method="GET" data-no-loading data-filter-form>
+    {% include "core/partials/period_chips.html" %}
+    <div class="filter-grid">
+      <label class="filter-field"><span>{% translate "From" %}</span>
+        <input class="input" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}"></label>
+      <label class="filter-field"><span>{% translate "To" %}</span>
+        <input class="input" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}"></label>
+      <label class="filter-field"><span>{% translate "Supplier" %}</span>
+        <select class="select" name="mill">
+          <option value="">{% translate "All suppliers" %}</option>
+          {% for mill in mills %}<option value="{{ mill.id }}" {% if mill_id == mill.id|stringformat:"s" %}selected{% endif %}>{{ mill.mill_name }}</option>{% endfor %}
+        </select></label>
+      <label class="filter-field"><span>{% translate "Status" %}</span>
+        <select class="select" name="status">
+          <option value="">{% translate "Pending & paid" %}</option>
+          <option value="pending" {% if status == 'pending' %}selected{% endif %}>{% translate "Only pending" %}</option>
+          <option value="paid" {% if status == 'paid' %}selected{% endif %}>{% translate "Only paid" %}</option>
+        </select></label>
+    </div>
+    <div class="filter-foot">
+      <span class="muted small">{% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} charge{% plural %}{{ counter }} charges{% endblocktranslate %}</span>
+      <span class="filter-actions">
+        <button class="btn btn-outline btn-sm" type="submit">🔍 {% translate "Search" %}</button>
+        {% if filtered %}<a class="btn btn-ghost btn-sm" href="{% url 'hamali_charges' %}">✕ {% translate "Clear filters" %}</a>{% endif %}
+      </span>
+    </div>
+  </form>
+</div>
+
+<div class="stats stats-2">
+  <div class="stat {% if pending_total > 0 %}is-danger{% else %}is-success{% endif %}">
+    <div class="stat-icon">⏳</div>
+    <div>
+      <div class="stat-label">{% translate "Pending - still to pay the labour" %}</div>
+      <div class="stat-value inr" data-value="{{ pending_total }}">₹ {{ pending_total }}</div>
+    </div>
+  </div>
+  <div class="stat is-success">
+    <div class="stat-icon">✅</div>
+    <div>
+      <div class="stat-label">{% translate "Paid" %}</div>
+      <div class="stat-value inr" data-value="{{ paid_total }}">₹ {{ paid_total }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table table-cards">
+      <thead>
+        <tr>
+          <th>{% translate "Date" %}</th><th>{% translate "Bill" %}</th><th>{% translate "Supplier" %}</th>
+          <th>{% translate "Type" %}</th><th>{% translate "Paid to" %}</th><th class="right">{% translate "Amount" %}</th>
+          <th>{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for expense in expenses %}
+        <tr>
+          <td data-label="{% translate 'Date' %}">{{ expense.expense_date|date:"d M Y"|default:"—" }}</td>
+          <td data-label="{% translate 'Bill' %}"><a href="{% url 'purchase_detail' expense.purchase_id %}">{{ expense.purchase.purchase_ref|default:expense.purchase.invoice_no }}</a>
+            <div class="row-sub">{{ expense.purchase.invoice_no }}</div></td>
+          <td data-label="{% translate 'Supplier' %}">{{ expense.purchase.mill.mill_name }}</td>
+          <td data-label="{% translate 'Type' %}"><span class="chip">{{ expense.get_category_display }}</span>{% if expense.notes %}<div class="row-sub">{{ expense.notes }}</div>{% endif %}</td>
+          <td data-label="{% translate 'Paid to' %}">{{ expense.paid_to|default:"—" }}</td>
+          <td data-label="{% translate 'Amount' %}" class="right bold inr" data-value="{{ expense.amount }}">₹ {{ expense.amount }}</td>
+          <td data-label="{% translate 'Status' %}">
+            {% if expense.is_paid %}
+              <span class="badge badge-green">{% translate "Paid" %}</span>{% if expense.paid_date %} <span class="row-sub">{{ expense.paid_date|date:"d M Y" }}</span>{% endif %}
+            {% else %}
+              <span class="badge badge-orange">{% translate "Pending" %}</span>
+              {% if can_mark_paid %}
+              <form method="POST" action="{% url 'mark_expense_paid' expense.purchase_id expense.id %}" style="display:inline-flex; gap:4px; margin-top:4px; flex-wrap:wrap;">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <input class="input" style="width:auto; padding:4px 6px;" type="date" name="paid_date" value="{{ today|date:'Y-m-d' }}" aria-label="{% translate 'Paid on' %}">
+                <button class="btn btn-outline btn-sm" type="submit">✅ {% translate "Mark paid" %}</button>
+              </form>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="muted">{% translate "No unloading or hamali charges for these filters." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/pagination.html" %}
+</div>
+
+{% endblock %}

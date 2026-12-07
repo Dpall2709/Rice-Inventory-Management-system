@@ -140,6 +140,8 @@
   </nav>
 </div>
 
+{% include "core/partials/dashboard_today.html" with t=today_board %}
+
 {% include "core/partials/dashboard_insights.html" %}
 
 <h2 class="dash-section-title">{% blocktranslate with label=period.label %}{{ label }} at a glance{% endblocktranslate %}</h2>

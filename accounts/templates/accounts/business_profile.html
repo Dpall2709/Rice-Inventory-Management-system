@@ -140,13 +140,16 @@
           <a class="btn btn-outline btn-sm" href="{% url 'numbering_settings' %}">🔢 {% translate "Set where invoice numbers continue from" %}</a>
           <div class="field-hint">{% translate "e.g. continue sales from MBB-2026-27-0051, or skip numbers with a reason. Owner only." %}</div></div>
         {% include "accounts/_field.html" with field=form.default_round_off hint=True %}
+        <input type="hidden" name="invoice_lines_shown" value="1">
+        {% include "accounts/_field.html" with field=form.show_cd_on_invoice hint=True %}
+        {% include "accounts/_field.html" with field=form.show_brokerage_on_invoice hint=True %}
         {% include "accounts/_field.html" with field=form.invoice_terms full=True hint=True %}
       </div>
     </section>
 
     <section class="card" id="signature-stamp">
       <div class="form-section-title">✍️ {% translate "Signature & stamp on invoices" %}</div>
-      <p class="hint">{% translate "Uploaded once, printed automatically on every sales invoice PDF above \"Authorised Signatory\"." %}</p>
+      <p class="hint">{% translate "Uploaded once, printed automatically on every sales invoice PDF above “Authorised Signatory”." %}</p>
       <div class="form-grid">
         <div>
           {% include "accounts/_field.html" with field=form.signature_image hint=True %}
@@ -165,6 +168,9 @@
       <div class="form-section-title">🧺 {% translate "Hamali (loading / unloading labour)" %}</div>
       <p class="hint">{% translate "Worked out on every bill as quantity × rate × times handled. Each bill can change it." %}</p>
       <div class="form-grid">
+        <input type="hidden" name="hamali_switches_shown" value="1">
+        {% include "accounts/_field.html" with field=form.purchase_hamali_enabled hint=True %}
+        {% include "accounts/_field.html" with field=form.sale_hamali_enabled hint=True %}
         {% include "accounts/_field.html" with field=form.purchase_hamali_basis hint=True %}
         {% include "accounts/_field.html" with field=form.purchase_hamali_rate hint=True %}
         {% include "accounts/_field.html" with field=form.purchase_hamali_times hint=True %}

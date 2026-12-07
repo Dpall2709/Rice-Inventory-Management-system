@@ -123,12 +123,34 @@ def save_own_expenses(purchase, form):
 
     These never touch the mill's balance; they are part of the cost of the
     goods, which is what the cost-per-kg figure is built from.
+
+    Paid or pending: the labour / hamali line follows the "Hamali paid now"
+    box (unticked = still owed, listed under Unloading / hamali charges).
+    Every other line, and the labour line when the box was not on the page,
+    keeps the paid state it had (a new bill: paid on the bill date).
     """
     from core.models import PurchaseExpense
 
+    before = {
+        e.category: (e.is_paid, e.paid_date)
+        for e in PurchaseExpense.objects.filter(purchase=purchase)
+    }
     PurchaseExpense.objects.filter(purchase=purchase).delete()
 
     data = form.cleaned_data
+    today = timezone.localdate()
+
+    def paid_state(category):
+        was_paid, paid_on = before.get(category, (True, None))
+        if category == PurchaseExpense.LABOUR and data.get("hamali_paid_now") is not None:
+            if not data["hamali_paid_now"]:
+                return False, None
+            if category in before and not was_paid:
+                return True, today          # was pending, paid now
+            return True, paid_on or purchase.purchase_date
+        if not was_paid:
+            return False, None
+        return True, paid_on or purchase.purchase_date
 
     entries = []
     if not data.get("transport_by_mill"):
@@ -142,12 +164,15 @@ def save_own_expenses(purchase, form):
     for category, amount, note in entries:
         if not amount or amount <= 0:
             continue
+        is_paid, paid_date = paid_state(category)
         created.append(PurchaseExpense.objects.create(
             purchase=purchase,
             category=category,
             amount=amount,
             notes=note,
             expense_date=purchase.purchase_date,
+            is_paid=is_paid,
+            paid_date=paid_date,
         ))
 
     return created
@@ -393,12 +418,14 @@ def edit_purchase(request, purchase_id):
 
         own_transport = getattr(existing.get(PurchaseExpense.TRANSPORT), "amount", None)
         own_labour = getattr(existing.get(PurchaseExpense.LABOUR), "amount", None)
+        labour_paid = getattr(existing.get(PurchaseExpense.LABOUR), "is_paid", True)
 
         form = PurchaseForm(instance=purchase, company=company, initial={
             "transport_amount": purchase.freight_charge or own_transport,
             "transport_by_mill": bool(purchase.freight_charge),
             "labour_amount": purchase.labour_charge or own_labour,
             "labour_by_mill": bool(purchase.labour_charge),
+            "hamali_paid_now": labour_paid,
             "expense_other": getattr(other, "amount", None),
             "expense_other_note": getattr(other, "notes", ""),
             "margin_percent": company.default_margin_percent,

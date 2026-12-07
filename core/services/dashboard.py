@@ -746,7 +746,10 @@ def build_dashboard(company, period=None, today=None):
         "top_products": top_products(company, current["start"], current["end"]),
     })
 
+    from core.services.dashboard_today import today_board
     from core.services.insights import profit_tips, pulse, reminders
+
+    data["today_board"] = today_board(company, today, data["balances"])
 
     data.update({
         "pulse": pulse(company, current["start"], current["end"], today),

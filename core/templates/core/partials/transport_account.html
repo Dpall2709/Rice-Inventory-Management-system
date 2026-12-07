@@ -1,0 +1,26 @@
+{% load i18n form_tags %}
+{# The transporter's account for one trip. Needs `sale` and `transport` (sale_service.transport_account). #}
+{% if transport %}
+<div class="transport-account" id="transport">
+  <div class="cost-title">🚚 {% translate "Transport payment" %}
+    <span class="chip">{% if transport.responsibility == 'customer' %}{% translate "Paid by the customer" %}{% elif transport.responsibility == 'supplier' %}{% translate "Paid by the supplier" %}{% elif transport.responsibility == 'split' %}{% translate "Split between us and the customer" %}{% else %}{% translate "Paid by us (company)" %}{% endif %}</span>
+  </div>
+  {% if not transport.in_books %}
+    <p class="field-hint">{% if sale.freight_borne_by == 'supplier' %}{% translate "The supplier pays this truck - it is neither your cost nor the buyer's." %}{% else %}{% translate "The buyer settles this truck directly - it is not in your books." %}{% endif %}
+      {% if transport.total %}{% translate "Total freight" %}: ₹ <span class="inr-abs" data-value="{{ transport.total }}">{{ transport.total }}</span>{% endif %}</p>
+  {% else %}
+  <dl class="kv summary">
+    <dt>{% translate "Total freight" %}{% if sale.freight_on_received and sale.received_weight_kg is not None %} <span class="muted small">({% translate "on the quantity received" %})</span>{% endif %}</dt>
+    <dd class="num">₹ <span class="inr-abs" data-value="{{ transport.total }}">{{ transport.total }}</span></dd>
+    <dt>{% translate "Deduction" %}{% if sale.transport_deduction_note %} <span class="muted small">({{ sale.transport_deduction_note }})</span>{% endif %}</dt>
+    <dd class="num">− ₹ <span class="inr-abs" data-value="{{ transport.deduction }}">{{ transport.deduction }}</span></dd>
+    <dt>{% translate "Already paid" %} <span class="muted small">({% translate "advance" %} ₹ {{ transport.advance }}{% if transport.paid_by_party %} · {% translate "by the party" %} ₹ {{ transport.paid_by_party }}{% endif %}{% if transport.later_paid %} · {% translate "later" %} ₹ {{ transport.later_paid }}{% endif %})</span></dt>
+    <dd class="num">− ₹ <span class="inr-abs" data-value="{{ transport.paid }}">{{ transport.paid }}</span></dd>
+    <dt>{% translate "Pending (before deduction)" %}</dt>
+    <dd class="num">₹ <span class="inr-abs" data-value="{{ transport.pending }}">{{ transport.pending }}</span></dd>
+  </dl>
+  <div class="grand-total"><span>{% translate "Balance payable to the transporter" %}</span><span class="num {% if transport.balance > 0 %}text-danger{% endif %}">₹ <span class="inr-abs" data-value="{{ transport.balance }}">{{ transport.balance }}</span></span></div>
+  {% if transport.overpaid %}<p class="field-hint text-danger">{% blocktranslate with amount=transport.overpaid %}₹ {{ amount }} more than the fare after deduction has been paid - recover it from the transporter.{% endblocktranslate %}</p>{% endif %}
+  {% endif %}
+</div>
+{% endif %}

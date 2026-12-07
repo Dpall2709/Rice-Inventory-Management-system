@@ -38,7 +38,7 @@
   <div class="form-section-title">{% translate "Commission" %}</div>
   <div class="form-grid">
     {% for field in form %}
-      {% if field.name|one_of:"commission_type,commission_rate,default_cash_discount_percent,opening_balance" %}
+      {% if field.name|one_of:"commission_type,commission_rate,default_cash_discount_type,default_cash_discount_percent,show_cd_on_invoice,show_brokerage_on_invoice,opening_balance" %}
         <div class="field {% if field.errors %}has-error{% endif %}">
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field }}

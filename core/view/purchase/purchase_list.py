@@ -204,6 +204,9 @@ def add_purchase_expense(request, purchase_id):
 
             from core.services.purchase_sync import resync_sale_costs
 
+            expense_date = request.POST.get("expense_date") or purchase.purchase_date
+            # "Not paid yet" ticked: still part of the cost, listed as pending.
+            pending = bool(request.POST.get("pending"))
             with transaction.atomic():
                 PurchaseExpense.objects.create(
                     purchase=purchase,
@@ -211,8 +214,10 @@ def add_purchase_expense(request, purchase_id):
                     amount=amount,
                     paid_to=request.POST.get("paid_to", "")[:150],
                     payment_mode=request.POST.get("payment_mode", "")[:50],
-                    expense_date=request.POST.get("expense_date") or purchase.purchase_date,
+                    expense_date=expense_date,
                     notes=request.POST.get("notes", "")[:200],
+                    is_paid=not pending,
+                    paid_date=None if pending else expense_date,
                 )
                 # The expense raises the cost of what was already sold too.
                 resync_sale_costs(purchase, request.user, _("Expense added to purchase %(ref)s") % {

@@ -249,12 +249,13 @@
       <div class="list-title">{% translate "Your expenses on this bill" %}</div>
       <p class="muted">{% translate "Transport, labour, brokerage — money you paid to someone other than the supplier." %}</p>
     </div>
+    <a class="btn btn-outline btn-sm" href="{% url 'hamali_charges' %}">🧺 {% translate "Unloading / hamali charges" %}</a>
   </div>
 
   {% if expenses %}
     <div class="table-wrap">
       <table class="table table-cards">
-        <thead><tr><th>{% translate "Type" %}</th><th>{% translate "Paid to" %}</th><th>{% translate "Date" %}</th><th>{% translate "Note" %}</th><th class="right">{% translate "Amount" %}</th><th></th></tr></thead>
+        <thead><tr><th>{% translate "Type" %}</th><th>{% translate "Paid to" %}</th><th>{% translate "Date" %}</th><th>{% translate "Note" %}</th><th class="right">{% translate "Amount" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead>
         <tbody>
           {% for expense in expenses %}
           <tr>
@@ -263,6 +264,20 @@
             <td data-label="{% translate 'Date' %}">{{ expense.expense_date|date:"d M Y" }}</td>
             <td data-label="{% translate 'Note' %}"><span class="muted">{{ expense.notes|default:"—" }}</span></td>
             <td data-label="{% translate 'Amount' %}" class="right bold inr" data-value="{{ expense.amount }}">₹ {{ expense.amount }}</td>
+            <td data-label="{% translate 'Status' %}">
+              {% if expense.is_paid %}
+                <span class="badge badge-green">{% translate "Paid" %}</span>{% if expense.paid_date %} <span class="row-sub">{{ expense.paid_date|date:"d M Y" }}</span>{% endif %}
+              {% else %}
+                <span class="badge badge-orange">{% translate "Pending" %}</span>
+                {% if request.user.is_superuser or request.user_profile.role == 'owner' or request.user_profile.role == 'manager' %}
+                <form method="POST" action="{% url 'mark_expense_paid' purchase.id expense.id %}" class="inline-paid">
+                  {% csrf_token %}
+                  <input class="input input-sm" type="date" name="paid_date" value="{% now 'Y-m-d' %}" aria-label="{% translate 'Paid on' %}">
+                  <button class="btn btn-outline btn-sm" type="submit">✅ {% translate "Mark paid" %}</button>
+                </form>
+                {% endif %}
+              {% endif %}
+            </td>
             <td>
               <form method="POST" action="{% url 'delete_purchase_expense' purchase.id expense.id %}">
                 {% csrf_token %}
@@ -274,7 +289,7 @@
           </tr>
           {% endfor %}
         </tbody>
-        <tfoot><tr><td colspan="4">{% translate "Total you spent" %}</td><td class="right inr" data-value="{{ costing.own_expenses }}">₹ {{ costing.own_expenses }}</td><td></td></tr></tfoot>
+        <tfoot><tr><td colspan="4">{% translate "Total you spent" %}</td><td class="right inr" data-value="{{ costing.own_expenses }}">₹ {{ costing.own_expenses }}</td><td colspan="2"></td></tr></tfoot>
       </table>
     </div>
   {% else %}
@@ -293,6 +308,7 @@
     <input class="input" type="text" name="paid_to" placeholder="{% translate 'Paid to (transporter, labour…)' %}">
     <input class="input" type="date" name="expense_date" value="{{ purchase.purchase_date|date:'Y-m-d' }}">
     <input class="input" type="text" name="notes" placeholder="{% translate 'Note (optional)' %}">
+    <label class="check-line"><input type="checkbox" name="pending" value="1"> {% translate "Not paid yet" %}</label>
     <button class="btn btn-primary" type="submit">➕ {% translate "Add expense" %}</button>
   </form>
   {% endif %}
@@ -422,6 +438,8 @@
   .expense-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .expense-form .input, .expense-form .select { width: auto; min-width: 140px; flex: 1 1 140px; }
   .expense-form button { flex: 0 0 auto; }
+  .inline-paid { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+  .inline-paid .input { width: auto; padding: 4px 6px; }
 
   .applied-box {
     margin-top: 16px; padding: 14px 16px; border-radius: var(--r);
