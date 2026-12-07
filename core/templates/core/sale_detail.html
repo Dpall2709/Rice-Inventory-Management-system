@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load i18n form_tags %}
+{% load i18n form_tags corrections %}
 {% block back_url %}{% url 'sale_list' %}{% endblock %}
 {% block page_title %}{% blocktranslate with no=sale.invoice_no %}Invoice {{ no }}{% endblocktranslate %}{% endblock %}
 
@@ -12,7 +12,7 @@
       <a href="{% url 'sale_list' %}">{% translate "Sales" %}</a> ›
       <span>{{ sale.invoice_no }}</span>
     </div>
-    <h1>{% blocktranslate with no=sale.invoice_no %}Invoice {{ no }}{% endblocktranslate %}</h1>
+    <h1>{% blocktranslate with no=sale.invoice_no %}Invoice {{ no }}{% endblocktranslate %}{% if sale.is_cancelled %} <span class="badge badge-red">✕ {% translate "Cancelled" %}</span>{% endif %}</h1>
     <p class="muted">
       {% if sale.customer_id %}
         {% translate "To" %} <a href="{% url 'customer_ledger' sale.customer_id %}">{{ sale.customer_name }}</a>
@@ -33,14 +33,19 @@
       <a class="btn btn-outline" target="_blank" rel="noopener"
          href="https://wa.me/{{ sale.customer.whatsapp_number }}?text={{ share_text|urlencode }}">💬 WhatsApp</a>
     {% endif %}
+    {% if not sale.is_cancelled %}
     <a class="btn {% if sale.unload_date %}btn-outline{% else %}btn-primary{% endif %}" href="{% url 'settle_sale' sale.id %}">🚚 {% if sale.unload_date %}{% translate "Edit settlement" %}{% else %}{% translate "Record unloading" %}{% endif %}</a>
     <a class="btn btn-outline" href="{% url 'edit_sale' sale.id %}">✏️ {% translate "Edit" %}</a>
     {% if due > 0 %}
       <a class="btn btn-primary" href="{% url 'add_sale_payment' sale.id %}">💰 {% translate "Receive" %} <span class="inr" data-value="{{ due }}">₹ {{ due }}</span></a>
     {% endif %}
+    {% if request|can_correct %}<a class="btn btn-outline" href="{% url 'cancel_sale' sale.id %}">✕ {% translate "Cancel invoice" %}</a>{% endif %}
+    {% endif %}
     <a class="btn btn-ghost" href="{% url 'delete_sale' sale.id %}" title="{% translate 'Delete' %}">🗑</a>
   </div>
 </div>
+
+{% include "core/partials/cancelled_banner.html" with doc=sale %}
 
 {% if status.overdue %}
   <div class="banner is-danger">
@@ -184,7 +189,7 @@
   <div class="card">
     <div class="list-header">
       <div class="list-title">{% translate "Money received" %}</div>
-      {% if due > 0 %}<a class="btn btn-outline btn-sm" href="{% url 'add_sale_payment' sale.id %}">💰 {% translate "Receive payment" %}</a>{% endif %}
+      {% if due > 0 and not sale.is_cancelled %}<a class="btn btn-outline btn-sm" href="{% url 'add_sale_payment' sale.id %}">💰 {% translate "Receive payment" %}</a>{% endif %}
     </div>
     <div class="table-wrap">
       <table class="table table-cards">
@@ -195,7 +200,12 @@
             <td data-label="{% translate 'Date' %}">{{ sale.sale_date|date:"d M Y" }}</td>
             <td data-label="{% translate 'Mode' %}">{% if sale.advance_mode %}{% translate sale.advance_mode %}{% else %}—{% endif %} <span class="row-sub">· {% translate "with the invoice" %}</span></td>
             <td data-label="{% translate 'Amount' %}" class="right inr" data-value="{{ sale.advance_received }}">₹ {{ sale.advance_received }}</td>
-            <td></td>
+            <td class="right">
+              {% if request|can_correct %}
+                <a class="btn btn-ghost btn-sm" href="{% url 'edit_sale_advance' sale.id %}" title="{% translate 'Edit payment' %}">✏️</a>
+                <a class="btn btn-ghost btn-sm" href="{% url 'edit_sale_advance' sale.id %}?remove=1" title="{% translate 'Delete payment' %}">🗑</a>
+              {% endif %}
+            </td>
           </tr>
           {% endif %}
           {% for payment in payments %}
@@ -203,14 +213,7 @@
             <td data-label="{% translate 'Date' %}">{{ payment.payment_date|date:"d M Y" }}</td>
             <td data-label="{% translate 'Mode' %}">{% translate payment.payment_mode %}{% if payment.notes %}<div class="row-sub">{{ payment.notes }}</div>{% endif %}</td>
             <td data-label="{% translate 'Amount' %}" class="right inr" data-value="{{ payment.amount }}">₹ {{ payment.amount }}</td>
-            <td class="right">
-              <form method="POST" action="{% url 'delete_payment' payment.id %}">
-                {% csrf_token %}
-                <button class="btn btn-ghost btn-sm" type="submit" title="{% translate 'Delete payment' %}"
-                        data-confirm="{% translate 'This payment will be removed and the invoice will show as due again.' %}"
-                        data-confirm-title="{% translate 'Delete this payment?' %}">🗑</button>
-              </form>
-            </td>
+            <td class="right">{% include "core/partials/payment_actions.html" %}</td>
           </tr>
           {% endfor %}
           {% if not sale.advance_received and not payments %}
@@ -260,6 +263,7 @@
   </div>
 </div>
 
+{% include "core/partials/payment_corrections_card.html" %}
 {% include "core/partials/gst_audit.html" with adjustments=sale.tax_adjustments.all %}
 {% include "core/partials/cost_revisions.html" with revisions=sale.cost_revisions.all %}
 

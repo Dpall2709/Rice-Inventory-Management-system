@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load i18n form_tags %}
+{% load i18n form_tags corrections %}
 {% block back_url %}{% url 'purchase_list' %}{% endblock %}
 {% block page_title %}{% blocktranslate with ref=purchase.purchase_ref|default:purchase.invoice_no %}Purchase {{ ref }}{% endblocktranslate %}{% endblock %}
 
@@ -12,7 +12,7 @@
       <a href="{% url 'purchase_list' %}">{% translate "Purchases" %}</a> ›
       <span>{{ purchase.purchase_ref|default:purchase.invoice_no }}</span>
     </div>
-    <h1>{% blocktranslate with invoice_no=purchase.invoice_no %}Bill {{ invoice_no }}{% endblocktranslate %}</h1>
+    <h1>{% blocktranslate with invoice_no=purchase.invoice_no %}Bill {{ invoice_no }}{% endblocktranslate %}{% if purchase.is_cancelled %} <span class="badge badge-red">✕ {% translate "Cancelled" %}</span>{% endif %}</h1>
     <p class="muted">
       {% translate "From" %} <a href="{% url 'mill_report_detail' purchase.mill.id %}">{{ purchase.mill.mill_name }}</a>
       · {{ purchase.purchase_date|date:"d M Y" }}
@@ -22,13 +22,18 @@
   </div>
   <div class="page-actions">
     {% if purchase.bill_file %}<a class="btn btn-outline" href="{% url 'purchase_bill_file' purchase.id %}" target="_blank" rel="noopener">📎 {% translate "Original bill" %}</a>{% endif %}
+    {% if not purchase.is_cancelled %}
     <a class="btn btn-outline" href="{% url 'edit_purchase' purchase.id %}">✏️ {% translate "Edit" %}</a>
     {% if due > 0 %}
       <a class="btn btn-primary" href="{% url 'add_purchase_payment' purchase.id %}">💳 {% translate "Pay" %} <span class="inr" data-value="{{ due }}">₹ {{ due }}</span></a>
     {% endif %}
+    {% if request|can_correct %}<a class="btn btn-outline" href="{% url 'cancel_purchase' purchase.id %}">✕ {% translate "Cancel bill" %}</a>{% endif %}
+    {% endif %}
     <a class="btn btn-ghost" href="{% url 'delete_purchase' purchase.id %}">🗑</a>
   </div>
 </div>
+
+{% include "core/partials/cancelled_banner.html" with doc=purchase %}
 
 <div class="stats">
   <div class="stat">
@@ -141,6 +146,7 @@
   {% endif %}
 </div>
 
+{% include "core/partials/payment_corrections_card.html" %}
 {% include "core/partials/gst_audit.html" with adjustments=purchase.tax_adjustments.all %}
 {% include "core/partials/cost_revisions.html" with revisions=cost_revisions %}
 
@@ -277,6 +283,7 @@
 
   <div class="divider"></div>
 
+  {% if not purchase.is_cancelled %}
   <form method="POST" action="{% url 'add_purchase_expense' purchase.id %}" class="expense-form">
     {% csrf_token %}
     <select class="select" name="category">
@@ -288,12 +295,13 @@
     <input class="input" type="text" name="notes" placeholder="{% translate 'Note (optional)' %}">
     <button class="btn btn-primary" type="submit">➕ {% translate "Add expense" %}</button>
   </form>
+  {% endif %}
 </div>
 
 <div class="card">
   <div class="list-header">
     <div class="list-title">{% translate "Payments against this bill" %}</div>
-    {% if due > 0 %}
+    {% if due > 0 and not purchase.is_cancelled %}
       <a class="btn btn-primary btn-sm" href="{% url 'add_purchase_payment' purchase.id %}">💳 {% translate "Add payment" %}</a>
     {% endif %}
   </div>
@@ -301,7 +309,7 @@
   {% if payments %}
     <div class="table-wrap">
       <table class="table table-cards">
-        <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Mode" %}</th><th>{% translate "Notes" %}</th><th class="right">{% translate "Amount" %}</th></tr></thead>
+        <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Mode" %}</th><th>{% translate "Notes" %}</th><th class="right">{% translate "Amount" %}</th><th></th></tr></thead>
         <tbody>
           {% for payment in payments %}
           <tr>
@@ -309,6 +317,7 @@
             <td data-label="{% translate 'Mode' %}"><span class="chip">{{ payment.payment_mode }}</span></td>
             <td data-label="{% translate 'Notes' %}"><span class="muted">{{ payment.notes|default:"—" }}</span></td>
             <td data-label="{% translate 'Amount' %}" class="right bold inr" data-value="{{ payment.amount }}">₹ {{ payment.amount }}</td>
+            <td class="right">{% include "core/partials/payment_actions.html" %}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -316,6 +325,7 @@
           <tr>
             <td colspan="3">{% translate "Paid directly against this bill" %}</td>
             <td class="right inr" data-value="{{ entered_against_bill }}">₹ {{ entered_against_bill }}</td>
+            <td></td>
           </tr>
         </tfoot>
       </table>

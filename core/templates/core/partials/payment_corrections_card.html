@@ -1,0 +1,11 @@
+{% load i18n corrections %}
+{# Corrections of money on this document (`corrections`: PaymentAudit rows), incl. deleted payments. #}
+{% if corrections %}
+<div class="card">
+  <div class="list-header">
+    <div class="list-title">🕘 {% translate "Payment corrections (audit trail)" %}</div>
+    {% if request|can_correct %}<a class="btn btn-ghost btn-sm" href="{% url 'payment_corrections_log' %}">{% translate "All corrections" %}</a>{% endif %}
+  </div>
+  {% for audit in corrections %}{% include "core/partials/audit_line.html" %}{% endfor %}
+</div>
+{% endif %}

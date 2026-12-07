@@ -38,7 +38,7 @@ def trade_register(request):
     status = request.GET.get("status", "")
     category_id = request.GET.get("category", "")
 
-    sales = Sale.objects.for_company(company).filter(sale_date__range=(date_from, date_to))
+    sales = Sale.objects.for_company(company).active().filter(sale_date__range=(date_from, date_to))   # not cancelled
     if customer_id.isdigit():
         sales = sales.filter(customer_id=int(customer_id))
     if broker_id.isdigit():

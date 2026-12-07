@@ -182,7 +182,10 @@ def product_pnl(company, date_from, date_to, kind=None):
     produced lots), per product, for sales dated in the period. Lines saved
     before lots existed have no known cost and are counted separately.
     """
-    items = SaleItem.objects.for_company(company).filter(sale__sale_date__range=(date_from, date_to))
+    items = (
+        SaleItem.objects.for_company(company).exclude(sale__status="cancelled")   # cancelled sales count nowhere
+        .filter(sale__sale_date__range=(date_from, date_to))
+    )
     if kind:
         items = items.filter(product__kind=kind)
     revenue = defaultdict(lambda: {"qty": ZERO, "revenue": ZERO, "uncosted": ZERO})

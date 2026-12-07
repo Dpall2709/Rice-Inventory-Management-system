@@ -181,14 +181,7 @@
           <td data-label="{% translate 'Received' %}" class="right text-success">{% if entry.credit %}<span class="inr" data-value="{{ entry.credit }}">₹ {{ entry.credit }}</span>{% endif %}</td>
           <td data-label="{% translate 'Balance' %}" class="right bold inr" data-value="{{ entry.balance }}">₹ {{ entry.balance }}</td>
           <td class="right">
-            {% if entry.payment and not entry.payment.sale_id %}
-              <form method="POST" action="{% url 'delete_payment' entry.payment.id %}">
-                {% csrf_token %}
-                <button class="btn btn-ghost btn-sm" type="submit" title="{% translate 'Delete payment' %}"
-                        data-confirm="{% translate 'This receipt will be removed from the ledger.' %}"
-                        data-confirm-title="{% translate 'Delete this payment?' %}">🗑</button>
-              </form>
-            {% endif %}
+            {% if entry.payment %}{% include "core/partials/payment_actions.html" with payment=entry.payment %}{% endif %}
           </td>
         </tr>
         {% endfor %}

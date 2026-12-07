@@ -349,6 +349,9 @@ def _save_purchase_edit(request, company, purchase, form, formset, gst_before, t
 def edit_purchase(request, purchase_id):
     company = company_of(request)
     purchase = tenant_object_or_404(Purchase, request, purchase_id)
+    if purchase.is_cancelled:
+        messages.error(request, _("Bill %(no)s is cancelled; it cannot be changed.") % {"no": purchase.invoice_no})
+        return redirect("purchase_detail", purchase_id=purchase.id)
 
     if request.method == "POST":
         gst_before = saved_manual_values(purchase)

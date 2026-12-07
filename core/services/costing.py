@@ -142,6 +142,7 @@ def product_costing(company, product, margin_percent=None):
     purchases = (
         Purchase.all_objects
         .for_company(company)
+        .active()   # a cancelled bill is no cost
         .filter(purchaseitem__product=product)
         .distinct()
         .prefetch_related("purchaseitem_set", "expenses")

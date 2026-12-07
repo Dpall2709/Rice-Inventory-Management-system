@@ -52,7 +52,8 @@ def _purchase_lines(lots):
 def register_rows(company, sales):
     """Build the register for an iterable of this company's sales (oldest first)."""
     sales = list(
-        sales.select_related("customer", "broker")
+        sales.active()   # cancelled sales are in no register, total or profit
+        .select_related("customer", "broker")
         .prefetch_related("lots__mill", "lots__purchase_item__purchase")
         .order_by("sale_date", "id")
     )

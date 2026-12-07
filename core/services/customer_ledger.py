@@ -144,6 +144,7 @@ def customer_statement(company, customer):
     all_sales = list(
         Sale.objects
         .for_company(company)
+        .active()   # a cancelled invoice is owed by nobody
         .filter(customer=customer)
         .select_related("broker")
         .prefetch_related("items__product")
@@ -164,6 +165,7 @@ def broker_collections(company, broker):
     sales = list(
         Sale.objects
         .for_company(company)
+        .active()   # a cancelled invoice is owed by nobody
         .filter(broker=broker, collect_from=Sale.COLLECT_FROM_BROKER)
         .select_related("customer")
         .prefetch_related("items__product")
@@ -261,6 +263,13 @@ def _history(opening, sales, payments):
 
 def sale_payment_status(company, sale):
     """Paid / due for one invoice, from whichever account it belongs to."""
+    if sale.is_cancelled:
+        # Counts nowhere: its money was moved on account when it was cancelled.
+        return {
+            "sale": sale, "total": Decimal("0"), "direct_paid": Decimal("0"),
+            "applied_from_account": Decimal("0"), "paid": Decimal("0"), "due": Decimal("0"),
+            "status": "cancelled", "overdue": False, "collected_by_broker": collected_by_broker(sale),
+        }
     if collected_by_broker(sale):
         rows = broker_collections(company, sale.broker)["rows"]
     elif sale.customer_id:
@@ -300,7 +309,9 @@ def status_map_for_sales(company, sales):
     loose = []
 
     for sale in sales:
-        if collected_by_broker(sale):
+        if sale.is_cancelled:
+            result[sale.id] = sale_payment_status(company, sale)
+        elif collected_by_broker(sale):
             brokers[sale.broker_id] = sale.broker
         elif sale.customer_id:
             customers[sale.customer_id] = sale.customer
@@ -336,6 +347,7 @@ def broker_statement(company, broker):
     sales = list(
         Sale.objects
         .for_company(company)
+        .active()   # a cancelled invoice is owed by nobody
         .filter(broker=broker)
         .select_related("customer")
         .order_by("sale_date", "id")

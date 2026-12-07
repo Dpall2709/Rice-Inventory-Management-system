@@ -1,0 +1,49 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block nav_kind %}form{% endblock %}
+{% block content_class %}page-narrow{% endblock %}
+{% block back_url %}{{ back }}{% endblock %}
+{% block page_title %}{% translate "Money received with the invoice" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if remove %}{% translate "Remove money received with the invoice?" %}{% else %}{% translate "Correct money received with the invoice" %}{% endif %}</h1>
+    <p class="muted">{{ sale.invoice_no }} · {{ sale.customer_name }} · {{ sale.sale_date|date:"d M Y" }} · ₹ {{ sale.advance_received }}</p>
+  </div>
+</div>
+
+<form method="POST" class="card card-narrow" novalidate>
+  {% csrf_token %}
+  {% if remove %}<input type="hidden" name="remove" value="1">{% endif %}
+  {% if errors.general %}<div class="banner is-danger"><span>⚠️</span><div>{{ errors.general }}</div></div>{% endif %}
+  <div class="banner is-warning"><span>ℹ️</span><div>{% translate "The invoice's balance and the customer's ledger are worked out again. The change and your reason are kept in the payment corrections log." %}</div></div>
+
+  <div class="form-grid">
+    {% if not remove %}
+    <div class="field {% if errors.amount %}has-error{% endif %}">
+      <label for="id_amount">{% translate "Amount (₹)" %} <span class="req">*</span></label>
+      <input class="input" id="id_amount" type="number" step="0.01" min="0" name="amount" value="{{ values.amount }}">
+      {% if errors.amount %}<div class="field-error">{{ errors.amount }}</div>{% endif %}
+    </div>
+    <div class="field {% if errors.payment_mode %}has-error{% endif %}">
+      <label for="id_payment_mode">{% translate "Mode" %}</label>
+      <select class="select" id="id_payment_mode" name="payment_mode">
+        {% for mode in modes %}<option value="{{ mode }}" {% if mode == values.payment_mode %}selected{% endif %}>{% translate mode %}</option>{% endfor %}
+      </select>
+      {% if errors.payment_mode %}<div class="field-error">{{ errors.payment_mode }}</div>{% endif %}
+    </div>
+    {% endif %}
+    <div class="field {% if errors.reason %}has-error{% endif %}">
+      <label for="id_reason">{% translate "Reason for the correction" %} <span class="req">*</span></label>
+      <input class="input" id="id_reason" type="text" name="reason" maxlength="300" value="{{ values.reason }}">
+      {% if errors.reason %}<div class="field-error">{{ errors.reason }}</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn {% if remove %}btn-danger{% else %}btn-primary{% endif %}" type="submit">{% if remove %}🗑 {% translate "Remove" %}{% else %}💾 {% translate "Save correction" %}{% endif %}</button>
+    <a class="btn btn-ghost" href="{{ back }}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock %}

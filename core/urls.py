@@ -88,6 +88,11 @@ urlpatterns = [
     path("customers/<int:customer_id>/statement.<str:fmt>", view.customer_statement_export, name="customer_statement_export"),
     path("brokers/<int:broker_id>/statement.<str:fmt>", view.broker_statement_export, name="broker_statement_export"),
     path("payments/<int:payment_id>/delete/", view.delete_payment, name="delete_payment"),
+    path("payments/<int:payment_id>/edit/", view.edit_payment, name="edit_payment"),
+    path("payments/corrections/", view.payment_corrections_log, name="payment_corrections_log"),
+    path("sales/<int:sale_id>/advance/edit/", view.edit_sale_advance, name="edit_sale_advance"),
+    path("sales/<int:sale_id>/cancel/", view.cancel_sale, name="cancel_sale"),
+    path("purchase/<int:purchase_id>/cancel/", view.cancel_purchase, name="cancel_purchase"),
 
     path("brokers/", view.broker_list, name="broker_list"),
     path("brokers/add/", view.add_broker, name="add_broker"),

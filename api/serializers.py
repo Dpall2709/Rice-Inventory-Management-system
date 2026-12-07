@@ -216,12 +216,20 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
             "gst_adjust_reason", "scheme_note", "scheme_discount", "bonus_value",
             "hamali_basis", "hamali_rate", "hamali_times", "notes", "items",
             "amount_paid_now", "payment_mode", "created_at",
+            "status", "cancelled_at", "cancel_reason",
         ]
         read_only_fields = [
             "purchase_ref", "goods_amount", "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount",
             "round_off", "total_amount", "created_at",
+            "status", "cancelled_at", "cancel_reason",
         ]
         extra_kwargs = {"invoice_no": {"required": False, "allow_blank": True}}
+
+    def to_representation(self, purchase):
+        data = super().to_representation(purchase)
+        if purchase.is_cancelled:
+            data["due_amount"] = "0.00"   # a cancelled bill is owed to nobody
+        return data
 
     def validate_supplier(self, value):
         return _own(self, Mill, value, "supplier")
@@ -358,8 +366,10 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
             "broker", "broker_commission_type", "broker_commission_rate", "broker_commission", "net_receivable", "advance_received", "advance_mode",
             "balance_amount", "payment_status", "manual_cgst", "manual_sgst", "manual_igst",
             "gst_adjust_reason", "notes", "items", "created_at",
+            "status", "cancelled_at", "cancel_reason",
         ]
         read_only_fields = [
+            "status", "cancelled_at", "cancel_reason",
             "invoice_no", "customer_name", "customer_gst", "billing_address", "shipping_address",
             "place_of_supply", "transport_charge", "freight_on_invoice", "transport_invoice_no",
             "hamali_on_invoice", "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount", "gst_amount", "round_off",
@@ -467,6 +477,8 @@ class PaymentSerializer(serializers.ModelSerializer):
             value = attrs.get(field)
             if value is not None and value.company_id != company.id:
                 raise serializers.ValidationError({field: f"Unknown {label}."})
+            if field in ("sale", "purchase") and value is not None and value.is_cancelled:
+                raise serializers.ValidationError({field: f"This {label} is cancelled."})
         if attrs.get("amount") is None or attrs["amount"] <= 0:
             raise serializers.ValidationError({"amount": "Enter an amount above zero."})
 

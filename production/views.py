@@ -358,14 +358,13 @@ def warehouse_list(request):
             messages.success(request, _("Warehouse “%(name)s” added.") % {"name": warehouse.name})
             return redirect("production:warehouse_list")
 
-    from core.services.stock_moves import taken_per_lot
-    from core.models import PurchaseItem
+    from core.services.stock_moves import lots as stock_lot_rows, taken_per_lot
 
     taken = taken_per_lot(company)
     default = Warehouse.default_for(company)
     warehouses = list(Warehouse.objects.for_company(company))
     count = {w.id: 0 for w in warehouses}
-    for lot in PurchaseItem.objects.for_company(company).only("id", "bag_count", "warehouse_id"):
+    for lot in stock_lot_rows(company).only("id", "bag_count", "warehouse_id"):
         if Decimal(lot.bag_count) - taken.get(lot.id, 0) > 0:
             key = lot.warehouse_id or default.id
             count[key] = count.get(key, 0) + 1

@@ -1,0 +1,20 @@
+{% load i18n corrections %}
+{# One PaymentAudit row: when, who, what changed (before -> after) and why. Needs `audit`. #}
+<div class="audit-line small">
+  <strong>{{ audit.created_at|date:"d M Y H:i" }}</strong> · {% if audit.user %}{{ audit.user.get_full_name|default:audit.user.username }}{% else %}—{% endif %} ·
+  {% if audit.kind == 'sale_advance' %}{% translate "Received with the invoice" %} · {% endif %}
+  {% if audit.action == 'delete' %}<span class="badge badge-red">{% translate "Deleted" %}</span>
+    ₹ {{ audit.before|lookup:"amount" }} · {{ audit.before|lookup:"payment_mode" }} · {{ audit.before|lookup:"payment_date" }}
+  {% else %}<span class="badge badge-orange">{% translate "Edited" %}</span>
+    {% for field in audit.changed_fields %}
+      {% if field == 'sale' %}{% translate "Invoice" %}: {{ audit.before|lookup:"sale_invoice_no"|default:_("on account") }} → {{ audit.after|lookup:"sale_invoice_no"|default:_("on account") }}
+      {% elif field == 'purchase' %}{% translate "Bill" %}: {{ audit.before|lookup:"purchase_invoice_no"|default:_("on account") }} → {{ audit.after|lookup:"purchase_invoice_no"|default:_("on account") }}
+      {% elif field == 'amount' %}{% translate "Amount" %}: ₹ {{ audit.before|lookup:"amount" }} → ₹ {{ audit.after|lookup:"amount"|default:"0" }}
+      {% elif field == 'payment_mode' %}{% translate "Mode" %}: {{ audit.before|lookup:"payment_mode" }} → {{ audit.after|lookup:"payment_mode"|default:"—" }}
+      {% elif field == 'payment_date' %}{% translate "Date" %}: {{ audit.before|lookup:"payment_date" }} → {{ audit.after|lookup:"payment_date" }}
+      {% elif field == 'notes' %}{% translate "Notes" %}: “{{ audit.before|lookup:"notes" }}” → “{{ audit.after|lookup:"notes" }}”
+      {% else %}{{ field }}{% endif %}{% if not forloop.last %} · {% endif %}
+    {% endfor %}
+  {% endif %}
+  <div class="muted">{% translate "Reason" %}: {{ audit.reason }}</div>
+</div>
