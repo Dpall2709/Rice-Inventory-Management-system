@@ -299,9 +299,17 @@
       <tbody>
         {% for lot in profit.lots %}
         <tr>
+          {% with batch=lot.purchase_item.purchase.production_batch %}
+          {% if lot.purchase_item.purchase.source == "production" and batch %}
+          <td data-label="{% translate 'Lot (supplier bill)' %}"><a href="{% url 'production:batch_detail' batch.id %}">{{ batch.batch_no|default:lot.purchase_item.purchase.invoice_no }}</a>
+            <div class="row-sub">{{ lot.purchase_item.purchase.purchase_date|date:"d M Y" }}</div></td>
+          <td data-label="{% translate 'Supplier' %}">{% translate "Own production" %}</td>
+          {% else %}
           <td data-label="{% translate 'Lot (supplier bill)' %}"><a href="{% url 'purchase_detail' lot.purchase_item.purchase_id %}">{{ lot.purchase_item.purchase.invoice_no }}</a>
             <div class="row-sub">{{ lot.purchase_item.purchase.purchase_date|date:"d M Y" }}</div></td>
           <td data-label="{% translate 'Supplier' %}"><a href="{% url 'mill_report_detail' lot.mill_id %}">{{ lot.mill.mill_name }}</a></td>
+          {% endif %}
+          {% endwith %}
           <td data-label="{% translate 'Product' %}">{{ lot.purchase_item.product.name }} · {{ lot.purchase_item.bag_weight|qty }} {{ lot.purchase_item.product.rate_unit_label }}</td>
           <td data-label="{% translate 'Qty' %}" class="right">{{ lot.bag_count|qty }} {{ lot.purchase_item.product.unit_label }}</td>
           <td data-label="{% translate 'Bill rate' %}" class="right">₹ {{ lot.buy_rate_per_kg|qty }}</td>
