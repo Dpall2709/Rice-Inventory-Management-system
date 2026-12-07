@@ -11499,3 +11499,271 @@ msgstr "गोदाम संपादित करें"
 
 #~ msgid "expected on open trucks"
 #~ msgstr "खुले ट्रकों पर अनुमानित"
+
+# ---- Round 4: transport settlement, broker CD / brokerage printing, hamali automation ----
+
+msgid "₹ %(amount)s marked as paid on %(date)s."
+msgstr "₹ %(amount)s %(date)s को चुकाया दर्ज किया गया।"
+
+msgid "₹ %(amount)s more than the fare after deduction has been paid - recover it from the transporter."
+msgstr "कटौती के बाद के भाड़े से ₹ %(amount)s ज़्यादा चुकाया गया है - ट्रांसपोर्टर से वापस लें।"
+
+msgid "₹ %(amount)s paid to the transporter for invoice %(no)s."
+msgstr "इनवॉइस %(no)s के लिए ट्रांसपोर्टर को ₹ %(amount)s चुकाए गए।"
+
+msgid "%(counter)s charge"
+msgid_plural "%(counter)s charges"
+msgstr[0] "%(counter)s खर्च"
+msgstr[1] "%(counter)s खर्च"
+
+msgid "after deduction"
+msgstr "कटौती के बाद"
+
+msgid "Already paid"
+msgstr "पहले से चुकाया"
+
+msgid "Apply hamali on purchases"
+msgstr "खरीद पर हमाली लगाएँ"
+
+msgid "Apply hamali on sales"
+msgstr "बिक्री पर हमाली लगाएँ"
+
+msgid "As in the business profile"
+msgstr "व्यापार प्रोफ़ाइल के अनुसार"
+
+msgid "bag"
+msgstr "बोरी"
+
+msgid "Bags / packs the party received"
+msgstr "पार्टी को मिली बोरियाँ / पैक"
+
+msgid "Balance fare, UTR, who was paid…"
+msgstr "बाकी भाड़ा, UTR, किसे दिया…"
+
+msgid "Balance payable to the transporter"
+msgstr "ट्रांसपोर्टर को देय बाकी"
+
+msgid "by the party"
+msgstr "पार्टी द्वारा"
+
+msgid "Cash discount (CD) rate on his sales"
+msgstr "उसकी बिक्री पर नकद छूट (CD) दर"
+
+msgid "Deduction from the transporter (₹)"
+msgstr "ट्रांसपोर्टर से कटौती (₹)"
+
+msgid "Deduction"
+msgstr "कटौती"
+
+msgid "e.g. 2 bags short, late by a day"
+msgstr "जैसे 2 बोरी कम, एक दिन देर से"
+
+msgid "Filled into each sale he brings, e.g. 1.5 (%), 500 (₹) or 20 (₹ per ton)."
+msgstr "उसकी लाई हर बिक्री में भरी जाती है, जैसे 1.5 (%), 500 (₹) या 20 (₹ प्रति टन)।"
+
+msgid "Freight rate (₹)"
+msgstr "भाड़ा दर (₹)"
+
+msgid "from the total typed"
+msgstr "लिखे गए कुल भाड़े से"
+
+msgid "Hamali paid now"
+msgstr "हमाली अभी चुकाई"
+
+msgid "His CD is"
+msgstr "उसकी CD है"
+
+msgid "I typed the amount myself (keep it)"
+msgstr "रकम मैंने खुद लिखी है (इसे रखें)"
+
+msgid "Labour / hamali below is worked out automatically: quantity × rate × times. You can still change the amount - it is then kept as you typed it."
+msgstr "नीचे मज़दूरी / हमाली अपने-आप निकलती है: मात्रा × दर × बार। आप रकम बदल भी सकते हैं - तब वही रखी जाएगी जो आपने लिखी।"
+
+msgid "Labour, loading and unloading you pay yourself on purchases. Paid or pending, it is already part of the cost of the goods."
+msgstr "खरीद पर आप खुद जो मज़दूरी, लदाई और उतराई देते हैं। चुकाई हो या बाकी, यह माल की लागत में पहले से शामिल है।"
+
+msgid "later"
+msgstr "बाद में"
+
+msgid "Leave empty if every bag arrived."
+msgstr "सभी बोरियाँ पहुँची हों तो खाली छोड़ें।"
+
+msgid "Leave empty to use quantity × rate. A total typed here is re-worked in proportion when the quantity changes, and its rate per unit is kept."
+msgstr "मात्रा × दर लेने के लिए खाली छोड़ें। यहाँ लिखा कुल भाड़ा मात्रा बदलने पर उसी अनुपात में फिर निकलता है, और उसकी प्रति इकाई दर रखी जाती है।"
+
+msgid "Less: Brokerage"
+msgstr "घटाएँ: दलाली"
+
+msgid "Less: Cash discount"
+msgstr "घटाएँ: नकद छूट"
+
+msgid "Mark paid"
+msgstr "चुकाया दर्ज करें"
+
+msgid "More than the %(qty)s sent."
+msgstr "भेजी गई %(qty)s से ज़्यादा।"
+
+msgid "Net payable"
+msgstr "शुद्ध देय"
+
+msgid "No unloading or hamali charges for these filters."
+msgstr "इन फ़िल्टर में कोई उतराई या हमाली खर्च नहीं।"
+
+msgid "Not paid yet"
+msgstr "अभी नहीं चुकाया"
+
+msgid "Off keeps the invoice clean. On: “Less: Cash discount” and “Net payable” are printed below the total. A broker or a sale can change it."
+msgstr "बंद रखने पर इनवॉइस साफ़ रहता है। चालू: कुल के नीचे “घटाएँ: नकद छूट” और “शुद्ध देय” छपते हैं। दलाल या बिक्री इसे बदल सकती है।"
+
+msgid "Off: no automatic hamali on purchase bills - the labour amount is typed by hand."
+msgstr "बंद: खरीद बिल पर अपने-आप हमाली नहीं - मज़दूरी हाथ से लिखी जाती है।"
+
+msgid "Off: no automatic hamali on sales - the loading charge is typed by hand."
+msgstr "बंद: बिक्री पर अपने-आप हमाली नहीं - लदाई खर्च हाथ से लिखा जाता है।"
+
+msgid "on the quantity received"
+msgstr "मिली मात्रा पर"
+
+msgid "On: “Less: Brokerage” is printed below the total when the party pays the broker. A broker or a sale can change it."
+msgstr "चालू: जब पार्टी दलाल को देती है, कुल के नीचे “घटाएँ: दलाली” छपती है। दलाल या बिक्री इसे बदल सकती है।"
+
+msgid "Only paid"
+msgstr "केवल चुकाए"
+
+msgid "Only pending"
+msgstr "केवल बाकी"
+
+msgid "Only the broker's name is printed on the invoice. CD and brokerage stay inside the app, for settlement and profit - unless you tick them below."
+msgstr "इनवॉइस पर केवल दलाल का नाम छपता है। CD और दलाली ऐप के अंदर रहते हैं, हिसाब और मुनाफ़े के लिए - जब तक आप नीचे टिक न करें।"
+
+msgid "Paid by the customer"
+msgstr "ग्राहक देता है"
+
+msgid "Paid by the supplier"
+msgstr "सप्लायर देता है"
+
+msgid "Paid by us (company)"
+msgstr "हम (कंपनी) देते हैं"
+
+msgid "Paid on"
+msgstr "चुकाने की तारीख"
+
+msgid "Paid to transporter on"
+msgstr "ट्रांसपोर्टर को चुकाया"
+
+msgid "Pay freight on the quantity received"
+msgstr "मिली मात्रा पर भाड़ा दें"
+
+msgid "Pending - still to pay the labour"
+msgstr "बाकी - मज़दूरों को अभी देना है"
+
+msgid "Pending (before deduction)"
+msgstr "बाकी (कटौती से पहले)"
+
+msgid "Pending & paid"
+msgstr "बाकी और चुकाए"
+
+msgid "per bag / pack"
+msgstr "प्रति बोरी / पैक"
+
+msgid "per quintal"
+msgstr "प्रति क्विंटल"
+
+msgid "per ton"
+msgstr "प्रति टन"
+
+msgid "Print brokerage on invoices"
+msgstr "इनवॉइस पर दलाली छापें"
+
+msgid "Print brokerage on the invoice"
+msgstr "इनवॉइस पर दलाली छापें"
+
+msgid "Print cash discount (CD) on invoices"
+msgstr "इनवॉइस पर नकद छूट (CD) छापें"
+
+msgid "Print CD on the invoice"
+msgstr "इनवॉइस पर CD छापें"
+
+msgid "Printed below the total as “Less: Brokerage” when the party pays the broker."
+msgstr "जब पार्टी दलाल को देती है, कुल के नीचे “घटाएँ: दलाली” छपती है।"
+
+msgid "Printed below the total as “Less: Cash discount” and “Net payable”. GST and the invoice total do not change."
+msgstr "कुल के नीचे “घटाएँ: नकद छूट” और “शुद्ध देय” छपते हैं। GST और इनवॉइस कुल नहीं बदलते।"
+
+msgid "Printed on the invoice below the total, for information. GST and the invoice total are unchanged."
+msgstr "जानकारी के लिए इनवॉइस पर कुल के नीचे छपता है। GST और इनवॉइस कुल वही रहते हैं।"
+
+msgid "quintal"
+msgstr "क्विंटल"
+
+msgid "Rate in force"
+msgstr "लागू दर"
+
+msgid "Rate is"
+msgstr "दर है"
+
+msgid "Reason for the deduction"
+msgstr "कटौती का कारण"
+
+msgid "Record a payment to the transporter"
+msgstr "ट्रांसपोर्टर को भुगतान दर्ज करें"
+
+msgid "S · The supplier pays the transporter (delivers to the buyer). It is neither your cost nor the buyer’s; the trip is only tracked."
+msgstr "S · सप्लायर ट्रांसपोर्टर को देता है (सीधे खरीदार तक पहुँचाता है)। यह न आपकी लागत है न खरीदार की; गाड़ी का केवल हिसाब रखा जाता है।"
+
+msgid "S - Supplier pays the transporter"
+msgstr "S - सप्लायर ट्रांसपोर्टर को देता है"
+
+msgid "Shortage, damage or late delivery cut from the transporter's fare. Lowers your freight cost; the party's bill does not change."
+msgstr "कमी, नुकसान या देरी के लिए ट्रांसपोर्टर के भाड़े से कटौती। आपकी भाड़ा लागत घटती है; पार्टी का बिल नहीं बदलता।"
+
+msgid "Show brokerage on invoice"
+msgstr "इनवॉइस पर दलाली दिखाएँ"
+
+msgid "Show CD on invoice"
+msgstr "इनवॉइस पर CD दिखाएँ"
+
+msgid "Shown below the invoice total as “Less: Brokerage” when the party pays the broker. Each sale can change it."
+msgstr "जब पार्टी दलाल को देती है, इनवॉइस कुल के नीचे “घटाएँ: दलाली” दिखती है। हर बिक्री इसे बदल सकती है।"
+
+msgid "Shown below the invoice total as “Less: Cash discount”. Each sale can change it."
+msgstr "इनवॉइस कुल के नीचे “घटाएँ: नकद छूट” दिखती है। हर बिक्री इसे बदल सकती है।"
+
+msgid "Split between us and the customer"
+msgstr "हमारे और ग्राहक के बीच बँटा"
+
+msgid "The buyer settles this truck directly - it is not in your books."
+msgstr "इस गाड़ी का हिसाब खरीदार सीधे करता है - यह आपके खातों में नहीं है।"
+
+msgid "The supplier pays this truck - it is neither your cost nor the buyer's."
+msgstr "इस गाड़ी का भाड़ा सप्लायर देता है - यह न आपकी लागत है न खरीदार की।"
+
+msgid "This transporter payment will be removed and the balance goes up again."
+msgstr "ट्रांसपोर्टर का यह भुगतान हटेगा और बाकी फिर बढ़ जाएगा।"
+
+msgid "Ticked by itself when you change the worked-out amount. Untick to work it out again."
+msgstr "निकाली गई रकम बदलने पर अपने-आप टिक होता है। फिर से निकालने के लिए टिक हटाएँ।"
+
+msgid "Ticked: the freight is worked out again on the weight (or bags) received, at the same rate."
+msgstr "टिक: भाड़ा उसी दर पर मिले वज़न (या बोरियों) पर फिर से निकाला जाता है।"
+
+msgid "Transport payment not saved: %(problems)s"
+msgstr "ट्रांसपोर्ट भुगतान सेव नहीं हुआ: %(problems)s"
+
+msgid "Transport payment of ₹ %(amount)s deleted."
+msgstr "₹ %(amount)s का ट्रांसपोर्ट भुगतान हटाया गया।"
+
+msgid "Transport payment"
+msgstr "ट्रांसपोर्ट भुगतान"
+
+msgid "Unloading / hamali charges"
+msgstr "उतराई / हमाली खर्च"
+
+msgid "Untick if the labour will be paid later - it is listed as pending under Unloading / hamali charges."
+msgstr "मज़दूरी बाद में देनी हो तो टिक हटाएँ - यह उतराई / हमाली खर्च में बाकी के रूप में दिखेगी।"
+
+msgid "Who paid the truck: you → leave unticked (your cost) · supplier, charged on the bill → tick · supplier delivered free (FOR, in the rate) → leave the amount empty."
+msgstr "गाड़ी किसने दी: आपने → टिक न करें (आपकी लागत) · सप्लायर ने, बिल पर जोड़ा → टिक करें · सप्लायर ने मुफ़्त पहुँचाया (FOR, दर में शामिल) → रकम खाली छोड़ें।"
+
+msgid "Yes, print it"
+msgstr "हाँ, छापें"

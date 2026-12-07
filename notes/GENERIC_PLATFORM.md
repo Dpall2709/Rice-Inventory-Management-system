@@ -283,3 +283,59 @@ processor. Logo: `static/core/brand/lekha-mark.svg` (sidebar, login, favicon
   `/account/password/change/` (current password required).
 * On: the emailed-code sign-up (§ accounts) and forgot password (§20).
   Needs the SMTP settings; check with `send_test_email`.
+
+# Round 4 — transport settlement, broker CD / brokerage, hamali automation
+
+## 23. Freight follows the quantity
+* `Sale.freight_rate_basis`: the rate in `transport_rate_per_ton` is per
+  `ton` (default, old meaning), per `bag` or per `quintal`.
+* The per-unit rate is the source of truth (`sale_service.freight_for`):
+  rate × quantity, or a typed `freight_amount` in proportion to the
+  quantity it was agreed for (`freight_basis_qty`, stored in kg — or packs
+  for a per-bag rate). On save (`normalize_freight`) a typed total is
+  re-derived when the quantity changed (sale edit: 20 → 16 bags turns
+  5,000 into 4,000) and the implied rate (total ÷ tons) is stored. Editing
+  only the rate drops the old typed total. Sales saved before this fall
+  back to their last-saved quantity, so unchanged edits keep every total.
+* Settlement: "Pay freight on the quantity received"
+  (`freight_on_received`, ticked by default on a first unloading) reworks
+  the freight on `received_weight_kg` (or `received_bags` for per-bag).
+  Freight printed on the invoice (B, C) stays as loaded; the buyer's share,
+  adjustment and your cost follow the received figure.
+* New arrangement `supplier` (**S** — supplier pays the transporter): not in
+  your books (like `separate`), shown for tracking only. The freight choice
+  is grouped by who pays: us (A, E), split (C, F), customer (B, D,
+  separate), supplier (S). Purchases already map supplier-paid freight to
+  "Supplier charged this" (on the bill) or no amount (FOR, in the rate).
+
+## 24. Transporter account
+`sale_service.transport_account`: total freight − `transport_deduction`
+(shortage / damage / late, entered at settlement) = payable; − paid
+(advance `transport_paid_by_dealer` + `transport_paid_by_customer` + later
+`TransportPayment` rows) = balance (e.g. 10,000 − 500 − 5,000 = 4,500).
+"Pending" is total − paid. The deduction lowers your freight cost only
+when you carry freight; it never changes what the buyer owes. Later
+payments (`/sales/<id>/transport-payment/add/`, delete = manager+) settle
+a cost already counted, so profit does not move. Shown on the sale page,
+the settlement page and in the API (`transport_account`).
+
+## 25. Broker defaults and printing CD / brokerage
+* Broker: `default_cash_discount_type` (% / fixed ₹ / ₹ per ton) next to
+  the rate (now 3 decimals, no 100 cap for fixed / per-ton).
+* Sale form (and API): a broker sale with an empty commission rate or CD
+  takes the broker's type + rate; JS fills them on change unless edited.
+* `show_cd_on_invoice`, `show_brokerage_on_invoice` on Sale; defaults from
+  the broker (`None` = business setting) else `Company` (off). Ticked, the
+  invoice PDF and sale page show "Less: Cash discount", "Less: Brokerage"
+  (only what the party cuts) and "Net payable" below the invoice total —
+  taxable value, GST and the total are unchanged.
+
+## 26. Hamali: manual override, switches, pending labour
+* `hamali_manual` (Sale, Purchase): the amount typed over the worked-out
+  hamali is kept; JS ticks it when the amount is edited.
+* `Company.purchase_hamali_enabled` / `sale_hamali_enabled` (default on):
+  off = no rule fields, nothing worked out, amounts typed by hand.
+* `PurchaseExpense.is_paid` (default True) / `paid_date`: "Hamali paid now"
+  on the purchase form (unticked = pending, still in cost); "Mark paid"
+  (manager+) on the purchase page and on **Purchases → Unloading / hamali
+  charges** (`/purchase/hamali/`, filters: date, supplier, status).

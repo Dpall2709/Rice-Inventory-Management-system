@@ -14,7 +14,12 @@ out on the server (static/core/hamali.js mirrors it for the live total):
     times    1 = handled once, 2 = handled twice (unload + stack, load + unload)
 
 A rate of 0 means "typed by hand": the stored amount is left alone, so old
-bills and one-off amounts keep working.
+bills and one-off amounts keep working. So does `hamali_manual`: the user
+typed over the worked-out figure and that amount is kept. A company can
+switch hamali off per side (Company.purchase_hamali_enabled /
+sale_hamali_enabled): then nothing is worked out and the rule is hidden.
+
+Example: Rs 2 per bag x 500 bags x once = Rs 1,000.
 
 Where the amount goes:
     purchase -> the labour amount (on the mill's bill or your own expense);
@@ -79,20 +84,41 @@ def sale_measure(items, weighbridge_kg=None):
     return quantity, packs
 
 
-def apply_purchase_hamali(purchase, items):
+def hamali_enabled(company, side):
+    """Is automatic hamali switched on for 'purchase' or 'sale'? (on by default)"""
+    if company is None:
+        return True
+    return bool(getattr(company, f"{side}_hamali_enabled", True))
+
+
+def _company_of(bill, company):
+    if company is not None:
+        return company
+    return bill.company if getattr(bill, "company_id", None) else None
+
+
+def apply_purchase_hamali(purchase, items, company=None):
     """The purchase's labour amount from its hamali rule, or None when typed by hand."""
-    if _d(purchase.hamali_rate) <= 0:
+    if _d(purchase.hamali_rate) <= 0 or getattr(purchase, "hamali_manual", False):
+        return None
+    if not hamali_enabled(_company_of(purchase, company), "purchase"):
         return None
     quantity, packs = purchase_measure(items)
     return hamali_amount(purchase.hamali_basis, purchase.hamali_rate, purchase.hamali_times, quantity, packs)
 
 
-def apply_sale_hamali(sale, items):
+def apply_sale_hamali(sale, items, company=None):
     """
-    Fill sale.loading_charge from the hamali rule (when a rate is set) and
+    Fill sale.loading_charge from the hamali rule (when a rate is set, the
+    amount was not typed over and hamali is switched on) and
     sale.hamali_on_invoice from it when it is billed to the buyer.
     """
-    if _d(sale.hamali_rate) > 0:
+    automatic = (
+        _d(sale.hamali_rate) > 0
+        and not getattr(sale, "hamali_manual", False)
+        and hamali_enabled(_company_of(sale, company), "sale")
+    )
+    if automatic:
         quantity, packs = sale_measure(items, sale.loading_weight_kg)
         sale.loading_charge = hamali_amount(sale.hamali_basis, sale.hamali_rate, sale.hamali_times, quantity, packs)
     sale.hamali_on_invoice = (
@@ -107,7 +133,8 @@ def company_defaults(company, side):
         return {"basis": HAMALI_PER_QTY, "rate": Decimal("0"), "times": 1, "billed": False}
     data = {
         "basis": getattr(company, f"{side}_hamali_basis"),
-        "rate": getattr(company, f"{side}_hamali_rate"),
+        # Switched off: new bills start without a rule (amount typed by hand).
+        "rate": getattr(company, f"{side}_hamali_rate") if hamali_enabled(company, side) else Decimal("0"),
         "times": getattr(company, f"{side}_hamali_times"),
     }
     if side == "sale":

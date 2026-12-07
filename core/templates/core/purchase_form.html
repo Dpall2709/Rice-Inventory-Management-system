@@ -238,7 +238,9 @@
           </span>
         </label>
       </div>
+      <p class="field-hint" style="margin:-4px 0 10px;">🚚 {% translate "Who paid the truck: you → leave unticked (your cost) · supplier, charged on the bill → tick · supplier delivered free (FOR, in the rate) → leave the amount empty." %}</p>
 
+      {% if form.hamali_enabled %}
       <div class="hamali-rule">
         {% for field in form %}{% if field.name|one_of:"hamali_basis,hamali_rate,hamali_times" %}
           <div class="field">
@@ -247,8 +249,12 @@
             {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
           </div>
         {% endif %}{% endfor %}
-        <p class="hint" data-hamali-hint hidden>{% translate "Labour / hamali below is worked out automatically: quantity × rate × times. Set the rate to 0 to type it yourself." %}</p>
+        <p class="hint" data-hamali-hint hidden>{% translate "Labour / hamali below is worked out automatically: quantity × rate × times. You can still change the amount - it is then kept as you typed it." %}</p>
+        <div class="field">
+          <label class="check-line">{{ form.hamali_manual }} {{ form.hamali_manual.label }}</label>
+        </div>
       </div>
+      {% endif %}
 
       <div class="charge-row">
         <div class="field">
@@ -262,6 +268,11 @@
             <small>{% translate "Tick only if it is printed on the supplier's bill. Otherwise it is your own cost." %}</small>
           </span>
         </label>
+      </div>
+      <div class="field" data-hamali-paid-row>
+        <input type="hidden" name="hamali_paid_shown" value="1">
+        <label class="check-line">{{ form.hamali_paid_now }} {{ form.hamali_paid_now.label }}</label>
+        <div class="field-hint">{{ form.hamali_paid_now.help_text }}</div>
       </div>
 
       <div class="charge-row">

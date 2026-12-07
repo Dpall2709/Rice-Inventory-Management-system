@@ -192,6 +192,54 @@ def broker_commission(commission_type, rate, bags, kg, taxable):
     return Decimal("0.00")
 
 
+def invoice_print_defaults(company, broker=None):
+    """
+    Whether a new sale prints its CD / brokerage below the invoice total:
+    the broker's own choice when he has one, else the business profile's.
+    Off by default - the invoice stays clean.
+    """
+    printing = {
+        "cd": bool(getattr(company, "show_cd_on_invoice", False)),
+        "brokerage": bool(getattr(company, "show_brokerage_on_invoice", False)),
+    }
+    if broker is not None:
+        if broker.show_cd_on_invoice is not None:
+            printing["cd"] = bool(broker.show_cd_on_invoice)
+        if broker.show_brokerage_on_invoice is not None:
+            printing["brokerage"] = bool(broker.show_brokerage_on_invoice)
+    return printing
+
+
+def invoice_deduction_lines(sale, figures=None):
+    """
+    The informational lines printed below the invoice total when the sale
+    asks for them: ([{kind, label, rate, amount}], net payable). GST, the taxable
+    value and the invoice total are never touched.
+
+        Less: Cash discount   (show_cd_on_invoice, CD > 0)
+        Less: Brokerage       (show_brokerage_on_invoice, the party pays the broker)
+        Net payable           invoice total - the lines above
+    """
+    show_cd = getattr(sale, "show_cd_on_invoice", False)
+    show_brokerage = getattr(sale, "show_brokerage_on_invoice", False)
+    if not (show_cd or show_brokerage):
+        return [], None
+    if figures is None:
+        figures = settlement(sale)
+    lines = []
+    if show_cd and figures["cash_discount"] > 0:
+        rate = f" ({qty_str(sale.cash_discount_percent)}%)" if sale.cash_discount_type == Sale.CD_PERCENT else ""
+        lines.append({"kind": "cd", "label": "Less: Cash discount" + rate, "rate": rate,
+                      "amount": figures["cash_discount"]})
+    if show_brokerage and figures["brokerage_cut"] > 0:
+        lines.append({"kind": "brokerage", "label": "Less: Brokerage", "rate": "",
+                      "amount": figures["brokerage_cut"]})
+    if not lines:
+        return [], None
+    net = money(Decimal(sale.total_amount or 0) - sum((line["amount"] for line in lines), Decimal("0")))
+    return lines, net
+
+
 def cash_discount(cd_type, rate, party_value, received_kg):
     """
     The cash discount (CD) the party takes:
@@ -415,11 +463,14 @@ def save_sale(sale, items, company):
         rounding = sale.round_off_enabled
         from core.services.hamali import apply_sale_hamali
 
-        apply_sale_hamali(sale, items)
+        apply_sale_hamali(sale, items, company)
         hamali = sale.hamali_on_invoice
         totals = compute_totals(items, sale.tax_type, manual=manual, round_off=rounding, hamali=hamali)
         for field, value in totals.items():
             setattr(sale, field, value)
+
+        # A typed freight total follows the quantity (see normalize_freight).
+        normalize_freight(sale)
 
         # Freight on the invoice needs the weight, so it is added second.
         on_invoice = freight_figures(sale)["on_invoice"]
@@ -473,6 +524,115 @@ def save_sale(sale, items, company):
     return sale
 
 
+# --------------------------------------------------------------------------
+# Freight
+# --------------------------------------------------------------------------
+
+FREIGHT_DIVISOR = {Sale.FREIGHT_RATE_BAG: Decimal("1"), Sale.FREIGHT_RATE_QUINTAL: Decimal("100"),
+                   Sale.FREIGHT_RATE_TON: Decimal("1000")}
+FREIGHT_UNIT = {Sale.FREIGHT_RATE_BAG: "bag", Sale.FREIGHT_RATE_QUINTAL: "qtl", Sale.FREIGHT_RATE_TON: "ton"}
+# Arrangements where the freight is not in your books at all.
+FREIGHT_OFF_BOOKS = (Sale.FREIGHT_SEPARATE, Sale.FREIGHT_SUPPLIER)
+
+
+def _rate_basis(sale):
+    basis = getattr(sale, "freight_rate_basis", "") or Sale.FREIGHT_RATE_TON
+    return basis if basis in FREIGHT_DIVISOR else Sale.FREIGHT_RATE_TON
+
+
+def freight_base(sale, kg, bags):
+    """
+    What the freight is measured on, in the bill's own units: packs for a
+    per-bag rate, else the quantity in rate units (kg). freight_basis_qty
+    is stored in these units, so comparing them is exact.
+    """
+    if _rate_basis(sale) == Sale.FREIGHT_RATE_BAG:
+        return Decimal(bags or 0)
+    return Decimal(kg or 0)
+
+
+def freight_measure(sale, kg, bags):
+    """Tons, quintals or bags - what the rate per unit is multiplied by."""
+    return freight_base(sale, kg, bags) / FREIGHT_DIVISOR[_rate_basis(sale)]
+
+
+def freight_for(sale, kg, bags, base_default=None):
+    """
+    Freight for `kg` units in `bags` packs at this sale's terms - the rate
+    per ton / bag / quintal is the source of truth:
+
+        typed total   -> in proportion to the quantity it was agreed for
+                         (freight_basis_qty), so fewer bags = less freight
+        rate          -> quantity x rate
+        neither       -> 0 (the caller falls back to what was paid)
+    """
+    entered = money(sale.freight_amount)
+    now = freight_base(sale, kg, bags)
+    if entered > 0:
+        base = sale.freight_basis_qty if sale.freight_basis_qty else base_default
+        base = Decimal(base or 0)
+        if base > 0 and now != base:
+            return money(entered * now / base)
+        return entered
+    rate = Decimal(sale.transport_rate_per_ton or 0)
+    return money(now / FREIGHT_DIVISOR[_rate_basis(sale)] * rate)
+
+
+def normalize_freight(sale):
+    """
+    Keep a typed freight total in step with the quantity (called on save,
+    once the sale's totals are known):
+
+      * the quantity changed since the total was typed -> the total is
+        re-derived in proportion (10 bags less = 10 bags' freight less);
+      * the rate is set to what the total implies (total / tons), so the
+        per-unit rate is always there and is what later changes use.
+
+    The quantity the total was agreed for is kept in freight_basis_qty. A
+    sale saved before this existed falls back to its quantity as last saved.
+    Rate-only freight needs nothing: it is quantity x rate every time.
+    """
+    kg = Decimal(sale.loading_weight_kg or 0) or Decimal(sale.total_quantity_kg or 0)
+    now = freight_base(sale, kg, sale.total_bags)
+    amount = money(sale.freight_amount)
+    if amount <= 0 or now <= 0:
+        sale.freight_basis_qty = None
+        return sale
+
+    base = sale.freight_basis_qty
+    if base is None and sale.pk:
+        old = Sale.objects.filter(pk=sale.pk).first()
+        if old is not None and _rate_basis(old) == _rate_basis(sale) and money(old.freight_amount) > 0:
+            base = old.freight_basis_qty
+            if base is None:
+                old_kg = Decimal(old.loading_weight_kg or 0) or Decimal(old.total_quantity_kg or 0)
+                base = freight_base(old, old_kg, old.total_bags)
+    if base is not None and Decimal(base) > 0 and Decimal(base) != now:
+        amount = money(amount * now / Decimal(base))
+        sale.freight_amount = amount
+
+    sale.freight_basis_qty = quantity(now)
+    measure = freight_measure(sale, kg, sale.total_bags)
+    if measure > 0:
+        sale.transport_rate_per_ton = (amount / measure).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    return sale
+
+
+def freight_rate_text(sale, kg, bags):
+    """e.g. "1.000 ton @ Rs. 800.00/ton", "500 bag @ Rs. 20.00/bag" - empty without a rate."""
+    rate = Decimal(sale.transport_rate_per_ton or 0)
+    if not rate:
+        return ""
+    basis = _rate_basis(sale)
+    unit = FREIGHT_UNIT[basis]
+    shown = f"{rate:,.2f}" if rate == rate.quantize(TWO) else qty_str(rate)
+    if basis == Sale.FREIGHT_RATE_BAG:
+        amount = qty_str(bags)
+    else:
+        amount = f"{Decimal(kg or 0) / FREIGHT_DIVISOR[basis]:.3f}"
+    return f"{amount} {unit} @ Rs. {shown}/{unit}"
+
+
 def freight_figures(sale, dispatched_kg=None):
     """
     Who owes what for the truck, for every freight arrangement.
@@ -497,40 +657,58 @@ def freight_figures(sale, dispatched_kg=None):
                            the buyer owes, and until recovered it holds back
                            the profit earned on the sale)
 
-    "Separate" freight is between the buyer and the truck: none of it is in
-    your books.
+    "Separate" freight is between the buyer and the truck, "supplier"
+    freight is paid by the supplier: none of either is in your books.
+
+    The freight follows the quantity: a rate per ton / bag / quintal times
+    the quantity, or a typed total in proportion to the quantity it was
+    agreed for (freight_for). With freight_on_received (ticked at
+    unloading) the truck is paid on what the party received; the freight
+    printed on the invoice (B, C) stays as loaded.
+
+    A deduction cut from the transporter (shortage, damage, late delivery)
+    lowers your freight cost when you carry freight; it never changes
+    what the buyer owes.
     """
     if dispatched_kg is None:
         dispatched_kg = Decimal(sale.loading_weight_kg or 0) or Decimal(sale.total_quantity_kg or 0)
+    dispatched_bags = Decimal(sale.total_bags or 0)
 
     paid_by_us = money(sale.transport_paid_by_dealer)
     paid_by_party = money(sale.transport_paid_by_customer)
-    entered = money(sale.freight_amount)
-    rate_based = money(Decimal(dispatched_kg) / Decimal("1000") * Decimal(sale.transport_rate_per_ton or 0))
-    if entered > 0:
-        total = entered
-    elif rate_based > 0:
-        total = rate_based
-    else:
-        total = paid_by_us + paid_by_party
+    base_default = freight_base(sale, dispatched_kg, dispatched_bags)
+
+    freight_kg, freight_bags = Decimal(dispatched_kg), dispatched_bags
+    if getattr(sale, "freight_on_received", False) and sale.received_weight_kg is not None:
+        freight_kg = Decimal(sale.received_weight_kg)
+        if sale.received_bags is not None:
+            freight_bags = Decimal(sale.received_bags)
+
+    invoice_total = freight_for(sale, dispatched_kg, dispatched_bags, base_default)
+    total = freight_for(sale, freight_kg, freight_bags, base_default)
+    if invoice_total <= 0 and total <= 0:
+        invoice_total = total = paid_by_us + paid_by_party
 
     mode = sale.freight_borne_by
     zero = Decimal("0.00")
-    if mode == Sale.FREIGHT_SEPARATE:
+    if mode in FREIGHT_OFF_BOOKS:
         return {
             "total": total, "paid_by_us": paid_by_us, "paid_by_party": paid_by_party,
             "customer_share": zero, "on_invoice": zero, "adjustment": zero, "cost": zero,
-            "payable_by_buyer": zero, "outstanding": zero,
+            "payable_by_buyer": zero, "outstanding": zero, "deduction": zero,
+            "kg": quantity(freight_kg), "bags": freight_bags,
         }
 
-    if mode in (Sale.FREIGHT_CUSTOMER, Sale.FREIGHT_BILL):
-        share = total
-    elif mode == Sale.FREIGHT_SHARED:
-        share = min(money(sale.freight_customer_share), total)
-    elif mode == Sale.FREIGHT_ADVANCE:
-        share = total if sale.freight_advance_recover else max(total - paid_by_us, zero)
-    else:   # seller pays (A) or freight is inside the rate (E)
-        share = zero
+    def share_of(amount):
+        if mode in (Sale.FREIGHT_CUSTOMER, Sale.FREIGHT_BILL):
+            return amount
+        if mode == Sale.FREIGHT_SHARED:
+            return min(money(sale.freight_customer_share), amount)
+        if mode == Sale.FREIGHT_ADVANCE:
+            return amount if sale.freight_advance_recover else max(amount - paid_by_us, zero)
+        return zero   # seller pays (A) or freight is inside the rate (E)
+
+    share = share_of(total)
 
     if mode == Sale.FREIGHT_ADVANCE:
         payable_by_buyer = max(total - paid_by_us, zero)
@@ -539,16 +717,76 @@ def freight_figures(sale, dispatched_kg=None):
         payable_by_buyer = share
         outstanding = zero
 
+    # Your part of the freight, less what was cut from the transporter.
+    deduction = money(getattr(sale, "transport_deduction", 0))
+    cost = money(total - share)
+    if cost > 0 and deduction > 0:
+        cost = max(money(cost - deduction), zero)
+
     return {
         "total": total,
         "paid_by_us": paid_by_us,
         "paid_by_party": paid_by_party,
         "customer_share": share,
-        "on_invoice": share if mode in Sale.FREIGHT_ON_INVOICE else zero,
+        "on_invoice": share_of(invoice_total) if mode in Sale.FREIGHT_ON_INVOICE else zero,
         "adjustment": money(share - paid_by_party),
-        "cost": money(total - share),
+        "cost": cost,
         "payable_by_buyer": money(payable_by_buyer),
         "outstanding": money(outstanding),
+        "deduction": deduction,
+        "kg": quantity(freight_kg),
+        "bags": freight_bags,
+    }
+
+
+# Who carries the truck - the grouping on the sale form and transport block.
+FREIGHT_RESPONSIBILITY = {
+    Sale.FREIGHT_US: "company", Sale.FREIGHT_INCLUDED: "company",
+    Sale.FREIGHT_SHARED: "split", Sale.FREIGHT_ADVANCE: "split",
+    Sale.FREIGHT_CUSTOMER: "customer", Sale.FREIGHT_BILL: "customer", Sale.FREIGHT_SEPARATE: "customer",
+    Sale.FREIGHT_SUPPLIER: "supplier",
+}
+
+
+def transport_account(sale, figures=None):
+    """
+    The transporter's account for one trip:
+
+        total freight      (on the quantity loaded, or received when ticked)
+      - deduction          shortage / damage / late delivery cut from him
+      = payable to him
+      - already paid       our advance + what the party paid him for us
+                           + later TransportPayment rows
+      = balance payable to the transporter
+
+    "Pending" is total - paid, before the deduction. Example: 10,000 total,
+    500 deduction, 5,000 paid -> pending 5,000, balance 4,500.
+    """
+    if figures is None:
+        figures = settlement(sale)
+    zero = Decimal("0.00")
+    total = figures["freight_total"]
+    deduction = money(getattr(sale, "transport_deduction", 0))
+    advance = figures["freight_paid_by_us"]
+    by_party = figures["freight_paid_by_party"]
+    payments = list(sale.transport_payments.all()) if sale.pk else []
+    later = money(sum((p.amount for p in payments), Decimal("0")))
+    paid = money(advance + by_party + later)
+    payable = max(money(total - deduction), zero)
+    return {
+        "in_books": sale.freight_borne_by not in FREIGHT_OFF_BOOKS,
+        "responsibility": FREIGHT_RESPONSIBILITY.get(sale.freight_borne_by, "company"),
+        "total": total,
+        "deduction": deduction,
+        "payable": payable,
+        "advance": advance,
+        "paid_by_party": by_party,
+        "later_paid": later,
+        "paid": paid,
+        "pending": max(money(total - paid), zero),
+        "balance": max(money(payable - paid), zero),
+        "overpaid": max(money(paid - payable), zero),
+        "payments": payments,
     }
 
 
@@ -631,6 +869,9 @@ def settlement(sale):
         "freight_cost": freight["cost"],
         "freight_payable_by_buyer": freight["payable_by_buyer"],
         "freight_outstanding": freight["outstanding"],
+        "freight_deduction": freight["deduction"],
+        "freight_kg": freight["kg"],
+        "freight_bags": freight["bags"],
         "net_receivable": net_receivable,
         "collected_by_broker": collected_by_broker,
     }

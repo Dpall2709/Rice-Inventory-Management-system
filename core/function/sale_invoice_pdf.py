@@ -210,7 +210,9 @@ def _transport_box(sale, st):
     if sale.transporter_name:
         details.append(f"Transporter: {sale.transporter_name}")
     if rate:
-        details.append(f"Weight: {figures['dispatched_kg'] / Decimal('1000'):.3f} ton @ Rs. {_rs(rate)} per ton")
+        from ..services.sale_service import freight_rate_text
+
+        details.append("Freight: " + freight_rate_text(sale, figures["freight_kg"], figures["freight_bags"]))
 
     mode = sale.freight_borne_by
     lines = [("Total freight for this trip", total)]
@@ -514,7 +516,17 @@ def build_invoice_pdf(company, sale):
     grand_index = len(total_rows)
     total_rows.append(("Invoice Total (Rs.)", _rs(sale.total_amount)))
     # No CD, brokerage, freight settlement, received or balance lines: those
-    # are settled inside the app and shown on the settlement statement.
+    # are settled inside the app and shown on the settlement statement -
+    # unless this sale asks for CD / brokerage to be printed: then they come
+    # below the total, for information ("Less: ...", "Net payable"). The
+    # taxable value, GST and the invoice total are the same either way.
+    from ..services.sale_service import invoice_deduction_lines
+
+    less_lines, net_payable = invoice_deduction_lines(sale)
+    for line in less_lines:
+        total_rows.append((line["label"], "- " + _rs(line["amount"])))
+    if less_lines:
+        total_rows.append(("Net Payable (Rs.)", _rs(net_payable)))
 
     totals = Table(
         [[_p(k, st["bold"] if i == grand_index else st["base"]),
@@ -636,7 +648,9 @@ def build_transport_invoice_pdf(company, sale):
     rows = [[_p("Description", st["th"]), _p("Amount (Rs.)", st["th_right"])]]
     description = f"Freight charges for goods invoice {sale.invoice_no} dated {sale.sale_date:%d-%m-%Y}"
     if sale.transport_rate_per_ton:
-        description += f" ({figures['dispatched_kg'] / Decimal('1000'):.3f} ton @ Rs. {_rs(sale.transport_rate_per_ton)}/ton)"
+        from ..services.sale_service import freight_rate_text
+
+        description += f" ({freight_rate_text(sale, figures['freight_kg'], figures['freight_bags'])})"
     rows.append([_p(description, st["base"]), _p(_rs(amount), st["right"])])
     rows.append([_p("Invoice Total", st["bold"]), _p(_rs(amount), st["right_bold"])])
     if paid_direct:
@@ -702,7 +716,9 @@ def _transport_slip(company, sale, figures, st):
     rows = [[_p("Freight", st["th"]), _p("Amount (Rs.)", st["th_right"])]]
     description = f"Total freight for this trip ({sale.get_freight_borne_by_display()})"
     if sale.transport_rate_per_ton:
-        description += f" - {figures['dispatched_kg'] / Decimal('1000'):.3f} ton @ Rs. {_rs(sale.transport_rate_per_ton)}/ton"
+        from ..services.sale_service import freight_rate_text
+
+        description += " - " + freight_rate_text(sale, figures["freight_kg"], figures["freight_bags"])
     rows.append([_p(description, st["base"]), _p(_rs(total), st["right_bold"])])
     if sale.freight_borne_by == sale.FREIGHT_ADVANCE:
         rows.append([_p("Advance paid by consignor to the driver", st["base"]), _p(_rs(figures["freight_paid_by_us"]), st["right"])])
@@ -710,6 +726,8 @@ def _transport_slip(company, sale, figures, st):
                      _p(_rs(figures["freight_payable_by_buyer"]), st["right_bold"])])
     elif sale.freight_borne_by in (sale.FREIGHT_US, sale.FREIGHT_INCLUDED):
         rows.append([_p("Freight is paid by the consignor. Nothing is payable by the consignee.", st["base"]), _p("-", st["right"])])
+    elif sale.freight_borne_by == sale.FREIGHT_SUPPLIER:
+        rows.append([_p("Freight is paid by the supplier. Nothing is payable by the consignee.", st["base"]), _p("-", st["right"])])
     else:
         if figures["freight_paid_by_us"]:
             rows.append([_p("Paid by consignor to the driver", st["base"]), _p(_rs(figures["freight_paid_by_us"]), st["right"])])

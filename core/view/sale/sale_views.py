@@ -29,6 +29,7 @@ from core.services.customer_ledger import (
     status_map_for_sales,
 )
 from core.services.sale_service import (
+    FREIGHT_OFF_BOOKS,
     StockError,
     sale_profit,
     earned_profit,
@@ -169,14 +170,19 @@ def _form_data(company, sale=None):
             "cd": float(customer.default_cash_discount_percent or 0),
         }
 
-    brokers = {
-        str(broker.id): {
+    from core.services.sale_service import invoice_print_defaults
+
+    brokers = {}
+    for broker in Broker.objects.for_company(company):
+        printing = invoice_print_defaults(company, broker)
+        brokers[str(broker.id)] = {
             "type": broker.commission_type,
             "rate": float(broker.commission_rate or 0),
             "cd": float(broker.default_cash_discount_percent or 0),
+            "cd_type": broker.default_cash_discount_type or Sale.CD_PERCENT,
+            "show_cd": printing["cd"],
+            "show_brokerage": printing["brokerage"],
         }
-        for broker in Broker.objects.for_company(company)
-    }
 
     stock = product_stock(company, exclude_sale=sale)
     products = {}
@@ -215,11 +221,14 @@ def _form_data(company, sale=None):
         for lot in stock_lots(company, exclude_sale=sale)
     }
 
+    printing = invoice_print_defaults(company)
     return {
         "customers": customers,
         "brokers": brokers,
         "products": products,
         "lots": lots,
+        "print_defaults": {"show_cd": printing["cd"], "show_brokerage": printing["brokerage"]},
+        "editing": bool(sale and sale.pk),
     }
 
 
@@ -364,6 +373,11 @@ def sale_detail(request, sale_id):
     )
 
     profit = sale_profit(sale)
+    from core.forms import TransportPaymentForm
+    from core.services.sale_service import invoice_deduction_lines, transport_account
+
+    transport = transport_account(sale, profit["settlement"])
+    invoice_lines_less, invoice_net = invoice_deduction_lines(sale, profit["settlement"])
     # Same rule as the truck register: profit counts as earned only as the
     # money comes in.
     profit["sale_amount"] = profit["settlement"]["net_receivable"]
@@ -391,6 +405,13 @@ def sale_detail(request, sale_id):
         "payments": payments,
         "profit": profit,
         "share_text": share_text,
+        "transport": transport,
+        "transport_form": TransportPaymentForm(initial={
+            "payment_date": timezone.localdate(), "payment_mode": "Cash",
+            "amount": transport["balance"] or None,
+        }),
+        "invoice_less": invoice_lines_less,
+        "invoice_net": invoice_net,
     })
 
 
@@ -643,13 +664,20 @@ def settle_sale(request, sale_id):
             }
             if not sale.cash_discount_percent:
                 if sale.broker_id and sale.collect_from == Sale.COLLECT_FROM_BROKER:
+                    initial["cash_discount_type"] = sale.broker.default_cash_discount_type or Sale.CD_PERCENT
                     initial["cash_discount_percent"] = sale.broker.default_cash_discount_percent
                 elif sale.customer_id:
                     initial["cash_discount_percent"] = sale.customer.default_cash_discount_percent
+            # Freight follows what actually arrived (rate x quantity received).
+            initial["freight_on_received"] = sale.freight_borne_by not in FREIGHT_OFF_BOOKS
         form = SettlementForm(instance=sale, initial=initial)
 
+    from core.services.sale_service import transport_account
+
+    profit = sale_profit(sale)
     return render(request, "core/sale_settle.html", {
         "form": form,
         "sale": sale,
-        "profit": sale_profit(sale),
+        "profit": profit,
+        "transport": transport_account(sale, profit["settlement"]),
     })

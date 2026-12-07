@@ -98,6 +98,10 @@ def me(request):
             "industry": company.industry,
             "default_freight_mode": company.default_freight_mode,
             "invoice_prefix": company.invoice_prefix,
+            "purchase_hamali_enabled": company.purchase_hamali_enabled,
+            "sale_hamali_enabled": company.sale_hamali_enabled,
+            "show_cd_on_invoice": company.show_cd_on_invoice,
+            "show_brokerage_on_invoice": company.show_brokerage_on_invoice,
         },
         "subscription": {
             # Free-access mode: never expired, no end date to show.
@@ -301,7 +305,7 @@ class SaleViewSet(CompanyScoped, DateRangeMixin, mixins.ListModelMixin, mixins.R
         queryset = (
             self.base_queryset()
             .select_related("customer", "broker")
-            .prefetch_related("items__product__unit", "items__product__rate_unit")
+            .prefetch_related("items__product__unit", "items__product__rate_unit", "transport_payments")
             .order_by("-sale_date", "-id")
         )
         customer = self.request.query_params.get("customer")

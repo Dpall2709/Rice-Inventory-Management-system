@@ -1,5 +1,5 @@
 {% load i18n form_tags %}
-{# The sale's full account, from supplier to party - used on the invoice page and the settlement page. Needs `sale` and `profit` (sale_service.sale_profit). #}
+{# The sale's full account, from supplier to party - used on the invoice page and the settlement page. Needs `sale` and `profit` (sale_service.sale_profit); with `transport` (sale_service.transport_account) the transporter's account is added. #}
 {% with s=profit.settlement %}
 <div class="truck-account">
   <div class="truck-col">
@@ -35,7 +35,7 @@
       <dt>{% translate "Goods cost (supplier rate + purchase expenses)" %}</dt>
       <dd class="num">{% if profit.goods_cost is not None %}− ₹ <span class="inr-abs" data-value="{{ profit.goods_cost }}">{{ profit.goods_cost }}</span>{% else %}<span class="muted">{% translate "unknown" %}</span>{% endif %}</dd>
       {% if profit.loading %}<dt>{% translate "Loading / hamali" %}</dt><dd class="num">− ₹ <span class="inr-abs" data-value="{{ profit.loading }}">{{ profit.loading }}</span></dd>{% endif %}
-      {% if profit.freight_cost %}<dt>{% translate "Freight (advance + balance)" %}</dt><dd class="num">− ₹ <span class="inr-abs" data-value="{{ profit.freight_cost }}">{{ profit.freight_cost }}</span></dd>{% endif %}
+      {% if profit.freight_cost %}<dt>{% translate "Freight (advance + balance)" %}{% if s.freight_deduction %} <span class="muted small">({% translate "after deduction" %} ₹ {{ s.freight_deduction }})</span>{% endif %}</dt><dd class="num">− ₹ <span class="inr-abs" data-value="{{ profit.freight_cost }}">{{ profit.freight_cost }}</span></dd>{% endif %}
       {% if profit.commission_we_pay %}<dt>{% translate "Broker commission you pay" %}</dt><dd class="num">− ₹ <span class="inr-abs" data-value="{{ profit.commission_we_pay }}">{{ profit.commission_we_pay }}</span></dd>{% endif %}
     </dl>
     {% if profit.profit is not None %}
@@ -50,4 +50,5 @@
     {% endif %}
   </div>
 </div>
+{% if transport %}<div style="margin-top:12px;">{% include "core/partials/transport_account.html" %}</div>{% endif %}
 {% endwith %}

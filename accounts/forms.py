@@ -235,6 +235,7 @@ class BusinessProfileForm(forms.ModelForm):
             "invoice_prefix", "invoice_terms", "default_margin_percent",
             "purchase_hamali_basis", "purchase_hamali_rate", "purchase_hamali_times", "sale_hamali_basis", "sale_hamali_rate", "sale_hamali_times", "sale_hamali_billed",
             "industry", "default_freight_mode", "numbering_year", "default_round_off",
+            "purchase_hamali_enabled", "sale_hamali_enabled", "show_cd_on_invoice", "show_brokerage_on_invoice",
         ]
         labels = {
             "company_name": _("Business name"),
@@ -267,6 +268,10 @@ class BusinessProfileForm(forms.ModelForm):
             "default_freight_mode": _("Usual freight arrangement"),
             "numbering_year": _("Invoice numbers restart every"),
             "default_round_off": _("Round invoice and bill totals to whole rupees"),
+            "purchase_hamali_enabled": _("Apply hamali on purchases"),
+            "sale_hamali_enabled": _("Apply hamali on sales"),
+            "show_cd_on_invoice": _("Print cash discount (CD) on invoices"),
+            "show_brokerage_on_invoice": _("Print brokerage on invoices"),
         }
         help_texts = {
             "gst_number": _("Optional. Filling it sets your state and PAN automatically."),
@@ -283,6 +288,10 @@ class BusinessProfileForm(forms.ModelForm):
             "default_freight_mode": _("New sales start with this; it can be changed on each sale."),
             "numbering_year": _("Sales: PREFIX-2026-0001; purchases: PUR-2026-0001. The financial year runs April to March and is named by the year it starts."),
             "default_round_off": _("New sales and purchases start with this; switch it off on any one bill."),
+            "purchase_hamali_enabled": _("Off: no automatic hamali on purchase bills - the labour amount is typed by hand."),
+            "sale_hamali_enabled": _("Off: no automatic hamali on sales - the loading charge is typed by hand."),
+            "show_cd_on_invoice": _("Off keeps the invoice clean. On: “Less: Cash discount” and “Net payable” are printed below the total. A broker or a sale can change it."),
+            "show_brokerage_on_invoice": _("On: “Less: Brokerage” is printed below the total when the party pays the broker. A broker or a sale can change it."),
             "bank_ifsc": _("11 characters, e.g. SBIN0001234. Printed on the invoice."),
         }
         widgets = {
@@ -335,6 +344,8 @@ class BusinessProfileForm(forms.ModelForm):
         self.fields["industry"].required = False
         self.fields["numbering_year"].required = False
         self.fields["default_round_off"].required = False
+        for name in ("purchase_hamali_enabled", "sale_hamali_enabled", "show_cd_on_invoice", "show_brokerage_on_invoice"):
+            self.fields[name].required = False
 
         if read_only:
             for field in self.fields.values():
@@ -506,6 +517,25 @@ class BusinessProfileForm(forms.ModelForm):
             self.instance.state = self.cleaned_data["state"] or ""
         if "pan_number" in self.cleaned_data:
             self.instance.pan_number = self.cleaned_data["pan_number"] or ""
+
+    # Switches are only read when the page showed them (a marker field is
+    # posted with each group); any other post keeps what the business had.
+    def _switch(self, name, marker):
+        if not self.data.get(marker):
+            return getattr(self.instance, name)
+        return bool(self.cleaned_data.get(name))
+
+    def clean_purchase_hamali_enabled(self):
+        return self._switch("purchase_hamali_enabled", "hamali_switches_shown")
+
+    def clean_sale_hamali_enabled(self):
+        return self._switch("sale_hamali_enabled", "hamali_switches_shown")
+
+    def clean_show_cd_on_invoice(self):
+        return self._switch("show_cd_on_invoice", "invoice_lines_shown")
+
+    def clean_show_brokerage_on_invoice(self):
+        return self._switch("show_brokerage_on_invoice", "invoice_lines_shown")
 
     def clean_default_freight_mode(self):
         return self.cleaned_data.get("default_freight_mode") or "us"

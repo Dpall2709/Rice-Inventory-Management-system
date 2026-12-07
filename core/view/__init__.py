@@ -22,6 +22,8 @@ from .purchase.purchase_list import (
     purchase_list,
 )
 from .purchase.payments import add_mill_payment, add_purchase_payment
+from .purchase.hamali_charges import hamali_charges, mark_expense_paid
+from .sale.transport_payments import add_transport_payment, delete_transport_payment
 from .purchase.scan import discard_scan, purchase_bill_file, scan_add_supplier, scan_purchase_bill
 from .sale.sale_views import (
     add_customer_payment,

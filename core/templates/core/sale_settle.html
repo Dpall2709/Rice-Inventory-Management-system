@@ -22,6 +22,7 @@
 <div class="two-col">
   <form method="POST" class="card" novalidate>
     {% csrf_token %}
+    <input type="hidden" name="freight_received_shown" value="1">
     <p class="muted small" style="margin-bottom:14px;">
       {% translate "Enter what the party's slip says. They pay on the quantity they received, minus their cash discount, the brokerage if they pay the broker, and the freight balance they paid the driver." %}
     </p>
@@ -29,8 +30,12 @@
     <div class="form-grid">
       {% for field in form %}
         <div class="field {% if field.errors %}has-error{% endif %}">
+          {% if field.name == 'freight_on_received' %}
+          <label class="check-line">{{ field }} {{ field.label }}</label>
+          {% else %}
           <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% endif %}</label>
           {{ field }}
+          {% endif %}
           {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
           {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
         </div>

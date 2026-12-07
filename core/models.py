@@ -142,6 +142,16 @@ class Company(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Hamali switches: off = no automatic hamali on that side (the rule
+    # fields are hidden and any labour / loading amount is typed by hand).
+    purchase_hamali_enabled = models.BooleanField(default=True)
+    sale_hamali_enabled = models.BooleanField(default=True)
+    # Print the cash discount / brokerage the party cuts below the invoice
+    # total ("Less: ...", "Net payable"). Off = the clean invoice. A broker
+    # can override these; each sale keeps its own choice.
+    show_cd_on_invoice = models.BooleanField(default=False)
+    show_brokerage_on_invoice = models.BooleanField(default=False)
+
     def __str__(self):
         return self.company_name
 
@@ -663,6 +673,9 @@ class Purchase(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
 
+    # Labour amount typed over the worked-out hamali: kept as typed.
+    hamali_manual = models.BooleanField(default=False)
+
     objects = SupplierPurchaseManager()
     # Supplier bills AND internal production entries.
     all_objects = TenantManager()
@@ -852,7 +865,8 @@ class Broker(models.Model):
     commission_rate = models.DecimalField(max_digits=12, decimal_places=3, default=0)
 
     # Cash discount (CD) the broker takes off sales he brings, e.g. 1.5%.
-    default_cash_discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    # The rate's meaning follows default_cash_discount_type (%, rupees, per ton).
+    default_cash_discount_percent = models.DecimalField(max_digits=12, decimal_places=3, default=0)
 
     # Commission you already owed this broker before using this software.
     opening_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -863,6 +877,13 @@ class Broker(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
+
+    # How his CD is worked out (same choices as Sale.cash_discount_type).
+    default_cash_discount_type = models.CharField(max_length=10, default="percent")
+    # Print CD / brokerage on invoices of his sales. Empty = the business
+    # setting (Company.show_cd_on_invoice / show_brokerage_on_invoice).
+    show_cd_on_invoice = models.BooleanField(null=True, blank=True, default=None)
+    show_brokerage_on_invoice = models.BooleanField(null=True, blank=True, default=None)
 
     objects = TenantManager()
 
@@ -982,6 +1003,9 @@ class Sale(models.Model):
     FREIGHT_INCLUDED = "included"
     FREIGHT_SEPARATE = "separate"
     FREIGHT_ADVANCE = "advance"
+    # The supplier pays the truck (delivers straight to the buyer, FOR): the
+    # freight is neither your cost nor the buyer's - it is only tracked.
+    FREIGHT_SUPPLIER = "supplier"
     FREIGHT_CHOICES = [
         (FREIGHT_US, _("A - Seller pays freight (FOR delivery)")),
         (FREIGHT_ADVANCE, _("F - Seller pays an advance, buyer pays the balance")),
@@ -990,6 +1014,7 @@ class Sale(models.Model):
         (FREIGHT_BILL, _("D - Separate transport invoice to buyer")),
         (FREIGHT_INCLUDED, _("E - Freight included in the sale rate")),
         (FREIGHT_SEPARATE, _("Buyer settles directly with the transporter")),
+        (FREIGHT_SUPPLIER, _("S - Supplier pays the transporter")),
     ]
     # Freight that appears on the goods invoice itself.
     FREIGHT_ON_INVOICE = (FREIGHT_CUSTOMER, FREIGHT_SHARED)
@@ -1108,6 +1133,34 @@ class Sale(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
+
+    # ---- freight basis and transporter account (see freight_figures) ----
+    # What transport_rate_per_ton is charged on: per ton (the old meaning),
+    # per bag / pack, or per quintal.
+    FREIGHT_RATE_TON = "ton"
+    FREIGHT_RATE_BAG = "bag"
+    FREIGHT_RATE_QUINTAL = "quintal"
+    FREIGHT_RATE_BASIS_CHOICES = [
+        (FREIGHT_RATE_TON, _("per ton")),
+        (FREIGHT_RATE_BAG, _("per bag / pack")),
+        (FREIGHT_RATE_QUINTAL, _("per quintal")),
+    ]
+    freight_rate_basis = models.CharField(max_length=10, choices=FREIGHT_RATE_BASIS_CHOICES, default=FREIGHT_RATE_TON)
+    # The quantity (tons / bags / quintals) a typed freight_amount was agreed
+    # for. When the quantity changes the amount is re-derived in proportion.
+    freight_basis_qty = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
+    # Ticked at unloading: freight is paid on what was received, not loaded.
+    freight_on_received = models.BooleanField(default=False)
+    # Packs the party received, when fewer than were sent (empty = all).
+    received_bags = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
+    # Shortage / damage / late delivery cut from the transporter's fare.
+    transport_deduction = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    transport_deduction_note = models.CharField(max_length=150, blank=True)
+    # Hamali amount typed over the worked-out figure: kept as typed.
+    hamali_manual = models.BooleanField(default=False)
+    # Print the CD / brokerage the party cuts below the invoice total.
+    show_cd_on_invoice = models.BooleanField(default=False)
+    show_brokerage_on_invoice = models.BooleanField(default=False)
 
     objects = TenantManager()
 
@@ -1425,13 +1478,46 @@ class PurchaseExpense(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # Unpaid = still owed to the labour / transporter (e.g. hamali to be paid
+    # later). Paid or not, it is part of the cost. Old rows count as paid.
+    is_paid = models.BooleanField(default=True)
+    paid_date = models.DateField(null=True, blank=True)
+
     objects = TenantManager()
+
+    # Categories that are loading / unloading labour (the hamali page).
+    HAMALI_CATEGORIES = (LABOUR, LOADING, UNLOADING)
 
     class Meta:
         ordering = ["id"]
 
     def __str__(self):
         return f"{self.get_category_display()} - {self.amount}"
+
+
+class TransportPayment(models.Model):
+    """
+    Money paid to the transporter for one sale's trip after it was entered
+    (the advance at loading stays on the sale). Feeds the transporter
+    account on the sale: total - deduction - paid = balance.
+    """
+
+    company_path = "sale__company"
+
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="transport_payments")
+    payment_date = models.DateField()
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    payment_mode = models.CharField(max_length=50, blank=True)
+    notes = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["payment_date", "id"]
+
+    def __str__(self):
+        return f"{self.sale_id}: transport {self.amount}"
 
 
 class TaxAdjustment(models.Model):

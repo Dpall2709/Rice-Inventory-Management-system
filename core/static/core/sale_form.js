@@ -6,7 +6,9 @@
        line taxable   = qty x pack size x rate
        line GST       = taxable x GST% (0 when the invoice has no GST)
        CGST/SGST or IGST from the chosen tax type (or as typed by hand)
-       freight        = typed total, else weight / 1000 x rate per ton,
+       freight        = quantity x rate (per ton / bag / quintal); a typed
+                        total follows the quantity it was typed for (on an
+                        edit, fewer bags = proportionally less freight),
                         else what was paid to the transporter
        buyer's share  = by the freight arrangement (A-F, see freight_figures)
        invoice total  = goods + GST + freight on the invoice, rounded when round-off is on
@@ -256,15 +258,38 @@
     var taxes = manualGst(taxType, cgst, sgst, igst);
     cgst = taxes.cgst; sgst = taxes.sgst; igst = taxes.igst;
 
-    // Freight - mirrors freight_figures() in sale_service.py.
+    // Freight - mirrors freight_figures() / normalize_freight() in sale_service.py.
     var weighbridgeKg = num(form.querySelector("[data-loading-weight]"));
     var dispatchedKg = weighbridgeKg || kg;
     var ton = dispatchedKg / 1000;
     var paidByUs = num(form.querySelector('[data-transport="dealer"]'));
     var paidByParty = num(form.querySelector('[data-transport="customer"]'));
-    var typedFreight = num(form.querySelector('[data-transport="amount"]'));
-    var rateFreight = Math.round(ton * num(form.querySelector('[data-transport="rate"]')) * 100) / 100;
+    var basisSel = form.querySelector('[data-transport="basis"]');
+    var basis = basisSel ? basisSel.value || "ton" : "ton";
+    var divisor = basis === "bag" ? 1 : (basis === "quintal" ? 100 : 1000);
+    // Measured in the bill's own units: packs for a per-bag rate, else kg.
+    var freightBase = basis === "bag" ? bags : dispatchedKg;
+    var measure = freightBase / divisor;
+    var amountInput = form.querySelector('[data-transport="amount"]');
+    var rateInput = form.querySelector('[data-transport="rate"]');
+    var baseInput = form.querySelector('[data-transport="basis-qty"]');
+    var typedFreight = num(amountInput);
+    // A typed total follows the quantity: on an edit, when the bags or the
+    // weight change, the total is re-worked in proportion and the quantity
+    // it now stands for is remembered (the server does the same).
+    if (typedFreight > 0 && baseInput) {
+      var agreedFor = parseFloat(baseInput.value) || 0;
+      if (data.editing && agreedFor > 0 && freightBase > 0 && Math.abs(agreedFor - freightBase) > 0.0005 && !amountInput.dataset.typing) {
+        typedFreight = Math.round(typedFreight * freightBase / agreedFor * 100) / 100;
+        amountInput.value = typedFreight.toFixed(2);
+      }
+      if (freightBase > 0) baseInput.value = String(Math.round(freightBase * 1000) / 1000);
+    } else if (baseInput) {
+      baseInput.value = "";
+    }
+    var rateFreight = Math.round(measure * num(rateInput) * 100) / 100;
     var freight = typedFreight || rateFreight || (paidByUs + paidByParty);
+    var rateInForce = typedFreight && measure ? typedFreight / measure : num(rateInput);
     var freightBy = form.querySelector("[data-freight-by]");
     freightBy = freightBy ? freightBy.value : "us";
 
@@ -273,10 +298,11 @@
     if (freightBy === "customer" || freightBy === "bill") share = freight;
     else if (freightBy === "shared") share = Math.min(num(form.querySelector('[data-transport="share"]')), freight);
     else if (freightBy === "advance") share = (recoverBox && !recoverBox.checked) ? Math.max(freight - paidByUs, 0) : freight;
-    var inBooks = freightBy !== "separate";
+    var inBooks = freightBy !== "separate" && freightBy !== "supplier";
     // F: the buyer pays the driver what is left after our advance.
     var payableByBuyer = freightBy === "advance" ? Math.max(freight - paidByUs, 0) : share;
     var freightOutstanding = freightBy === "advance" ? Math.max(payableByBuyer - paidByParty, 0) : 0;
+    if (!inBooks) share = 0;
     var freightOnInvoice = (freightBy === "customer" || freightBy === "shared") ? share : 0;
     var freightAdj = inBooks ? share - paidByParty : 0;
     var freightCost = inBooks ? freight - share : 0;
@@ -327,6 +353,10 @@
 
     setAll('[data-sum="ton"]', ton.toFixed(3));
     setAll('[data-sum="freight"]', inr(freight));
+    setAll('[data-sum="freight_rate"]', String(Math.round(rateInForce * 1000) / 1000));
+    setAll('[data-sum="freight_unit"]', (text.units && text.units[basis]) || basis);
+    form.querySelectorAll("[data-show-freight-rate]").forEach(function (el) { el.style.display = rateInForce ? "" : "none"; });
+    form.querySelectorAll("[data-freight-implied]").forEach(function (el) { el.hidden = !typedFreight; });
     setAll('[data-sum="freight_share"]', inr(share));
     setAll('[data-sum="freight_cost_box"]', inr(freightCost));
     setAll('[data-sum="freight_due"]', inr(Math.max(freight - paidByUs - paidByParty, 0)));
@@ -429,26 +459,40 @@
     }
   }
 
+  // Print CD / brokerage below the invoice total: the broker's (or the
+  // business) default, unless the user ticked or unticked the box.
+  function fillPrintBoxes(broker) {
+    var defaults = broker || data.print_defaults || {};
+    [["cd", defaults.show_cd], ["brokerage", defaults.show_brokerage]].forEach(function (pair) {
+      var box = form.querySelector('[data-show-on-invoice="' + pair[0] + '"]');
+      if (box && !box.dataset.touched) box.checked = !!pair[1];
+    });
+  }
+
   function onBrokerChange(fill) {
     var broker = brokerSelect && data.brokers ? data.brokers[brokerSelect.value] : null;
     var collectFrom = form.querySelector("[data-collect-from]");
     var cdInput = form.querySelector("[data-cd]");
     var cdTypeSel = form.querySelector("[data-cd-type]");
-    // Saved CD defaults are percentages - only filled while CD is a percentage.
-    if (cdInput && cdTypeSel && cdTypeSel.value !== "percent") cdInput = null;
+    var cdFree = cdInput && !cdInput.dataset.touched && !(cdTypeSel && cdTypeSel.dataset.touched);
     if (fill) {
       if (broker) {
-        if (commissionType) commissionType.value = broker.type;
-        if (commissionRate) commissionRate.value = broker.rate;
+        // His usual deal: commission type + rate, CD type + rate.
+        if (commissionType && !commissionType.dataset.touched) commissionType.value = broker.type;
+        if (commissionRate && !commissionRate.dataset.touched) commissionRate.value = broker.rate;
         // A broker sale: he collects, cuts his brokerage and the CD.
         if (collectFrom) collectFrom.value = "broker";
-        if (cdInput && !cdInput.dataset.touched) cdInput.value = broker.cd || 0;
+        if (cdFree) {
+          if (cdTypeSel) cdTypeSel.value = broker.cd_type || "percent";
+          cdInput.value = broker.cd || 0;
+        }
       } else {
         // Direct sale: the customer pays, no brokerage; CD only if the customer takes one.
         if (collectFrom) collectFrom.value = "customer";
         var customer = customerSelect && data.customers ? data.customers[customerSelect.value] : null;
-        if (cdInput && !cdInput.dataset.touched) cdInput.value = customer ? (customer.cd || 0) : 0;
+        if (cdFree && (!cdTypeSel || cdTypeSel.value === "percent")) cdInput.value = customer ? (customer.cd || 0) : 0;
       }
+      fillPrintBoxes(broker);
     }
     recalculate();
   }
@@ -494,13 +538,32 @@
   });
 
   form.addEventListener("input", function (e) {
-    if (e.target.matches('[data-cell="gst"]') || e.target.matches('[data-cell="bag_weight"]') || e.target.matches("[data-cd]") || e.target.matches("[data-loading]")) e.target.dataset.touched = "1";
+    if (e.target.matches('[data-cell="gst"]') || e.target.matches('[data-cell="bag_weight"]') || e.target.matches("[data-cd]") || e.target.matches("[data-loading]") ||
+        e.target.matches("[data-commission-rate]")) e.target.dataset.touched = "1";
     if (e.target.matches('[data-cell="bag_weight"]')) refreshLots(e.target.closest("[data-line]"));
+    // Rate per unit is the source of truth: typing a rate drops a typed total.
+    if (e.target.matches('[data-transport="rate"]')) {
+      var amountBox = form.querySelector('[data-transport="amount"]');
+      if (amountBox && amountBox.value) amountBox.value = "";
+    }
+    // A total typed now stands for the quantity on screen.
+    if (e.target.matches('[data-transport="amount"]')) {
+      e.target.dataset.typing = "1";
+      recalculate();
+      delete e.target.dataset.typing;
+      return;
+    }
     recalculate();
   });
 
   form.addEventListener("change", function (e) {
     var target = e.target;
+    if (target.matches("[data-show-on-invoice]") || target.matches("[data-cd-type]") || target.matches("[data-commission-type]")) target.dataset.touched = "1";
+    // A new rate basis: a typed total now stands for the quantity in the new unit.
+    if (target.matches('[data-transport="basis"]')) {
+      var agreed = form.querySelector('[data-transport="basis-qty"]');
+      if (agreed) agreed.value = "";
+    }
     if (target.matches("[data-product]")) onProductChange(target.closest("[data-line]"));
     else if (target === customerSelect) { showCustomer(true); recalculate(); }
     else if (target === brokerSelect) onBrokerChange(true);

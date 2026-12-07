@@ -481,9 +481,18 @@ class HamaliFieldsMixin:
     HAMALI_FIELDS = ("hamali_basis", "hamali_rate", "hamali_times")
 
     def setup_hamali(self):
-        from core.services.hamali import company_defaults
+        from core.services.hamali import company_defaults, hamali_enabled
 
         defaults = company_defaults(self.company, self.hamali_side)
+        # Off in the business profile: no rule fields, the amount is typed.
+        self.hamali_enabled = hamali_enabled(self.company, self.hamali_side)
+        if "hamali_manual" in self.fields:
+            self.fields["hamali_manual"].required = False
+            self.fields["hamali_manual"].widget = forms.CheckboxInput(attrs={"data-hamali": "manual"})
+            self.fields["hamali_manual"].label = _("I typed the amount myself (keep it)")
+            self.fields["hamali_manual"].help_text = _(
+                "Ticked by itself when you change the worked-out amount. Untick to work it out again."
+            )
         names = list(self.HAMALI_FIELDS) + (["hamali_billed"] if "hamali_billed" in self.fields else [])
         for name in names:
             field = self.fields[name]
@@ -519,9 +528,19 @@ class HamaliFieldsMixin:
                 cleaned[name] = bool(cleaned.get(name))
             elif cleaned.get(name) in (None, ""):
                 cleaned[name] = defaults[key] if name != "hamali_rate" else 0
+        if "hamali_manual" in self.fields:
+            if posted:
+                cleaned["hamali_manual"] = bool(cleaned.get("hamali_manual"))
+            else:
+                cleaned["hamali_manual"] = bool(self.instance.pk and self.instance.hamali_manual)
+        if not getattr(self, "hamali_enabled", True):
+            # Hamali switched off for this side: nothing is worked out.
+            cleaned["hamali_rate"] = 0
         rate = cleaned.get("hamali_rate") or 0
         if rate < 0:
             self.add_error("hamali_rate", _("Cannot be negative."))
+        if rate <= 0 and "hamali_manual" in self.fields:
+            cleaned["hamali_manual"] = False
         if int(cleaned.get("hamali_times") or 1) not in (1, 2):
             self.add_error("hamali_times", _("Choose once or twice."))
         return cleaned
@@ -609,6 +628,14 @@ class PurchaseForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
         required=False, label=_("Mill charged this on the bill"),
         widget=forms.CheckboxInput(attrs={"data-charge-bymill": "labour"}),
     )
+    # Your own labour / hamali: paid on the spot (default) or still owed.
+    # Unpaid it is still part of the cost; it shows as pending until marked
+    # paid (PurchaseExpense.is_paid / paid_date).
+    hamali_paid_now = forms.BooleanField(
+        required=False, initial=True, label=_("Hamali paid now"),
+        widget=forms.CheckboxInput(attrs={"data-hamali-paid": "1"}),
+        help_text=_("Untick if the labour will be paid later - it is listed as pending under Unloading / hamali charges."),
+    )
 
     expense_other = forms.DecimalField(
         required=False, min_value=0, decimal_places=2, label=_("Other expense (₹)"),
@@ -653,6 +680,7 @@ class PurchaseForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
             "hamali_basis",
             "hamali_rate",
             "hamali_times",
+            "hamali_manual",
             "notes",
         ]
         widgets = {
@@ -760,6 +788,14 @@ class PurchaseForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
         paid = cleaned.get("amount_paid_now") or 0
         if paid and not cleaned.get("payment_mode"):
             self.add_error("payment_mode", _("Choose how you paid."))
+
+        # The "Hamali paid now" box is only read when the page showed it;
+        # otherwise (None) a new bill counts as paid and an edit keeps what
+        # the expense had.
+        if self.data.get("hamali_paid_shown"):
+            cleaned["hamali_paid_now"] = bool(cleaned.get("hamali_paid_now"))
+        else:
+            cleaned["hamali_paid_now"] = None
 
         _round_off_choice(self, cleaned)
         self.clean_hamali(cleaned)
@@ -905,7 +941,10 @@ class BrokerForm(forms.ModelForm):
             "gst_number",
             "commission_type",
             "commission_rate",
+            "default_cash_discount_type",
             "default_cash_discount_percent",
+            "show_cd_on_invoice",
+            "show_brokerage_on_invoice",
             "opening_balance",
             "notes",
         ]
@@ -917,7 +956,7 @@ class BrokerForm(forms.ModelForm):
             "gst_number": forms.TextInput(attrs={"class": "input", "style": "text-transform:uppercase"}),
             "commission_type": forms.Select(attrs={"class": "select"}),
             "commission_rate": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0"}),
-            "default_cash_discount_percent": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0", "max": "100"}),
+            "default_cash_discount_percent": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0"}),
             "opening_balance": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0"}),
             "notes": forms.Textarea(attrs={"class": "textarea", "rows": 2}),
         }
@@ -929,13 +968,18 @@ class BrokerForm(forms.ModelForm):
             "gst_number": _("GST number"),
             "commission_type": _("Commission is charged"),
             "commission_rate": _("Commission rate"),
-            "default_cash_discount_percent": _("Cash discount (CD) % on his sales"),
+            "default_cash_discount_percent": _("Cash discount (CD) rate on his sales"),
+            "default_cash_discount_type": _("His CD is"),
+            "show_cd_on_invoice": _("Print CD on the invoice"),
+            "show_brokerage_on_invoice": _("Print brokerage on the invoice"),
             "opening_balance": _("Opening balance (₹)"),
             "notes": _("Notes"),
         }
         help_texts = {
             "commission_rate": _("His usual rate, e.g. 0.10 per kg. You can change it on each sale."),
-            "default_cash_discount_percent": _("Filled into each sale he brings, e.g. 1.5."),
+            "default_cash_discount_percent": _("Filled into each sale he brings, e.g. 1.5 (%), 500 (₹) or 20 (₹ per ton)."),
+            "show_cd_on_invoice": _("Shown below the invoice total as “Less: Cash discount”. Each sale can change it."),
+            "show_brokerage_on_invoice": _("Shown below the invoice total as “Less: Brokerage” when the party pays the broker. Each sale can change it."),
             "opening_balance": _("Commission you already owed him before using this software."),
         }
 
@@ -943,6 +987,45 @@ class BrokerForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.company = company or getattr(self.instance, "company", None)
         self.fields["mobile"].required = False
+        self.fields["default_cash_discount_type"] = forms.ChoiceField(
+            choices=Sale.CD_TYPES, required=False, label=self.Meta.labels["default_cash_discount_type"],
+            widget=forms.Select(attrs={"class": "select"}),
+            initial=self.instance.default_cash_discount_type or Sale.CD_PERCENT,
+        )
+        for name in ("show_cd_on_invoice", "show_brokerage_on_invoice"):
+            widget = forms.NullBooleanSelect(attrs={"class": "select"})
+            widget.choices = [("unknown", _("As in the business profile")), ("true", _("Yes, print it")), ("false", _("No"))]
+            self.fields[name] = forms.NullBooleanField(
+                required=False, widget=widget, label=self.Meta.labels[name], help_text=self.Meta.help_texts[name],
+            )
+        self.fields["default_cash_discount_percent"].required = False
+
+    def _kept(self, name, value):
+        """A setting the page did not send keeps what the broker had."""
+        if self.add_prefix(name) not in self.data and self.instance.pk:
+            return getattr(self.instance, name)
+        return value
+
+    def clean_default_cash_discount_type(self):
+        value = self._kept("default_cash_discount_type", self.cleaned_data.get("default_cash_discount_type"))
+        return value or Sale.CD_PERCENT
+
+    def clean_show_cd_on_invoice(self):
+        return self._kept("show_cd_on_invoice", self.cleaned_data.get("show_cd_on_invoice"))
+
+    def clean_show_brokerage_on_invoice(self):
+        return self._kept("show_brokerage_on_invoice", self.cleaned_data.get("show_brokerage_on_invoice"))
+
+    def clean(self):
+        cleaned = super().clean()
+        cd = cleaned.get("default_cash_discount_percent")
+        if cd is None:
+            cleaned["default_cash_discount_percent"] = 0
+        elif cd < 0:
+            self.add_error("default_cash_discount_percent", _("Cannot be negative."))
+        elif cleaned.get("default_cash_discount_type", Sale.CD_PERCENT) == Sale.CD_PERCENT and cd > 100:
+            self.add_error("default_cash_discount_percent", _("Cannot be more than 100%."))
+        return cleaned
 
     def clean_broker_name(self):
         name = (self.cleaned_data["broker_name"] or "").strip()
@@ -1022,7 +1105,12 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
             "hamali_basis",
             "hamali_rate",
             "hamali_times",
+            "hamali_manual",
             "hamali_billed",
+            "freight_rate_basis",
+            "freight_basis_qty",
+            "show_cd_on_invoice",
+            "show_brokerage_on_invoice",
             "broker_paid_by",
             "cash_discount_type",
             "cash_discount_percent",
@@ -1061,6 +1149,10 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
             "cash_discount_percent": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0", "data-cd": "1"}),
             "round_off_enabled": forms.CheckboxInput(attrs={"data-round-off": "1"}),
             "freight_advance_recover": forms.CheckboxInput(attrs={"data-advance-recover": "1"}),
+            "freight_rate_basis": forms.Select(attrs={"class": "select", "data-transport": "basis"}),
+            "freight_basis_qty": forms.HiddenInput(attrs={"data-transport": "basis-qty"}),
+            "show_cd_on_invoice": forms.CheckboxInput(attrs={"data-show-on-invoice": "cd"}),
+            "show_brokerage_on_invoice": forms.CheckboxInput(attrs={"data-show-on-invoice": "brokerage"}),
             "advance_received": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0", "data-advance": "1"}),
             "advance_mode": forms.Select(attrs={"class": "select"}, choices=PAYMENT_MODE_CHOICES),
             "notes": forms.Textarea(attrs={"class": "textarea", "rows": 2, "placeholder": _("Anything to remember about this sale")}),
@@ -1077,12 +1169,15 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
             "driver_name": _("Driver name"),
             "driver_mobile": _("Driver mobile"),
             "transporter_name": _("Transporter"),
-            "transport_rate_per_ton": _("Freight rate per ton (₹)"),
+            "transport_rate_per_ton": _("Freight rate (₹)"),
+            "freight_rate_basis": _("Rate is"),
             "freight_amount": _("Total freight (₹)"),
             "freight_customer_share": _("Buyer's share of freight (₹)"),
             "transport_paid_by_dealer": _("Freight / advance paid by you to the transporter (₹)"),
             "transport_paid_by_customer": _("Freight the buyer paid the transporter (₹)"),
             "freight_borne_by": _("Freight arrangement"),
+            "show_cd_on_invoice": _("Show CD on invoice"),
+            "show_brokerage_on_invoice": _("Show brokerage on invoice"),
             "loading_charge": _("Loading / handling charge (₹)"),
             "loading_weight_kg": _("Weighbridge weight at loading (kg)"),
             "collect_from": _("Who pays us"),
@@ -1103,7 +1198,9 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
             "advance_received": _("Money the customer paid at the time of sale. Later payments are added from the invoice page."),
             "loading_charge": _("What you pay the labour for loading this truck - counted in profit. With a hamali rate it is worked out as quantity × rate × times."),
             "loading_weight_kg": _("Leave empty if it equals quantity × pack size."),
-            "freight_amount": _("Leave empty to use weight × rate per ton, or what was paid to the transporter."),
+            "freight_amount": _("Leave empty to use quantity × rate. A total typed here is re-worked in proportion when the quantity changes, and its rate per unit is kept."),
+            "show_cd_on_invoice": _("Printed below the total as “Less: Cash discount” and “Net payable”. GST and the invoice total do not change."),
+            "show_brokerage_on_invoice": _("Printed below the total as “Less: Brokerage” when the party pays the broker."),
             "freight_customer_share": _("Only for shared freight: the part the buyer pays. It is added to the invoice."),
             "transport_paid_by_customer": _("Money the buyer paid the transporter on your behalf - cut from what they owe you."),
             "collect_from": _("Through a broker, he usually collects from the party, keeps his brokerage, cuts the CD and pays you the rest."),
@@ -1139,17 +1236,37 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
                      "transport_paid_by_customer", "advance_received", "broker_commission_rate",
                      "loading_charge", "cash_discount_percent", "freight_borne_by", "broker_paid_by",
                      "collect_from", "loading_weight_kg", "freight_amount", "freight_customer_share",
-                     "cash_discount_type", "round_off_enabled", "freight_advance_recover"):
+                     "cash_discount_type", "round_off_enabled", "freight_advance_recover",
+                     "freight_rate_basis", "freight_basis_qty", "show_cd_on_invoice",
+                     "show_brokerage_on_invoice"):
             self.fields[name].required = False
 
+        # Who pays the transporter, grouped so the choice reads clearly.
+        self.fields["freight_borne_by"].choices = freight_choices_grouped()
+
         if company is not None and not self.is_bound and not self.instance.pk:
+            from core.services.sale_service import invoice_print_defaults
+
             self.initial.setdefault("round_off_enabled", company.default_round_off)
+            printing = invoice_print_defaults(company)
+            self.initial.setdefault("show_cd_on_invoice", printing["cd"])
+            self.initial.setdefault("show_brokerage_on_invoice", printing["brokerage"])
 
         self.setup_hamali()
         self.setup_manual_gst()
 
     def clean_freight_borne_by(self):
         return self.cleaned_data.get("freight_borne_by") or Sale.FREIGHT_US
+
+    def clean_freight_rate_basis(self):
+        return (self.cleaned_data.get("freight_rate_basis")
+                or (self.instance.freight_rate_basis if self.instance.pk else "")
+                or Sale.FREIGHT_RATE_TON)
+
+    def _blank(self, name):
+        """True when the page sent nothing (or an empty box) for this field."""
+        raw = self.data.get(self.add_prefix(name))
+        return raw is None or str(raw).strip() == ""
 
     def clean_cash_discount_type(self):
         return self.cleaned_data.get("cash_discount_type") or Sale.CD_PERCENT
@@ -1206,15 +1323,68 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
         if weight is not None and weight <= 0:
             cleaned["loading_weight_kg"] = None
 
-        if cleaned.get("broker") and not cleaned.get("broker_commission_type"):
-            cleaned["broker_commission_type"] = cleaned["broker"].commission_type
+        broker = cleaned.get("broker")
+        if broker and not cleaned.get("broker_commission_type"):
+            cleaned["broker_commission_type"] = broker.commission_type
+        # The broker's usual deal fills whatever was left empty - nobody has
+        # to type his commission or CD twice.
+        if broker:
+            if self._blank("broker_commission_rate"):
+                cleaned["broker_commission_rate"] = broker.commission_rate
+                if self._blank("broker_commission_type"):
+                    cleaned["broker_commission_type"] = broker.commission_type
+            if self._blank("cash_discount_percent"):
+                cleaned["cash_discount_type"] = broker.default_cash_discount_type or Sale.CD_PERCENT
+                cleaned["cash_discount_percent"] = broker.default_cash_discount_percent or 0
+
+        # Print CD / brokerage below the invoice total: read from the page
+        # when it showed the boxes, else kept (edit) or the broker's /
+        # business default (new sale).
+        if not self.data.get("invoice_lines_shown"):
+            if self.instance.pk:
+                cleaned["show_cd_on_invoice"] = self.instance.show_cd_on_invoice
+                cleaned["show_brokerage_on_invoice"] = self.instance.show_brokerage_on_invoice
+            else:
+                from core.services.sale_service import invoice_print_defaults
+
+                printing = invoice_print_defaults(self.company, broker)
+                cleaned["show_cd_on_invoice"] = printing["cd"]
+                cleaned["show_brokerage_on_invoice"] = printing["brokerage"]
 
         if cleaned.get("freight_borne_by") != Sale.FREIGHT_SHARED:
             cleaned["freight_customer_share"] = 0
 
+        # The rate per unit is the source of truth: on an edit where only
+        # the rate was changed, the old typed total gives way to it.
+        if self.instance.pk:
+            amount = cleaned.get("freight_amount") or 0
+            rate = cleaned.get("transport_rate_per_ton") or 0
+            if (amount > 0 and amount == self.instance.freight_amount and rate > 0
+                    and rate != self.instance.transport_rate_per_ton):
+                cleaned["freight_amount"] = 0
+                cleaned["freight_basis_qty"] = None
+
         _round_off_choice(self, cleaned)
         self.clean_hamali(cleaned)
         return self.clean_manual_gst(cleaned)
+
+
+def freight_choices_grouped():
+    """The freight arrangements, grouped by who pays the transporter."""
+    from core.services.sale_service import FREIGHT_RESPONSIBILITY
+
+    labels = dict(Sale.FREIGHT_CHOICES)
+    groups = [
+        ("company", _("Paid by us (company)")),
+        ("split", _("Split between us and the customer")),
+        ("customer", _("Paid by the customer")),
+        ("supplier", _("Paid by the supplier")),
+    ]
+    return [
+        (title, [(value, labels[value]) for value, _label in Sale.FREIGHT_CHOICES
+                 if FREIGHT_RESPONSIBILITY.get(value) == key])
+        for key, title in groups
+    ]
 
 
 class SaleItemForm(forms.ModelForm):
@@ -1357,8 +1527,16 @@ class SettlementForm(forms.ModelForm):
             "transport_paid_by_customer",
             "other_deductions",
             "other_deductions_note",
+            "received_bags",
+            "freight_on_received",
+            "transport_deduction",
+            "transport_deduction_note",
         ]
         widgets = {
+            "received_bags": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0", "data-received-bags": "1"}),
+            "freight_on_received": forms.CheckboxInput(attrs={"data-freight-received": "1"}),
+            "transport_deduction": forms.NumberInput(attrs={"class": "input", "step": "0.01", "min": "0"}),
+            "transport_deduction_note": forms.TextInput(attrs={"class": "input", "placeholder": _("e.g. 2 bags short, late by a day")}),
             "broker_commission_type": forms.Select(attrs={"class": "select"}),
             "broker_commission_rate": forms.NumberInput(attrs={"class": "input", "step": "0.001", "min": "0"}),
             "unload_date": forms.DateInput(attrs={"class": "input", "type": "date"}, format="%Y-%m-%d"),
@@ -1381,12 +1559,19 @@ class SettlementForm(forms.ModelForm):
             "transport_paid_by_customer": _("Freight the party paid the driver (₹)"),
             "other_deductions": _("Other deductions (₹)"),
             "other_deductions_note": _("Reason"),
+            "received_bags": _("Bags / packs the party received"),
+            "freight_on_received": _("Pay freight on the quantity received"),
+            "transport_deduction": _("Deduction from the transporter (₹)"),
+            "transport_deduction_note": _("Reason for the deduction"),
         }
         help_texts = {
             "received_weight_kg": _("From the party's weighbridge slip. The shortage in transit is your loss."),
             "transport_paid_by_customer": _("The balance fare the party paid on unloading and will cut from your payment."),
             "cash_discount_percent": _("As agreed for this truck - it can differ from the usual rate."),
             "broker_commission_rate": _("As charged on this truck, e.g. 0.10 per kg."),
+            "received_bags": _("Leave empty if every bag arrived."),
+            "freight_on_received": _("Ticked: the freight is worked out again on the weight (or bags) received, at the same rate."),
+            "transport_deduction": _("Shortage, damage or late delivery cut from the transporter's fare. Lowers your freight cost; the party's bill does not change."),
         }
 
     def __init__(self, *args, **kwargs):
@@ -1396,7 +1581,8 @@ class SettlementForm(forms.ModelForm):
         self.fields["broker_commission_type"].choices = Broker.COMMISSION_TYPES
         for name in ("cash_discount_percent", "transport_paid_by_customer", "other_deductions",
                      "broker_commission_type", "broker_commission_rate", "broker_paid_by",
-                     "cash_discount_type"):
+                     "cash_discount_type", "received_bags", "freight_on_received",
+                     "transport_deduction", "transport_deduction_note"):
             self.fields[name].required = False
         if not self.instance.broker_id:
             for name in ("broker_commission_type", "broker_commission_rate", "broker_paid_by"):
@@ -1409,7 +1595,8 @@ class SettlementForm(forms.ModelForm):
             if name in self.fields and name not in self.data:
                 cleaned[name] = getattr(self.instance, name)
 
-        for name in ("cash_discount_percent", "transport_paid_by_customer", "other_deductions", "broker_commission_rate"):
+        for name in ("cash_discount_percent", "transport_paid_by_customer", "other_deductions", "broker_commission_rate",
+                     "transport_deduction"):
             if name not in self.fields:
                 continue
             value = cleaned.get(name)
@@ -1433,6 +1620,16 @@ class SettlementForm(forms.ModelForm):
                 self.add_error("unload_date", _("The unloading date cannot be in the future."))
             elif self.instance.sale_date and unload < self.instance.sale_date:
                 self.add_error("unload_date", _("The truck cannot be unloaded before it was sent."))
+
+        # The freight-on-received box is only read when the page showed it.
+        if not self.data.get("freight_received_shown"):
+            cleaned["freight_on_received"] = self.instance.freight_on_received
+        bags = cleaned.get("received_bags")
+        if bags is not None:
+            if bags < 0:
+                self.add_error("received_bags", _("Cannot be negative."))
+            elif self.instance.total_bags and bags > self.instance.total_bags:
+                self.add_error("received_bags", _("More than the %(qty)s sent.") % {"qty": qty_str(self.instance.total_bags)})
 
         received = cleaned.get("received_weight_kg")
         dispatched = self.instance.total_quantity_kg or 0
@@ -1472,6 +1669,15 @@ class ReceiptForm(forms.Form):
         if value > timezone.localdate():
             raise forms.ValidationError(_("A payment cannot be dated in the future."))
         return value
+
+
+class TransportPaymentForm(ReceiptForm):
+    """Money paid to the transporter for one trip, after the sale was entered."""
+
+    notes = forms.CharField(
+        required=False, max_length=200, label=_("Notes"),
+        widget=forms.TextInput(attrs={"class": "input", "placeholder": _("Balance fare, UTR, who was paid…")}),
+    )
 
 
 # ==========================================
