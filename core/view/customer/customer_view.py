@@ -207,7 +207,7 @@ def customer_ledger(request, customer_id):
     from core.models import Sale
     from core.services.trade_register import register_rows
 
-    rows = {r["sale"].id: r for r in register_rows(company, Sale.objects.for_company(company).filter(customer=customer))}
+    rows = {r["sale"].id: r for r in register_rows(company, Sale.objects.for_company(company).active().filter(customer=customer))}
     profit_total = profit_earned = Decimal("0")
     for sale in [row["sale"] for row in statement["rows"]] + statement["broker_sales"]:
         row = rows.get(sale.id)

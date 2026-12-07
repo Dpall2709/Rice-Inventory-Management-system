@@ -27,7 +27,6 @@ from .sale.sale_views import (
     add_customer_payment,
     add_sale,
     add_sale_payment,
-    delete_payment,
     delete_sale,
     edit_sale,
     sale_detail,
@@ -67,3 +66,11 @@ from .reports.stock_report import stock_report_pdf, stock_report_view as stock_r
 from .search.live_search import search_suggest
 from .reports.party_list_exports import broker_list_export, customer_list_export, supplier_list_export
 from .numbering import numbering_settings  # noqa: E402,F401
+from .corrections import (  # noqa: E402,F401
+    cancel_purchase,
+    cancel_sale,
+    delete_payment,
+    edit_payment,
+    edit_sale_advance,
+    payment_corrections_log,
+)

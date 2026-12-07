@@ -565,6 +565,17 @@ def build_invoice_pdf(company, sale):
         canvas.drawString(MARGIN, MARGIN / 2, f"{company.company_name} · {sale.invoice_no}")
         canvas.drawRightString(PAGE_W - MARGIN, MARGIN / 2, f"Page {doc.page}")
         canvas.drawCentredString(PAGE_W / 2, MARGIN / 2, "This is a computer generated invoice.")
+        # ---- cancelled invoice: red "CANCELLED" watermark + reason (core/services/cancellation.py)
+        if getattr(sale, "is_cancelled", False):
+            canvas.setFillColor(colors.HexColor("#dc2626"))
+            canvas.drawString(MARGIN, PAGE_H - MARGIN / 2,
+                              f"CANCELLED on {sale.cancelled_at:%d %b %Y} - {sale.cancel_reason}"[:150]
+                              if sale.cancelled_at else "CANCELLED")
+            canvas.setFillAlpha(0.18)
+            canvas.setFont("Helvetica-Bold", 90)
+            canvas.translate(PAGE_W / 2, PAGE_H / 2)
+            canvas.rotate(35)
+            canvas.drawCentredString(0, 0, "CANCELLED")
         canvas.restoreState()
 
     out = BytesIO()

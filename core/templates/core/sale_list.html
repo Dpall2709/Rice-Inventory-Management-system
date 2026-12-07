@@ -47,6 +47,12 @@
           <option value="overdue" {% if status == 'overdue' %}selected{% endif %}>{% translate "Only overdue" %}</option>
           <option value="paid" {% if status == 'paid' %}selected{% endif %}>{% translate "Only settled" %}</option>
         </select></label>
+      <label class="filter-field"><span>{% translate "Status" %}</span>
+        <select class="select" name="doc_status">
+          <option value="">{% translate "All" %}</option>
+          <option value="active" {% if doc_status == 'active' %}selected{% endif %}>{% translate "Active" %}</option>
+          <option value="cancelled" {% if doc_status == 'cancelled' %}selected{% endif %}>{% translate "Cancelled" %}</option>
+        </select></label>
     </div>
     <div class="filter-foot">
       <span class="muted small">
@@ -102,21 +108,25 @@
 </div>
 
 {% for sale in sales %}
-<article class="doc-card {% if sale.overdue %}tone-danger{% elif sale.status == 'paid' %}tone-success{% elif sale.status == 'partial' %}tone-warning{% else %}tone-danger{% endif %}">
+<article class="doc-card {% if sale.is_cancelled %}tone-danger is-cancelled{% elif sale.overdue %}tone-danger{% elif sale.status == 'paid' %}tone-success{% elif sale.status == 'partial' %}tone-warning{% else %}tone-danger{% endif %}">
   <header class="doc-head">
     <div class="doc-id">
       <a class="doc-no" href="{% url 'sale_detail' sale.id %}">{{ sale.invoice_no }}</a>
       <span class="muted small">{{ sale.sale_date|date:"d M Y" }}{% if sale.vehicle_number %} · 🚚 {{ sale.vehicle_number }}{% endif %}{% if sale.due_date and sale.due > 0 %} · {% translate "due" %} {{ sale.due_date|date:"d M" }}{% endif %}</span>
     </div>
     <div class="doc-badges">
-      {% if sale.overdue %}<span class="badge badge-red"><span class="dot"></span>{% translate "Overdue" %}</span>
+      {% if sale.is_cancelled %}<span class="badge badge-red" title="{{ sale.cancel_reason }}">✕ {% translate "Cancelled" %}</span>
+      {% elif sale.overdue %}<span class="badge badge-red"><span class="dot"></span>{% translate "Overdue" %}</span>
       {% elif sale.status == 'paid' %}<span class="badge badge-green">✓ {% translate "Paid" %}</span>
       {% elif sale.status == 'partial' %}<span class="badge badge-orange">{% translate "Partially paid" %}</span>
       {% else %}<span class="badge badge-red">{% translate "Due" %}</span>{% endif %}
-      {% if not sale.unloaded %}<span class="badge badge-blue">{% translate "Not unloaded yet" %}</span>{% endif %}
+      {% if not sale.unloaded and not sale.is_cancelled %}<span class="badge badge-blue">{% translate "Not unloaded yet" %}</span>{% endif %}
     </div>
     <div class="doc-amount">
-      {% if sale.due > 0 %}
+      {% if sale.is_cancelled %}
+        <span class="muted small">{% translate "Cancelled - not counted" %}</span>
+        <s class="muted inr" data-value="{{ sale.total_amount }}">₹ {{ sale.total_amount }}</s>
+      {% elif sale.due > 0 %}
         <span class="muted small">{% translate "Still to receive" %}</span>
         <strong class="text-danger inr" data-value="{{ sale.due }}">₹ {{ sale.due }}</strong>
       {% else %}
@@ -167,8 +177,11 @@
 
   <footer class="doc-foot">
     <a class="btn btn-outline btn-sm" href="{% url 'sale_detail' sale.id %}">👁 {% translate "View" %}</a>
+    {% if sale.is_cancelled %}<span class="muted small">{% translate "Reason" %}: {{ sale.cancel_reason }}</span>
+    {% else %}
     {% if sale.due > 0 %}<a class="btn btn-primary btn-sm" href="{% url 'add_sale_payment' sale.id %}">💰 {% translate "Receive payment" %}</a>{% endif %}
     {% if not sale.unloaded %}<a class="btn btn-outline btn-sm" href="{% url 'settle_sale' sale.id %}">⚖️ {% translate "Record unloading" %}</a>{% endif %}
+    {% endif %}
     <a class="btn btn-ghost btn-sm" href="{% url 'sale_invoice_pdf' sale.id %}">📄 {% translate "Invoice PDF" %}</a>
   </footer>
 </article>

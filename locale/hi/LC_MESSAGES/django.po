@@ -11499,3 +11499,292 @@ msgstr "गोदाम संपादित करें"
 
 #~ msgid "expected on open trucks"
 #~ msgstr "खुले ट्रकों पर अनुमानित"
+
+# ---- Payment corrections and document cancellation ----
+
+#, python-format
+msgid "Give a reason (at least %(n)s characters)."
+msgstr "कारण लिखें (कम से कम %(n)s अक्षर)।"
+
+msgid "Enter the amount, in rupees."
+msgstr "रकम रुपयों में लिखें।"
+
+msgid "Use at most 2 decimals (paise)."
+msgstr "ज़्यादा से ज़्यादा 2 दशमलव (पैसे) लिखें।"
+
+msgid "Choose the mode."
+msgstr "तरीका चुनें।"
+
+msgid "This payment no longer exists."
+msgstr "यह भुगतान अब मौजूद नहीं है।"
+
+msgid "Nothing was changed."
+msgstr "कुछ भी नहीं बदला गया।"
+
+msgid "Choose an invoice from the list."
+msgstr "सूची से एक बिल चुनें।"
+
+msgid "This kind of payment is not against an invoice."
+msgstr "इस तरह का भुगतान किसी बिल के सामने नहीं होता।"
+
+msgid "Choose an invoice of the same party that is not cancelled."
+msgstr "उसी पार्टी का ऐसा बिल चुनें जो रद्द न हुआ हो।"
+
+msgid "This receipt has no customer, so it must stay against its invoice."
+msgstr "इस रसीद के साथ कोई ग्राहक नहीं है, इसलिए यह अपने बिल के सामने ही रहेगी।"
+
+msgid "Enter the amount, in rupees (0 removes it)."
+msgstr "रकम रुपयों में लिखें (0 लिखने पर हट जाएगी)।"
+
+msgid "This invoice no longer exists."
+msgstr "यह बिल अब मौजूद नहीं है।"
+
+msgid "This invoice is cancelled; it cannot be changed."
+msgstr "यह बिल रद्द है; इसे बदला नहीं जा सकता।"
+
+msgid "Nothing was received with this invoice."
+msgstr "इस बिल के साथ कुछ भी नहीं मिला था।"
+
+#, python-format
+msgid "Give the reason for cancelling (at least %(n)s characters)."
+msgstr "रद्द करने का कारण लिखें (कम से कम %(n)s अक्षर)।"
+
+msgid "This invoice is already cancelled."
+msgstr "यह बिल पहले से रद्द है।"
+
+msgid "Money was received against this invoice but it has no customer, so it cannot be kept on account. Delete or correct those payments first."
+msgstr "इस बिल के सामने पैसा मिला है पर इसका कोई ग्राहक नहीं है, इसलिए उसे खाते में नहीं रखा जा सकता। पहले उन भुगतानों को हटाएँ या सुधारें।"
+
+#, python-format
+msgid "Invoice %(no)s cancelled - moved to on account. %(reason)s"
+msgstr "बिल %(no)s रद्द - खाते में (बिना बिल) डाला गया। %(reason)s"
+
+#, python-format
+msgid "Received with invoice %(no)s (cancelled)"
+msgstr "बिल %(no)s के साथ मिला (रद्द)"
+
+#, python-format
+msgid "Invoice %(no)s cancelled - money received with it kept on account. %(reason)s"
+msgstr "बिल %(no)s रद्द - इसके साथ मिला पैसा खाते में रखा गया। %(reason)s"
+
+msgid "This bill is already cancelled."
+msgstr "यह बिल पहले से रद्द है।"
+
+msgid "This is a production entry; cancel the production batch instead."
+msgstr "यह उत्पादन की एंट्री है; इसकी जगह उत्पादन बैच रद्द करें।"
+
+#, python-format
+msgid "Goods from this bill are already sold: %(list)s. Delete or cancel those sales first."
+msgstr "इस बिल का माल पहले ही बिक चुका है: %(list)s। पहले वे बिक्री हटाएँ या रद्द करें।"
+
+#, python-format
+msgid "Goods from this bill were used in production: %(list)s. Cancel those batches first."
+msgstr "इस बिल का माल उत्पादन में लगा है: %(list)s। पहले वे बैच रद्द करें।"
+
+msgid "This bill no longer exists."
+msgstr "यह बिल अब मौजूद नहीं है।"
+
+msgid "Payment corrected. Every balance has been worked out again."
+msgstr "भुगतान सुधारा गया। हर बकाया फिर से निकाला गया है।"
+
+msgid "There is nothing to correct on this invoice."
+msgstr "इस बिल पर सुधारने को कुछ नहीं है।"
+
+#, python-format
+msgid "Money received with invoice %(no)s corrected."
+msgstr "बिल %(no)s के साथ मिली रकम सुधारी गई।"
+
+#, python-format
+msgid "Invoice %(no)s cancelled. Its goods are back in stock."
+msgstr "बिल %(no)s रद्द। इसका माल स्टॉक में वापस आ गया।"
+
+#, python-format
+msgid "Bill %(no)s cancelled. Its goods are out of stock."
+msgstr "बिल %(no)s रद्द। इसका माल स्टॉक से निकल गया।"
+
+#, python-format
+msgid "Invoice %(no)s is cancelled; it cannot be changed."
+msgstr "बिल %(no)s रद्द है; इसे बदला नहीं जा सकता।"
+
+#, python-format
+msgid "Bill %(no)s is cancelled; it cannot be changed."
+msgstr "बिल %(no)s रद्द है; इसे बदला नहीं जा सकता।"
+
+msgid "Edited"
+msgstr "बदला गया"
+
+msgid "Deleted"
+msgstr "हटाया गया"
+
+msgid "Received with the invoice"
+msgstr "बिल के साथ मिला"
+
+msgid "Edit payment"
+msgstr "भुगतान बदलें"
+
+msgid "The party stays the same. Every balance (ledger, invoice, dashboard) is worked out again from the corrected amount. The change and your reason are kept in the audit log."
+msgstr "पार्टी वही रहती है। हर बकाया (खाता, बिल, डैशबोर्ड) सुधारी गई रकम से फिर से निकाला जाता है। बदलाव और आपका कारण ऑडिट लॉग में रखा जाता है।"
+
+msgid "Against bill"
+msgstr "किस बिल के सामने"
+
+msgid "On account (no particular invoice)"
+msgstr "खाते में (कोई खास बिल नहीं)"
+
+msgid "Reason for the correction"
+msgstr "सुधार का कारण"
+
+msgid "Save correction"
+msgstr "सुधार सेव करें"
+
+msgid "Earlier corrections"
+msgstr "पहले के सुधार"
+
+msgid "e.g. wrong amount typed, cheque bounced…"
+msgstr "जैसे गलत रकम लिखी, चेक बाउंस हुआ…"
+
+msgid "The payment is removed and every balance is worked out as if it had never been entered. A copy of it and your reason are kept in the payment corrections log."
+msgstr "भुगतान हटा दिया जाता है और हर बकाया ऐसे निकाला जाता है जैसे यह कभी डाला ही न गया हो। इसकी एक कॉपी और आपका कारण भुगतान सुधार लॉग में रखे जाते हैं।"
+
+msgid "Reason for deleting"
+msgstr "हटाने का कारण"
+
+msgid "e.g. entered twice, cheque bounced…"
+msgstr "जैसे दो बार डाला, चेक बाउंस हुआ…"
+
+msgid "Money received with the invoice"
+msgstr "बिल के साथ मिली रकम"
+
+msgid "Remove money received with the invoice?"
+msgstr "बिल के साथ मिली रकम हटाएँ?"
+
+msgid "Correct money received with the invoice"
+msgstr "बिल के साथ मिली रकम सुधारें"
+
+msgid "The invoice's balance and the customer's ledger are worked out again. The change and your reason are kept in the payment corrections log."
+msgstr "बिल का बकाया और ग्राहक का खाता फिर से निकाला जाता है। बदलाव और आपका कारण भुगतान सुधार लॉग में रखे जाते हैं।"
+
+msgid "Payment corrections"
+msgstr "भुगतान सुधार"
+
+msgid "Every payment that was edited or deleted, and money moved when an invoice was cancelled: who, when, what changed and why."
+msgstr "हर भुगतान जो बदला या हटाया गया, और बिल रद्द होने पर खिसकाया गया पैसा: किसने, कब, क्या बदला और क्यों।"
+
+msgid "All parties"
+msgstr "सभी पार्टियाँ"
+
+msgid "Edited & deleted"
+msgstr "बदले और हटाए गए"
+
+msgid "What changed"
+msgstr "क्या बदला"
+
+msgid "No payment has been corrected yet."
+msgstr "अभी तक कोई भुगतान नहीं सुधारा गया।"
+
+msgid "Party, invoice or reason…"
+msgstr "पार्टी, बिल या कारण…"
+
+msgid "Cancel invoice"
+msgstr "बिल रद्द करें"
+
+msgid "Cancel bill"
+msgstr "बिल रद्द करें"
+
+msgid "This cannot be cancelled yet."
+msgstr "इसे अभी रद्द नहीं किया जा सकता।"
+
+msgid "Sales:"
+msgstr "बिक्री:"
+
+msgid "Production batches:"
+msgstr "उत्पादन बैच:"
+
+msgid "Cancelling cannot be undone."
+msgstr "रद्द करना वापस नहीं हो सकता।"
+
+msgid "The goods go back into stock and can be sold again."
+msgstr "माल स्टॉक में वापस जाता है और फिर से बेचा जा सकता है।"
+
+msgid "The invoice no longer counts in the customer's balance, the broker's commission, sales, GST, profit, the truck register or the dashboard."
+msgstr "यह बिल अब ग्राहक के बकाया, दलाल के कमीशन, बिक्री, GST, मुनाफ़े, ट्रक रजिस्टर या डैशबोर्ड में नहीं गिना जाता।"
+
+msgid "The goods of this bill leave stock."
+msgstr "इस बिल का माल स्टॉक से निकल जाता है।"
+
+msgid "The bill no longer counts in the supplier's balance, purchases, GST or costs; its own expenses stop counting too."
+msgstr "यह बिल अब सप्लायर के बकाया, खरीद, GST या लागत में नहीं गिना जाता; इसके अपने खर्च भी नहीं गिने जाते।"
+
+msgid "It stays on the list and its PDF with a red CANCELLED mark and your reason. Its number is never given again."
+msgstr "यह सूची और PDF में लाल 'रद्द' निशान और आपके कारण के साथ दिखता रहता है। इसका नंबर दोबारा कभी नहीं दिया जाता।"
+
+msgid "Each move is written to the payment corrections log. You can still edit or delete those payments afterwards."
+msgstr "हर बदलाव भुगतान सुधार लॉग में लिखा जाता है। बाद में भी आप उन भुगतानों को बदल या हटा सकते हैं।"
+
+msgid "Reason for cancelling"
+msgstr "रद्द करने का कारण"
+
+msgid "Go back"
+msgstr "वापस जाएँ"
+
+msgid "This cannot be undone."
+msgstr "यह वापस नहीं हो सकता।"
+
+msgid "Cancel this invoice?"
+msgstr "यह बिल रद्द करें?"
+
+msgid "Cancel this bill?"
+msgstr "यह बिल रद्द करें?"
+
+msgid "CANCELLED"
+msgstr "रद्द"
+
+msgid "by"
+msgstr "द्वारा"
+
+msgid "This document counts nowhere: not in stock, balances, reports or profit. Its number stays used and is never given again."
+msgstr "यह दस्तावेज़ कहीं नहीं गिना जाता: न स्टॉक में, न बकाया, रिपोर्ट या मुनाफ़े में। इसका नंबर इस्तेमाल हुआ माना जाता है और दोबारा कभी नहीं दिया जाता।"
+
+msgid "Money received or paid against it was kept with the party as on-account money."
+msgstr "इसके सामने मिला या दिया गया पैसा पार्टी के खाते में (बिना बिल) रखा गया।"
+
+msgid "Payment corrections (audit trail)"
+msgstr "भुगतान सुधार (ऑडिट ट्रेल)"
+
+msgid "All corrections"
+msgstr "सभी सुधार"
+
+msgid "Cancelled - not counted"
+msgstr "रद्द - गिना नहीं गया"
+
+#, python-format
+msgid "Cancel invoice %(no)s?"
+msgstr "बिल %(no)s रद्द करें?"
+
+#, python-format
+msgid "Cancel bill %(no)s?"
+msgstr "बिल %(no)s रद्द करें?"
+
+#, python-format
+msgid "₹ %(amount)s was already received against this invoice. It is <strong>not lost</strong>: it is kept as money received on account from the same party, so it is applied to their other invoices or shown as their advance."
+msgstr "इस बिल के सामने ₹ %(amount)s पहले ही मिल चुके हैं। यह <strong>खोया नहीं जाता</strong>: इसे उसी पार्टी से खाते में मिला पैसा माना जाता है, जो उनके दूसरे बिलों में लगता है या उनका एडवांस दिखता है।"
+
+#, python-format
+msgid "₹ %(amount)s was already paid against this bill. It is <strong>not lost</strong>: it is kept as money paid to the same supplier on account, so it settles their other bills or stays as your advance with them."
+msgstr "इस बिल के सामने ₹ %(amount)s पहले ही दिए जा चुके हैं। यह <strong>खोया नहीं जाता</strong>: इसे उसी सप्लायर को खाते में दिया गया पैसा माना जाता है, जो उनके दूसरे बिल चुकाता है या उनके पास आपका एडवांस रहता है।"
+
+#, python-format
+msgid "At least %(n)s characters. Printed on the cancelled document."
+msgstr "कम से कम %(n)s अक्षर। रद्द दस्तावेज़ पर छपता है।"
+
+#, python-format
+msgid "Corrected %(counter)s time"
+msgid_plural "Corrected %(counter)s times"
+msgstr[0] "%(counter)s बार सुधारा गया"
+msgstr[1] "%(counter)s बार सुधारा गया"
+
+#, python-format
+msgid "%(counter)s correction"
+msgid_plural "%(counter)s corrections"
+msgstr[0] "%(counter)s सुधार"
+msgstr[1] "%(counter)s सुधार"

@@ -1,0 +1,95 @@
+{% extends 'core/base.html' %}
+{% load i18n form_tags %}
+{% block nav_kind %}form{% endblock %}
+{% block content_class %}page-narrow{% endblock %}
+{% block back_url %}{{ back }}{% endblock %}
+{% block page_title %}{% if kind == 'sale' %}{% translate "Cancel invoice" %}{% else %}{% translate "Cancel bill" %}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>
+      {% if kind == 'sale' %}{% blocktranslate with no=document.invoice_no %}Cancel invoice {{ no }}?{% endblocktranslate %}
+      {% else %}{% blocktranslate with no=document.invoice_no %}Cancel bill {{ no }}?{% endblocktranslate %}{% endif %}
+    </h1>
+    <p class="muted">
+      {% if kind == 'sale' %}{{ document.customer_name }} · {{ document.sale_date|date:"d M Y" }}
+      {% else %}{{ document.mill.mill_name }} · {{ document.purchase_date|date:"d M Y" }}{% endif %}
+      · ₹ {{ document.total_amount }}
+    </p>
+  </div>
+</div>
+
+<div class="card card-narrow">
+  {% if error %}<div class="banner is-danger"><span>⚠️</span><div>{{ error }}</div></div>{% endif %}
+
+  {% if preview.blockers %}
+    <div class="banner is-danger">
+      <span>🔒</span>
+      <div>
+        <strong>{% translate "This cannot be cancelled yet." %}</strong>
+        <ul>{% for line in preview.blockers %}<li>{{ line }}</li>{% endfor %}</ul>
+        {% if preview.blocking_sales %}
+          <div>{% translate "Sales:" %} {% for id, no in preview.blocking_sales %}<a href="{% url 'sale_detail' id %}">{{ no }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+        {% endif %}
+        {% if preview.blocking_batches %}
+          <div>{% translate "Production batches:" %} {% for id, ref in preview.blocking_batches %}{{ ref|default:id }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <div class="banner is-warning">
+      <span>⚠️</span>
+      <div>
+        <strong>{% translate "Cancelling cannot be undone." %}</strong>
+        <ul>
+          {% if kind == 'sale' %}
+            <li>{% translate "The goods go back into stock and can be sold again." %}</li>
+            <li>{% translate "The invoice no longer counts in the customer's balance, the broker's commission, sales, GST, profit, the truck register or the dashboard." %}</li>
+          {% else %}
+            <li>{% translate "The goods of this bill leave stock." %}</li>
+            <li>{% translate "The bill no longer counts in the supplier's balance, purchases, GST or costs; its own expenses stop counting too." %}</li>
+          {% endif %}
+          <li>{% translate "It stays on the list and its PDF with a red CANCELLED mark and your reason. Its number is never given again." %}</li>
+        </ul>
+      </div>
+    </div>
+
+    {% if preview.money_total %}
+      <div class="banner is-info">
+        <span>💰</span>
+        <div>
+          {% if kind == 'sale' %}
+            {% blocktranslate with amount=preview.money_total trimmed %}
+              ₹ {{ amount }} was already received against this invoice. It is <strong>not lost</strong>: it is kept
+              as money received on account from the same party, so it is applied to their other invoices or shown as their advance.
+            {% endblocktranslate %}
+            {% if preview.owner %}({{ preview.owner }}){% endif %}
+          {% else %}
+            {% blocktranslate with amount=preview.money_total trimmed %}
+              ₹ {{ amount }} was already paid against this bill. It is <strong>not lost</strong>: it is kept as money paid
+              to the same supplier on account, so it settles their other bills or stays as your advance with them.
+            {% endblocktranslate %}
+          {% endif %}
+          <div class="small muted">{% translate "Each move is written to the payment corrections log. You can still edit or delete those payments afterwards." %}</div>
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="POST" novalidate>
+      {% csrf_token %}
+      <div class="field {% if error %}has-error{% endif %}">
+        <label for="id_reason">{% translate "Reason for cancelling" %} <span class="req">*</span></label>
+        <textarea class="textarea" id="id_reason" name="reason" rows="2" minlength="{{ min_reason }}" required>{{ reason }}</textarea>
+        <div class="field-hint">{% blocktranslate with n=min_reason %}At least {{ n }} characters. Printed on the cancelled document.{% endblocktranslate %}</div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-danger" type="submit"
+                data-confirm="{% translate 'This cannot be undone.' %}"
+                data-confirm-title="{% if kind == 'sale' %}{% translate 'Cancel this invoice?' %}{% else %}{% translate 'Cancel this bill?' %}{% endif %}">✕ {% if kind == 'sale' %}{% translate "Cancel invoice" %}{% else %}{% translate "Cancel bill" %}{% endif %}</button>
+        <a class="btn btn-ghost" href="{{ back }}">{% translate "Go back" %}</a>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

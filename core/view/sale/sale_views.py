@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 
 from core.forms import ReceiptForm, SaleForm, SaleItemFormSet
 from core.utils import qty_str
-from core.models import Broker, Customer, Payment, Product, Sale
+from core.models import Broker, Customer, DocumentCancellation, Payment, Product, Sale
 from core.permissions import manager_required
 from core.services.costing import product_costing
 from core.services.invoice_number import next_sale_invoice_no
@@ -57,6 +57,7 @@ def sale_list(request):
     customer_id = request.GET.get("customer", "")
     broker_id = request.GET.get("broker", "")
     status = request.GET.get("status", "")
+    doc_status = request.GET.get("doc_status", "")   # "" = all, "active", "cancelled"
     date_from, date_to = date_range(request.GET)
 
     sales = (
@@ -79,6 +80,10 @@ def sale_list(request):
         sales = sales.filter(sale_date__gte=date_from)
     if date_to:
         sales = sales.filter(sale_date__lte=date_to)
+    if doc_status == "active":
+        sales = sales.active()
+    elif doc_status == "cancelled":
+        sales = sales.cancelled()
 
     # Money, cost and profit come from the truck register rows, so this list,
     # the register, the party pages and the dashboard always agree.
@@ -86,6 +91,15 @@ def sale_list(request):
     settled = status_map_for_sales(company, list(sales))
     sales = list(sales)
     for sale in sales:
+        if sale.is_cancelled:
+            # Listed with its badge, counted nowhere (sale.status stays "cancelled").
+            sale.paid = sale.due = sale.party_owes = sale.cost = Decimal("0")
+            sale.profit = None
+            sale.profit_earned = sale.profit_pending = Decimal("0")
+            sale.overdue = False
+            sale.paid_percent = 0
+            sale.unloaded = bool(sale.unload_date)
+            continue
         row = register[sale.id]
         sale.paid = row["received"]
         sale.due = row["due"]
@@ -106,9 +120,12 @@ def sale_list(request):
     elif status == "overdue":
         sales = [s for s in sales if s.overdue]
     elif status == "paid":
-        sales = [s for s in sales if s.due <= 0]
+        sales = [s for s in sales if s.due <= 0 and not s.is_cancelled]
 
+    listed = sales
+    sales = [s for s in listed if not s.is_cancelled]   # totals: active invoices only
     totals = {
+        "cancelled_count": len(listed) - len(sales),
         "total_value": sum((s.total_amount for s in sales), Decimal("0")),
         "total_received": sum((s.paid for s in sales), Decimal("0")),
         "total_due": sum((s.due for s in sales), Decimal("0")),
@@ -123,7 +140,7 @@ def sale_list(request):
         "bills_overdue": sum(1 for s in sales if s.overdue),
     }
 
-    page = Paginator(sales, 25).get_page(request.GET.get("page"))
+    page = Paginator(listed, 25).get_page(request.GET.get("page"))
 
     params = request.GET.copy()
     params.pop("page", None)
@@ -137,10 +154,11 @@ def sale_list(request):
         "customer_id": customer_id,
         "broker_id": broker_id,
         "status": status,
+        "doc_status": doc_status,
         "date_from": date_from,
         "date_to": date_to,
         "periods": period_chips(timezone.localdate(), date_from, date_to),
-        "filtered": bool(q or customer_id or broker_id or status or date_from or date_to),
+        "filtered": bool(q or customer_id or broker_id or status or doc_status or date_from or date_to),
         "querystring": params.urlencode(),
         "count": page.paginator.count,
         **totals,
@@ -323,6 +341,9 @@ def add_sale(request):
 def edit_sale(request, sale_id):
     company = company_of(request)
     sale = tenant_object_or_404(Sale, request, sale_id)
+    if sale.is_cancelled:
+        messages.error(request, _("Invoice %(no)s is cancelled; it cannot be changed.") % {"no": sale.invoice_no})
+        return redirect("sale_detail", sale_id=sale.id)
 
     if request.method == "POST":
         form = SaleForm(request.POST, instance=sale, company=company)
@@ -360,6 +381,7 @@ def sale_detail(request, sale_id):
     payments = (
         Payment.objects
         .filter(company=company, related_type="sale", sale=sale)
+        .prefetch_related("audits__user")
         .order_by("-payment_date", "-id")
     )
 
@@ -391,6 +413,10 @@ def sale_detail(request, sale_id):
         "payments": payments,
         "profit": profit,
         "share_text": share_text,
+        # Corrections of money on this invoice (edited / deleted payments, the
+        # advance) and, when cancelled, what the cancellation did.
+        "corrections": sale.payment_audits.select_related("user")[:50],
+        "cancellation": DocumentCancellation.objects.filter(sale=sale).select_related("user").first(),
     })
 
 
@@ -449,6 +475,9 @@ def add_sale_payment(request, sale_id):
     """Money received against one invoice."""
     company = company_of(request)
     sale = tenant_object_or_404(Sale.objects.select_related("customer"), request, sale_id)
+    if sale.is_cancelled:
+        messages.error(request, _("Invoice %(no)s is cancelled; it cannot be changed.") % {"no": sale.invoice_no})
+        return redirect("sale_detail", sale_id=sale.id)
     status = sale_payment_status(company, sale)
 
     if request.method == "POST":
@@ -571,36 +600,8 @@ def add_customer_payment(request, customer_id):
     })
 
 
-@login_required
-@manager_required
-def delete_payment(request, payment_id):
-    """Remove a receipt or a commission payment entered by mistake."""
-    company = company_of(request)
-    payment = tenant_object_or_404(
-        Payment.objects.select_related("sale", "customer", "broker"), request, payment_id
-    )
-
-    if payment.related_type == "sale":
-        if payment.sale_id:
-            back = redirect("sale_detail", sale_id=payment.sale_id)
-        elif payment.customer_id:
-            back = redirect("customer_ledger", customer_id=payment.customer_id)
-        elif payment.broker_id:
-            back = redirect("broker_report_detail", broker_id=payment.broker_id)
-        else:
-            back = redirect("sale_list")
-    elif payment.related_type == "broker" and payment.broker_id:
-        back = redirect("broker_report_detail", broker_id=payment.broker_id)
-    else:
-        # Mill payments are managed from the purchase side.
-        return redirect("dashboard")
-
-    if request.method == "POST":
-        amount = payment.amount
-        payment.delete()
-        messages.success(request, _("Payment of ₹ %(amount)s deleted.") % {"amount": amount})
-
-    return back
+# Payments are edited / deleted in core/view/corrections.py (with a reason and
+# an audit trail).
 
 
 # --------------------------------------------------------------------------
@@ -620,6 +621,9 @@ def settle_sale(request, sale_id):
 
     company = company_of(request)
     sale = tenant_object_or_404(Sale.objects.select_related("customer", "broker"), request, sale_id)
+    if sale.is_cancelled:
+        messages.error(request, _("Invoice %(no)s is cancelled; it cannot be changed.") % {"no": sale.invoice_no})
+        return redirect("sale_detail", sale_id=sale.id)
 
     if request.method == "POST":
         form = SettlementForm(request.POST, instance=sale)

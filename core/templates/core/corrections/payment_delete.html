@@ -1,0 +1,43 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block nav_kind %}form{% endblock %}
+{% block content_class %}page-narrow{% endblock %}
+{% block back_url %}{{ back }}{% endblock %}
+{% block page_title %}{% translate "Delete payment" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Delete this payment?" %}</h1></div>
+</div>
+
+<form method="POST" class="card card-narrow" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ back }}">
+  {% if errors.general %}<div class="banner is-danger"><span>⚠️</span><div>{{ errors.general }}</div></div>{% endif %}
+  <div class="banner is-warning">
+    <span>⚠️</span>
+    <div>{% translate "The payment is removed and every balance is worked out as if it had never been entered. A copy of it and your reason are kept in the payment corrections log." %}</div>
+  </div>
+
+  <dl class="kv">
+    <dt>{% translate "Party" %}</dt><dd>{{ party|default:"—" }}</dd>
+    <dt>{% translate "Amount" %}</dt><dd>₹ {{ payment.amount }}</dd>
+    <dt>{% translate "Mode" %}</dt><dd>{% translate payment.payment_mode %}</dd>
+    <dt>{% translate "Date" %}</dt><dd>{{ payment.payment_date|date:"d M Y" }}</dd>
+    <dt>{% translate "Against" %}</dt>
+    <dd>{% if payment.sale_id %}{{ payment.sale.invoice_no }}{% elif payment.purchase_id %}{{ payment.purchase.invoice_no }}{% elif payment.related_type == 'broker' %}{% translate "Commission account" %}{% else %}{% translate "on account" %}{% endif %}</dd>
+    {% if payment.notes %}<dt>{% translate "Notes" %}</dt><dd>{{ payment.notes }}</dd>{% endif %}
+  </dl>
+
+  <div class="field {% if errors.reason %}has-error{% endif %}">
+    <label for="id_reason">{% translate "Reason for deleting" %} <span class="req">*</span></label>
+    <input class="input" id="id_reason" type="text" name="reason" maxlength="300" value="{{ reason }}" placeholder="{% translate 'e.g. entered twice, cheque bounced…' %}">
+    {% if errors.reason %}<div class="field-error">{{ errors.reason }}</div>{% endif %}
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-danger" type="submit">🗑 {% translate "Delete payment" %}</button>
+    <a class="btn btn-ghost" href="{{ back }}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock %}

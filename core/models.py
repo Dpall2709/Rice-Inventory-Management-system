@@ -4,7 +4,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils.translation import gettext_lazy as _
 
-from .tenancy import TenantManager
+from .tenancy import DocumentManager, TenantManager
 
 
 
@@ -430,7 +430,7 @@ class SupplierManager(TenantManager):
         return super().get_queryset().filter(is_internal=False)
 
 
-class SupplierPurchaseManager(TenantManager):
+class SupplierPurchaseManager(DocumentManager):
     """Supplier bills only - production entries are left out (see Purchase.source)."""
 
     def get_queryset(self):
@@ -665,7 +665,7 @@ class Purchase(models.Model):
 
     objects = SupplierPurchaseManager()
     # Supplier bills AND internal production entries.
-    all_objects = TenantManager()
+    all_objects = DocumentManager()
 
     class Meta:
         ordering = ["-purchase_date", "-id"]
@@ -743,6 +743,24 @@ class Purchase(models.Model):
     @property
     def has_scheme(self):
         return bool(self.scheme_discount or self.bonus_value or self.free_quantity or self.scheme_note)
+
+    # ---- cancellation (see core/services/cancellation.py) ----
+    # A cancelled document stays on file - its number is never reused - but
+    # counts nowhere: every total uses `.objects.active()`.
+    STATUS_ACTIVE = "active"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, _("Active")),
+        (STATUS_CANCELLED, _("Cancelled")),
+    ]
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_ACTIVE, db_index=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    cancel_reason = models.TextField(blank=True)
+
+    @property
+    def is_cancelled(self):
+        return self.status == self.STATUS_CANCELLED
 
 class PurchaseItem(models.Model):
     # This model has no company column of its own; it inherits the tenant of
@@ -1109,7 +1127,7 @@ class Sale(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
 
-    objects = TenantManager()
+    objects = DocumentManager()
 
     class Meta:
         ordering = ["-sale_date", "-id"]
@@ -1165,6 +1183,24 @@ class Sale(models.Model):
         if self.received_weight_kg is None:
             return None
         return (self.total_quantity_kg or Decimal("0")) - self.received_weight_kg
+
+    # ---- cancellation (see core/services/cancellation.py) ----
+    # A cancelled document stays on file - its number is never reused - but
+    # counts nowhere: every total uses `.objects.active()`.
+    STATUS_ACTIVE = "active"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, _("Active")),
+        (STATUS_CANCELLED, _("Cancelled")),
+    ]
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_ACTIVE, db_index=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    cancel_reason = models.TextField(blank=True)
+
+    @property
+    def is_cancelled(self):
+        return self.status == self.STATUS_CANCELLED
 
 
 class SaleItem(models.Model):
@@ -1292,6 +1328,9 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.related_type} payment - {self.amount}"
+
+    # Last correction (edit) - see PaymentAudit for who, what and why.
+    updated_at = models.DateTimeField(auto_now=True, null=True)
 
 
 class UserProfile(models.Model):
@@ -1579,3 +1618,80 @@ class StockConsumption(models.Model):
 
     def __str__(self):
         return f"{self.reference}: {self.bag_count:g} from lot {self.purchase_item_id}"
+
+
+class PaymentAudit(models.Model):
+    """
+    Every correction of money received or paid: an edited or deleted Payment,
+    or the advance typed on a sale ("received while entering the bill"). Kept
+    when the payment itself is deleted (payment_ref keeps its id).
+    """
+
+    ACTION_EDIT = "edit"
+    ACTION_DELETE = "delete"
+    ACTION_CHOICES = [
+        (ACTION_EDIT, _("Edited")),
+        (ACTION_DELETE, _("Deleted")),
+    ]
+
+    KIND_PAYMENT = "payment"
+    KIND_SALE_ADVANCE = "sale_advance"
+    KIND_CHOICES = [
+        (KIND_PAYMENT, _("Payment")),
+        (KIND_SALE_ADVANCE, _("Received with the invoice")),
+    ]
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="payment_audits")
+    payment = models.ForeignKey(Payment, on_delete=models.SET_NULL, null=True, blank=True, related_name="audits")
+    payment_ref = models.PositiveIntegerField(null=True, blank=True, db_index=True)   # payment id, kept after delete
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=KIND_PAYMENT)
+    related_type = models.CharField(max_length=10, blank=True)
+    action = models.CharField(max_length=10, choices=ACTION_CHOICES)
+
+    # The party (and document) the money belonged to, for filtering the log.
+    customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    mill = models.ForeignKey(Mill, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    broker = models.ForeignKey(Broker, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    sale = models.ForeignKey(Sale, on_delete=models.SET_NULL, null=True, blank=True, related_name="payment_audits")
+    purchase = models.ForeignKey(Purchase, on_delete=models.SET_NULL, null=True, blank=True, related_name="payment_audits")
+    party_name = models.CharField(max_length=150, blank=True)
+
+    before = models.JSONField(default=dict, blank=True)
+    after = models.JSONField(default=dict, blank=True)
+    changed_fields = models.JSONField(default=list, blank=True)
+    reason = models.CharField(max_length=300)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.get_action_display()} payment {self.payment_ref}: {self.reason}"
+
+
+class DocumentCancellation(models.Model):
+    """
+    The record of a cancelled sale or purchase: who, when, why, and a snapshot
+    of what the cancellation changed (the sale's lots that went back to stock,
+    the payments moved to the party's account).
+    """
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="document_cancellations")
+    sale = models.OneToOneField(Sale, on_delete=models.CASCADE, null=True, blank=True, related_name="cancellation")
+    purchase = models.OneToOneField(Purchase, on_delete=models.CASCADE, null=True, blank=True, related_name="cancellation")
+    reason = models.TextField()
+    snapshot = models.JSONField(default=dict, blank=True)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        target = self.sale or self.purchase
+        return f"Cancelled {target}: {self.reason}"

@@ -283,3 +283,34 @@ processor. Logo: `static/core/brand/lekha-mark.svg` (sidebar, login, favicon
   `/account/password/change/` (current password required).
 * On: the emailed-code sign-up (§ accounts) and forgot password (§20).
   Needs the SMTP settings; check with `send_test_email`.
+
+## 23. Payment corrections and cancelled sales / purchases
+* **Payments** (customer receipts incl. on-account and broker-collected,
+  supplier payments incl. "paid with the bill", broker commission): Edit
+  (amount, mode, date, notes, the invoice/bill it is against - same party,
+  never a cancelled one) and Delete (confirmation + reason) from the sale,
+  purchase, customer, supplier and broker pages; owner/manager only.
+  `core/services/payment_corrections.py`, one transaction with
+  `select_for_update`; every change writes `PaymentAudit` (before/after JSON,
+  changed fields, reason, user). Delete removes the row, so balances are as if
+  it never existed. The advance typed on a sale (`advance_received`) is
+  corrected the same way (`/sales/<id>/advance/edit/`, recomputes
+  `balance_amount`). Log: `/payments/corrections/` (filter by party/date).
+  API: `PATCH`/`DELETE /api/v1/payments/<id>/` with `reason`,
+  `payments/<id>/history/`, `payments/corrections/`.
+* **Cancellation** (`core/services/cancellation.py`, owner/manager, reason
+  ≥ 5 chars, irreversible): `Sale/Purchase.status` = active/cancelled +
+  `cancelled_at/_by`, `cancel_reason`; `DocumentCancellation` keeps a snapshot.
+  Cancelled documents stay listed (badge, status filter), detail page banner,
+  PDF watermark; numbers are never reused (they stay in `Sale.objects`).
+  **Every total uses `Sale.objects.active()` / `Purchase.objects.active()`**
+  (`DocumentQuerySet` in `core/tenancy.py`); lookups through relations use
+  `.exclude(sale__status="cancelled")` / `purchase__status`.
+  - Sale: its `SaleLot` rows are snapshotted and deleted (stock comes back via
+    `stock_moves`); payments against it and the advance become on-account
+    money of the same customer (or the broker on a broker-collected truck),
+    audited. A sale without customer and with money is refused.
+  - Purchase: refused while any lot was sold or consumed (blockers listed);
+    otherwise its lots leave stock (`stock_moves.lots()` excludes them) and
+    its payments become on-account payments to the supplier. Production
+    entries cannot be cancelled here. API: `POST sales|purchases/<id>/cancel/`.

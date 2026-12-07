@@ -120,12 +120,7 @@
           <td data-label="{% translate 'Mode' %}">{{ p.payment_mode }}</td>
           <td data-label="{% translate 'Amount' %}" class="right bold {% if p.related_type == 'sale' %}text-success{% endif %}"><span class="inr" data-value="{{ p.amount }}">₹ {{ p.amount }}</span></td>
           <td class="right">
-            <form method="POST" action="{% url 'delete_payment' p.id %}">
-              {% csrf_token %}
-              <button class="btn btn-ghost btn-sm" type="submit" title="{% translate 'Delete payment' %}"
-                      data-confirm="{% translate 'This payment will be removed and the balances worked out again.' %}"
-                      data-confirm-title="{% translate 'Delete this payment?' %}">🗑</button>
-            </form>
+            {% include "core/partials/payment_actions.html" with payment=p %}
           </td>
         </tr>
         {% endfor %}
@@ -246,14 +241,7 @@
           <td data-label="{% translate 'Paid' %}" class="right text-success">{% if entry.debit %}₹ {{ entry.debit }}{% endif %}</td>
           <td data-label="{% translate 'You owe' %}" class="right bold">₹ {{ entry.balance }}</td>
           <td class="right">
-            {% if entry.payment %}
-              <form method="POST" action="{% url 'delete_payment' entry.payment.id %}">
-                {% csrf_token %}
-                <button class="btn btn-ghost btn-sm" type="submit" title="{% translate 'Delete payment' %}"
-                        data-confirm="{% translate 'This commission payment will be removed.' %}"
-                        data-confirm-title="{% translate 'Delete this payment?' %}">🗑</button>
-              </form>
-            {% endif %}
+            {% if entry.payment %}{% include "core/partials/payment_actions.html" with payment=entry.payment %}{% endif %}
           </td>
         </tr>
         {% endfor %}

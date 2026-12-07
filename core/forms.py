@@ -1244,7 +1244,8 @@ class SaleItemForm(forms.ModelForm):
         self.fields["product"].empty_label = _("Select product")
 
         self.fields["purchase_item"].queryset = (
-            PurchaseItem.objects.for_company(company).select_related("purchase", "purchase__mill")
+            PurchaseItem.objects.for_company(company).exclude(purchase__status="cancelled")
+            .select_related("purchase", "purchase__mill")
         )
         self.fields["purchase_item"].empty_label = _("Oldest stock first (auto)")
         self.fields["purchase_item"].label_from_instance = lambda lot: (

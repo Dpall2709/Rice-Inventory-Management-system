@@ -135,6 +135,9 @@ def add_purchase_payment(request, purchase_id):
     purchase = tenant_object_or_404(
         Purchase.objects.select_related("mill"), request, purchase_id
     )
+    if purchase.is_cancelled:
+        messages.error(request, _("Bill %(no)s is cancelled; it cannot be changed.") % {"no": purchase.invoice_no})
+        return redirect("purchase_detail", purchase_id=purchase.id)
     status = purchase_payment_status(company, purchase)
 
     context = {

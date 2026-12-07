@@ -37,6 +37,7 @@ def mill_queryset(company):
 
     purchased = (
         Purchase.objects
+        .active()   # cancelled bills are owed to nobody
         .filter(company=company, mill=OuterRef("pk"))
         .values("mill")
         .annotate(total=Sum("total_amount"))
@@ -53,6 +54,7 @@ def mill_queryset(company):
 
     bills = (
         Purchase.objects
+        .active()   # cancelled bills are owed to nobody
         .filter(company=company, mill=OuterRef("pk"))
         .values("mill")
         .annotate(n=Count("id"))
@@ -60,6 +62,7 @@ def mill_queryset(company):
     )
     last_bill = (
         Purchase.objects
+        .active()   # cancelled bills are owed to nobody
         .filter(company=company, mill=OuterRef("pk"))
         .order_by("-purchase_date")
         .values("purchase_date")[:1]

@@ -366,7 +366,7 @@
     <table class="table table-cards">
       <thead>
         <tr>
-          <th>{% translate "Date" %}</th><th>{% translate "Mode" %}</th><th>{% translate "Against invoice" %}</th><th>{% translate "Notes" %}</th><th class="right">{% translate "Amount" %}</th>
+          <th>{% translate "Date" %}</th><th>{% translate "Mode" %}</th><th>{% translate "Against invoice" %}</th><th>{% translate "Notes" %}</th><th class="right">{% translate "Amount" %}</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -377,6 +377,7 @@
           <td data-label="{% translate 'Against invoice' %}">{% translate "General" as general %}{{ payment.purchase.invoice_no|default:general }}</td>
           <td data-label="{% translate 'Notes' %}"><span class="muted">{{ payment.notes|default:"—" }}</span></td>
           <td data-label="{% translate 'Amount' %}" class="right bold inr" data-value="{{ payment.amount }}">₹ {{ payment.amount }}</td>
+          <td class="right">{% include "core/partials/payment_actions.html" %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -384,6 +385,7 @@
         <tr>
           <td colspan="4">{% translate "Total paid" %}</td>
           <td class="right inr" data-value="{{ total_paid }}">₹ {{ total_paid }}</td>
+          <td></td>
         </tr>
       </tfoot>
     </table>

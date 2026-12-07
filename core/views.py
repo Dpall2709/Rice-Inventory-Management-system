@@ -96,6 +96,7 @@ def product_report(request, product_id):
             purchase__company=company
         )
         .exclude(purchase__source="production")
+        .exclude(purchase__status="cancelled")   # a cancelled bill is no stock
         .aggregate(
             s=Sum("bag_count")
         )["s"] or 0
@@ -107,6 +108,7 @@ def product_report(request, product_id):
             product=product,
             sale__company=company
         )
+        .exclude(sale__status="cancelled")   # a cancelled sale's packs are back in stock
         .aggregate(
             s=Sum("bag_count")
         )["s"] or 0
@@ -184,6 +186,7 @@ def mill_report_detail(request, mill_id):
     # All purchases belonging to this mill AND company
     purchases = (
         Purchase.objects
+        .active()   # cancelled bills are owed to nobody
         .filter(
             company=company,
             mill=mill
@@ -221,7 +224,7 @@ def mill_report_detail(request, mill_id):
     all_items = PurchaseItem.objects.filter(
         purchase__company=company,
         purchase__mill=mill
-    )
+    ).exclude(purchase__status="cancelled")
 
     grand_total_bags = (
         all_items.aggregate(s=Sum("bag_count"))["s"] or 0

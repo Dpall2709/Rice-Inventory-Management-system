@@ -91,7 +91,7 @@ class EarnedProfitEverywhereTests(TruckFixture):
 
         # deleting the payment takes the earned profit back
         payment = Payment.objects.filter(sale=sale).order_by("-id").first()
-        self.client.post(reverse("delete_payment", args=[payment.id]))
+        self.client.post(reverse("delete_payment", args=[payment.id]), {"reason": "Entered by mistake"})
         self.assertEqual(self.figures()[1]["profit_earned"], Decimal("9426.35"))
 
     def test_every_screen_shows_the_same_numbers(self):
@@ -204,7 +204,7 @@ class RegisterAndBrokerPaymentTests(TruckFixture):
             "amount": "50000", "payment_mode": "Bank", "payment_date": timezone.localdate().isoformat(),
         })
         payment = Payment.objects.get(broker=self.broker, sale__isnull=True)
-        response = self.client.post(reverse("delete_payment", args=[payment.id]))
+        response = self.client.post(reverse("delete_payment", args=[payment.id]), {"reason": "Entered by mistake"})
         self.assertRedirects(response, reverse("broker_report_detail", args=[self.broker.id]))
         self.assertFalse(Payment.objects.filter(id=payment.id).exists())
 

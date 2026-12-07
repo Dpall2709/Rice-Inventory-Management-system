@@ -240,9 +240,10 @@ def stock_lots(company, exclude_sale=None, only_available=True):
     """
     sold = _sold_per_lot(company, exclude_sale)
 
+    from core.services.stock_moves import lots as stock_lot_rows
+
     lots = (
-        PurchaseItem.objects
-        .for_company(company)
+        stock_lot_rows(company)   # lots of cancelled purchases are not stock
         .select_related("product", "product__unit", "product__rate_unit", "purchase", "purchase__mill", "warehouse")
         .order_by("purchase__purchase_date", "purchase__id", "id")
     )
@@ -261,8 +262,10 @@ def stock_lots(company, exclude_sale=None, only_available=True):
 def product_stock(company, exclude_sale=None):
     """Bags in stock per (product id, bag weight), from every purchase and sale."""
     bought = defaultdict(Decimal)
+    from core.services.stock_moves import lots as stock_lot_rows
+
     for row in (
-        PurchaseItem.objects.for_company(company)
+        stock_lot_rows(company)   # lots of cancelled purchases are not stock
         .values("product", "bag_weight")
         .annotate(bags=Sum("bag_count"))
     ):

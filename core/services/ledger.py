@@ -43,6 +43,7 @@ def mill_statement(company, mill):
     purchases = list(
         Purchase.objects
         .for_company(company)
+        .active()   # a cancelled bill is owed to nobody
         .filter(mill=mill)
         .prefetch_related("purchaseitem_set__product")
         .order_by("purchase_date", "id")
@@ -180,6 +181,14 @@ def paid_map_for_purchases(company, purchases):
 
 def purchase_payment_status(company, purchase):
     """The paid/due figures for one bill, counting on-account money."""
+    if purchase.is_cancelled:
+        # Counts nowhere: its payments were moved on account when it was cancelled.
+        return {
+            "purchase": purchase, "total": Decimal("0"), "direct_paid": Decimal("0"),
+            "applied_from_account": Decimal("0"), "paid": Decimal("0"), "due": Decimal("0"),
+            "status": "cancelled",
+        }
+
     statement = mill_statement(company, purchase.mill)
 
     for row in statement["rows"]:
@@ -246,6 +255,7 @@ def account_history(mill, purchases, payments):
             },
             "reference": payment.notes or "",
             "purchase": payment.purchase if payment.purchase_id else None,
+            "payment": payment,
             "debit": Decimal("0"),
             "credit": _money(payment.amount),
         })

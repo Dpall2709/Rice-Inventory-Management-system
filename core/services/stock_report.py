@@ -87,6 +87,7 @@ def _lot_costs(company, date_to, product_ids):
     sold = taken_per_lot(company, date_to=date_to)
     lots = (
         PurchaseItem.objects.for_company(company)
+        .exclude(purchase__status="cancelled")   # a cancelled bill's lots are not stock
         .filter(purchase__purchase_date__lte=date_to, product_id__in=product_ids)
         .select_related("purchase")
         .order_by("purchase__purchase_date", "purchase__id", "id")
@@ -165,6 +166,7 @@ def stock_report(company, date_from, date_to, category=None, search=None, hide_z
     before, within = Q(purchase__purchase_date__lt=date_from), Q(purchase__purchase_date__range=(date_from, date_to))
     for row in (
         PurchaseItem.objects.for_company(company)
+        .exclude(purchase__status="cancelled")   # a cancelled bill's lots are not stock
         .filter(product_id__in=ids, purchase__purchase_date__lte=date_to)
         .values("product", "bag_weight", "purchase__source")
         .annotate(before=Sum("bag_count", filter=before), within=Sum("bag_count", filter=within))
@@ -188,6 +190,7 @@ def stock_report(company, date_from, date_to, category=None, search=None, hide_z
     before, within = Q(sale__sale_date__lt=date_from), Q(sale__sale_date__range=(date_from, date_to))
     for row in (
         SaleItem.objects.for_company(company)
+        .exclude(sale__status="cancelled")   # a cancelled sale's packs are back in stock
         .filter(product_id__in=ids, sale__sale_date__lte=date_to)
         .values("product", "bag_weight")
         .annotate(before=Sum("bag_count", filter=before), within=Sum("bag_count", filter=within))
