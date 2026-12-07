@@ -230,6 +230,7 @@ class BusinessProfileForm(forms.ModelForm):
             "address", "city", "state", "pincode",
             "gst_number", "pan_number",
             "logo",
+            "signature_image", "stamp_image", "show_signature_on_invoice", "show_stamp_on_invoice",
             "bank_account_name", "bank_account_no", "bank_ifsc", "bank_name",
             "bank_branch", "upi_id",
             "invoice_prefix", "invoice_terms", "default_margin_percent",
@@ -247,6 +248,10 @@ class BusinessProfileForm(forms.ModelForm):
             "gst_number": _("GSTIN"),
             "pan_number": _("PAN"),
             "logo": _("Logo"),
+            "signature_image": _("Authorised signature"),
+            "stamp_image": _("Company stamp / seal"),
+            "show_signature_on_invoice": _("Print the signature on sales invoices"),
+            "show_stamp_on_invoice": _("Print the stamp on sales invoices"),
             "bank_account_name": _("Account holder name"),
             "bank_account_no": _("Account number"),
             "bank_ifsc": _("IFSC code"),
@@ -272,8 +277,12 @@ class BusinessProfileForm(forms.ModelForm):
             "gst_number": _("Optional. Filling it sets your state and PAN automatically."),
             "pan_number": _("Optional. Format: ABCDE1234F"),
             "logo": _("PNG, JPG or WEBP, up to 2 MB."),
+            "signature_image": _("Sign on white paper and take a photo, or upload a PNG with a clear background. Up to 2 MB."),
+            "stamp_image": _("A photo or scan of your rubber stamp. PNG with a clear background looks best. Up to 2 MB."),
+            "show_signature_on_invoice": _("Printed above \"Authorised Signatory\". You can still print without it from the sale page."),
+            "show_stamp_on_invoice": _("Printed next to the signature. You can still print without it from the sale page."),
             "upi_id": _("Optional, e.g. sharmarice@okicici. Printed with a QR on invoices."),
-            "invoice_prefix": _("2-6 capital letters or digits, e.g. SRT gives SRT-2026-0001."),
+            "invoice_prefix": _("2-6 capital letters or digits, e.g. SRT gives SRT-2026-27-0001."),
             "invoice_terms": _("For example: Goods once sold will not be taken back."),
             "default_margin_percent": _("Used to suggest a selling price from your cost."),
             "purchase_hamali_rate": _("e.g. 3 per bag or 0.10 per kg. Each purchase's labour is worked out as quantity × rate × times. 0 = type it on each bill."),
@@ -281,7 +290,7 @@ class BusinessProfileForm(forms.ModelForm):
             "sale_hamali_billed": _("Off: hamali is your cost. On: it is added to the invoice and the buyer pays it. Can be changed on each sale."),
             "industry": _("Only used to suggest starting categories. Every feature works for every business."),
             "default_freight_mode": _("New sales start with this; it can be changed on each sale."),
-            "numbering_year": _("Sales: PREFIX-2026-0001; purchases: PUR-2026-0001. The financial year runs April to March and is named by the year it starts."),
+            "numbering_year": _("Financial year: SAL-2026-27-0001, PUR-2026-27-0001 (April to March). Calendar year: SAL-2026-0001."),
             "default_round_off": _("New sales and purchases start with this; switch it off on any one bill."),
             "bank_ifsc": _("11 characters, e.g. SBIN0001234. Printed on the invoice."),
         }
@@ -296,6 +305,8 @@ class BusinessProfileForm(forms.ModelForm):
             "gst_number": forms.TextInput(attrs={"maxlength": "15", "style": "text-transform:uppercase", "placeholder": "22AAAAA0000A1Z5"}),
             "pan_number": forms.TextInput(attrs={"maxlength": "10", "style": "text-transform:uppercase", "placeholder": "ABCDE1234F"}),
             "logo": forms.ClearableFileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
+            "signature_image": forms.ClearableFileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
+            "stamp_image": forms.ClearableFileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
             "bank_account_no": forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
             "bank_ifsc": forms.TextInput(attrs={"maxlength": "11", "style": "text-transform:uppercase", "placeholder": "SBIN0001234"}),
             "upi_id": forms.TextInput(attrs={"autocapitalize": "none", "placeholder": "name@bank"}),
@@ -335,6 +346,8 @@ class BusinessProfileForm(forms.ModelForm):
         self.fields["industry"].required = False
         self.fields["numbering_year"].required = False
         self.fields["default_round_off"].required = False
+        self.fields["show_signature_on_invoice"].required = False
+        self.fields["show_stamp_on_invoice"].required = False
 
         if read_only:
             for field in self.fields.values():
@@ -398,6 +411,23 @@ class BusinessProfileForm(forms.ModelForm):
         if fmt not in LOGO_FORMATS:
             raise forms.ValidationError(_("Upload a PNG, JPG or WEBP image."))
         return logo
+
+    def _clean_image(self, name):
+        upload = self.cleaned_data.get(name)
+        if not upload or not hasattr(upload, "content_type"):
+            return upload
+        if upload.size > LOGO_MAX_BYTES:
+            raise forms.ValidationError(_("The image is too large - keep it under 2 MB."))
+        fmt = (getattr(getattr(upload, "image", None), "format", "") or "").upper()
+        if fmt not in LOGO_FORMATS:
+            raise forms.ValidationError(_("Upload a PNG, JPG or WEBP image."))
+        return upload
+
+    def clean_signature_image(self):
+        return self._clean_image("signature_image")
+
+    def clean_stamp_image(self):
+        return self._clean_image("stamp_image")
 
     def clean_bank_account_no(self):
         number = re.sub(r"[\s-]", "", self.cleaned_data.get("bank_account_no") or "")

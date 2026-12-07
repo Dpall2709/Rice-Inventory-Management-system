@@ -295,6 +295,51 @@ def _logo(company):
         return None
 
 
+def _scaled_image(field, max_w, max_h):
+    """An uploaded image (signature, stamp) scaled to fit max_w x max_h, or None."""
+    if not field:
+        return None
+    try:
+        from reportlab.lib.utils import ImageReader
+
+        with field.open("rb") as handle:
+            data = BytesIO(handle.read())
+        width, height = ImageReader(data).getSize()
+        data.seek(0)
+        scale = min(max_w / width, max_h / height)
+        return Image(data, width=width * scale, height=height * scale)
+    except Exception:
+        return None
+
+
+def _signature_area(company, show_signature=None, show_stamp=None):
+    """
+    What goes between "For <company>" and "Authorised Signatory": the
+    uploaded stamp and signature when switched on (company setting, or the
+    choice made when printing), else empty space to sign by hand.
+    """
+    if show_signature is None:
+        show_signature = getattr(company, "show_signature_on_invoice", True)
+    if show_stamp is None:
+        show_stamp = getattr(company, "show_stamp_on_invoice", True)
+    stamp = _scaled_image(getattr(company, "stamp_image", None), 22 * mm, 22 * mm) if show_stamp else None
+    sign = _scaled_image(getattr(company, "signature_image", None), 36 * mm, 15 * mm) if show_signature else None
+    if stamp is None and sign is None:
+        return Spacer(1, 16 * mm)
+    cells = [stamp or "", sign or ""]
+    area = Table([cells], colWidths=[25 * mm, 38 * mm], hAlign="RIGHT")
+    area.setStyle(TableStyle([
+        ("ALIGN", (0, 0), (0, 0), "CENTER"),
+        ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    return area
+
+
 def _with_state_code(state, gstin):
     """'Bihar (10)' - GST invoices name the state code with the place of supply."""
     code = (gstin or "")[:2]
@@ -303,8 +348,11 @@ def _with_state_code(state, gstin):
     return state or "-"
 
 
-def build_invoice_pdf(company, sale):
-    """Return the invoice PDF as bytes."""
+def build_invoice_pdf(company, sale, show_signature=None, show_stamp=None):
+    """
+    Return the invoice PDF as bytes. show_signature / show_stamp: None uses
+    the company's setting; True / False is the choice made when printing.
+    """
     st = _styles()
     # Lines of the same product from different mills print as one line.
     from ..services.sale_service import invoice_lines
@@ -549,7 +597,7 @@ def build_invoice_pdf(company, sale):
 
     sign_block = [
         _p(f"For {company.company_name}", st["right_bold"]),
-        Spacer(1, 16 * mm),
+        _signature_area(company, show_signature, show_stamp),
         _p("Authorised Signatory", st["right"]),
     ]
     bottom.append(_box([[terms_block, sign_block]], [WIDTH * 0.62, WIDTH * 0.38]))
@@ -770,7 +818,12 @@ def sale_invoice_pdf(request, sale_id):
     company = company_of(request)
     sale = tenant_object_or_404(Sale.objects.select_related("customer"), request, sale_id)
 
-    pdf = build_invoice_pdf(company, sale)
+    def choice(name):
+        # ?signature=0 / ?stamp=0 prints without it, =1 with it; absent = company setting.
+        value = request.GET.get(name)
+        return None if value not in ("0", "1") else value == "1"
+
+    pdf = build_invoice_pdf(company, sale, show_signature=choice("signature"), show_stamp=choice("stamp"))
 
     response = HttpResponse(pdf, content_type="application/pdf")
     # inline: opens in the browser's PDF viewer; ?download=1 saves the file.

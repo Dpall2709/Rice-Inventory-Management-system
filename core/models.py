@@ -49,6 +49,13 @@ class Company(models.Model):
         null=True
     )
 
+    # Printed above "Authorised Signatory" on the sales invoice. Each can be
+    # switched off for printing, and per print from the sale page.
+    signature_image = models.ImageField(upload_to="company_signature/", blank=True, null=True)
+    stamp_image = models.ImageField(upload_to="company_stamp/", blank=True, null=True)
+    show_signature_on_invoice = models.BooleanField(default=True)
+    show_stamp_on_invoice = models.BooleanField(default=True)
+
     # ---------------------------------------------------------------
     # Invoice identity. These used to live as constants in settings.py,
     # which meant every tenant printed the same name on their bills.
@@ -56,7 +63,7 @@ class Company(models.Model):
     invoice_prefix = models.CharField(
         max_length=10,
         default="SAL",
-        help_text="Shown at the start of every sale invoice number, e.g. SAL-2026-0001",
+        help_text="Shown at the start of every sale invoice number, e.g. SAL-2026-27-0001",
     )
 
     bank_account_name = models.CharField(max_length=150, blank=True)
@@ -118,7 +125,7 @@ class Company(models.Model):
     # The freight arrangement a new sale starts with (see Sale.FREIGHT_CHOICES).
     default_freight_mode = models.CharField(max_length=10, default="us")
 
-    # Document numbers run per year: SAL-2026-0001, PUR-2026-0001. "fy" is the
+    # Document numbers run per year: SAL-2026-27-0001, PUR-2026-27-0001. "fy" is the
     # Indian financial year (April-March, named by its starting year);
     # "calendar" restarts on 1 January.
     NUMBERING_FY = "fy"
@@ -1522,9 +1529,10 @@ class InvoiceSequenceChange(models.Model):
     """Audit trail of the owner setting where a number series continues from."""
 
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="sequence_changes")
-    key = models.CharField(max_length=40)          # e.g. "MBB-2026"
+    key = models.CharField(max_length=40)          # e.g. "MBB-2026-27"
     old_next = models.PositiveIntegerField()
     new_next = models.PositiveIntegerField()
+    reason = models.CharField(max_length=200, blank=True)
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -1535,6 +1543,45 @@ class InvoiceSequenceChange(models.Model):
 
     def __str__(self):
         return f"{self.key}: next {self.old_next} -> {self.new_next}"
+
+
+class SkippedInvoiceNumber(models.Model):
+    """
+    Numbers of a series that were deliberately left out (e.g. invoice 53 is
+    the last one, the next must be 55: 54 is skipped). A skipped number is
+    reserved for ever - it is never handed out later - and this row says
+    who skipped it, when and why. One row per skipped range.
+    """
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="skipped_numbers")
+    key = models.CharField(max_length=40)          # e.g. "SAL-2026-27"
+    from_number = models.PositiveIntegerField()
+    to_number = models.PositiveIntegerField()
+    reason = models.CharField(max_length=200)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    @property
+    def count(self):
+        return self.to_number - self.from_number + 1
+
+    @property
+    def first_display(self):
+        return f"{self.key}-{self.from_number:04d}"
+
+    @property
+    def last_display(self):
+        return f"{self.key}-{self.to_number:04d}"
+
+    def __str__(self):
+        if self.from_number == self.to_number:
+            return self.first_display
+        return f"{self.first_display} to {self.last_display}"
 
 
 class StockConsumption(models.Model):

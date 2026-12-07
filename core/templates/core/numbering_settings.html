@@ -1,13 +1,33 @@
 {% extends 'core/base.html' %}
 {% load i18n %}
-{% block page_title %}{% translate "Invoice numbering" %}{% endblock %}
+{% block page_title %}{% translate "Invoice numbering" %}<script>
+(function () {
+  var skipText = "{{ _('This skips %(n)s number(s). Write a reason.')|escapejs }}";
+  document.querySelectorAll(".numbering-form").forEach(function (form) {
+    var input = form.querySelector("[name=next_number]");
+    var note = form.querySelector(".skip-note");
+    var reason = form.querySelector("[name=reason]");
+    var current = parseInt(form.dataset.next, 10);
+    function update() {
+      var wanted = parseInt(input.value, 10);
+      var gap = isNaN(wanted) || !form.dataset.started ? 0 : wanted - current;
+      note.hidden = gap <= 0;
+      note.textContent = gap > 0 ? skipText.replace("%(n)s", gap) : "";
+      reason.required = gap > 0;
+    }
+    input.addEventListener("input", update);
+    update();
+  });
+})();
+</script>
+{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
     <div class="crumbs"><a href="{% url 'accounts:business_profile' %}">{% translate "Business profile" %}</a> › <span>{% translate "Invoice numbering" %}</span></div>
     <h1>🔢 {% translate "Invoice numbering" %}</h1>
-    <p class="muted">{% blocktranslate %}Continue your numbers from your old books: set 51 and the next invoice is PREFIX-{{ year }}-0051, then 0052, 0053... Numbers already given never change.{% endblocktranslate %}</p>
+    <p class="muted">{% blocktranslate %}Numbers run per financial year: PREFIX-{{ year }}-0001, 0002, 0003... Continue from your old books by setting the next number. To skip numbers (last invoice 53, next must be 55), set 55 and write the reason: 54 is reserved, never used, and logged below.{% endblocktranslate %}</p>
   </div>
 </div>
 
@@ -26,15 +46,20 @@
         {% for row in rows %}
         <tr>
           <td data-label="{% translate 'Series' %}"><strong>{{ row.label }}</strong><div class="muted small">{{ row.prefix }}-{{ year }}-…</div></td>
-          <td data-label="{% translate 'Highest number used' %}" class="num">{% if row.highest_used %}{{ row.prefix }}-{{ year }}-{{ row.highest_used|stringformat:"04d" }}{% else %}<span class="muted">{% translate "none yet" %}</span>{% endif %}</td>
+          <td data-label="{% translate 'Highest number used' %}" class="num">{% if row.highest_used %}{{ row.prefix }}-{{ year }}-{{ row.highest_used|stringformat:"04d" }}{% else %}<span class="muted">{% translate "none yet" %}</span>{% endif %}
+            {% if row.highest_skipped > row.highest_used %}<div class="muted small">{% translate "skipped up to" %} {{ row.highest_skipped|stringformat:"04d" }}</div>{% endif %}</td>
           <td data-label="{% translate 'Next number' %}" class="num"><strong>{{ row.next_display }}</strong></td>
           <td data-label="{% translate 'Continue from' %}">
-            <form method="post" class="inline-form" style="display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;">
+            <form method="post" class="inline-form numbering-form" style="display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;" data-next="{{ row.next_value }}" data-started="{% if row.started %}1{% endif %}">
               {% csrf_token %}
               <input type="hidden" name="series" value="{{ row.code }}">
-              <input class="input" type="number" name="next_number" min="{{ row.highest_used|add:1 }}" max="999999" step="1"
-                     value="{{ row.next_value }}" inputmode="numeric" style="max-width:120px;" aria-label="{% translate 'Next number' %}" required>
+              <input class="input" type="number" name="next_number" min="{{ row.minimum }}" max="999999" step="1"
+                     value="{% if posted.series == row.code %}{{ posted.next_number }}{% else %}{{ row.next_value }}{% endif %}" inputmode="numeric" style="max-width:120px;" aria-label="{% translate 'Next number' %}" required>
+              <input class="input" type="text" name="reason" maxlength="200" style="max-width:240px;"
+                     value="{% if posted.series == row.code %}{{ posted.reason }}{% endif %}"
+                     placeholder="{% translate 'Reason (needed when skipping)' %}" aria-label="{% translate 'Reason' %}">
               <button class="btn btn-primary btn-sm" type="submit">{% translate "Save" %}</button>
+              <div class="field-hint skip-note" style="flex-basis:100%;" hidden></div>
               {% for code, error in errors.items %}{% if code == row.code %}<div class="field-error" style="flex-basis:100%;">{{ error }}</div>{% endif %}{% endfor %}
             </form>
           </td>
@@ -43,22 +68,23 @@
       </tbody>
     </table>
   </div>
-  <p class="field-hint">{% translate "Applies to the current year's series. The format and the 4-digit padding stay the same. A number lower than one already used is refused, so no invoice number can repeat." %}</p>
+  <p class="field-hint">{% translate "Applies to the current year's series. A number lower than one already used or skipped is refused, so no invoice number can repeat. Older numbers written as PREFIX-2026-0053 stay valid; the new series continues after them." %}</p>
 </div>
 
-{% if history %}
+{% if skipped %}
 <div class="card">
-  <div class="list-title" style="margin-bottom:8px;">🕘 {% translate "Changes (audit trail)" %}</div>
+  <div class="list-title" style="margin-bottom:8px;">⏭ {% translate "Skipped numbers" %}</div>
   <div class="table-wrap">
     <table class="table table-cards">
-      <thead><tr><th>{% translate "When" %}</th><th>{% translate "By" %}</th><th>{% translate "Series" %}</th><th>{% translate "Next number" %}</th></tr></thead>
+      <thead><tr><th>{% translate "Number(s)" %}</th><th>{% translate "Count" %}</th><th>{% translate "Reason" %}</th><th>{% translate "By" %}</th><th>{% translate "When" %}</th></tr></thead>
       <tbody>
-        {% for h in history %}
+        {% for s in skipped %}
         <tr>
-          <td data-label="{% translate 'When' %}">{{ h.created_at|date:"d M Y H:i" }}</td>
-          <td data-label="{% translate 'By' %}">{% if h.user %}{{ h.user.get_full_name|default:h.user.username }}{% else %}—{% endif %}</td>
-          <td data-label="{% translate 'Series' %}">{{ h.key }}</td>
-          <td data-label="{% translate 'Next number' %}">{{ h.old_next|stringformat:"04d" }} → <strong>{{ h.new_next|stringformat:"04d" }}</strong></td>
+          <td data-label="{% translate 'Number(s)' %}"><strong>{{ s.first_display }}</strong>{% if s.count > 1 %} → <strong>{{ s.last_display }}</strong>{% endif %}</td>
+          <td data-label="{% translate 'Count' %}" class="num">{{ s.count }}</td>
+          <td data-label="{% translate 'Reason' %}">{{ s.reason }}</td>
+          <td data-label="{% translate 'By' %}">{% if s.user %}{{ s.user.get_full_name|default:s.user.username }}{% else %}—{% endif %}</td>
+          <td data-label="{% translate 'When' %}">{{ s.created_at|date:"d M Y H:i" }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -66,4 +92,46 @@
   </div>
 </div>
 {% endif %}
+
+{% if history %}
+<div class="card">
+  <div class="list-title" style="margin-bottom:8px;">🕘 {% translate "Changes (audit trail)" %}</div>
+  <div class="table-wrap">
+    <table class="table table-cards">
+      <thead><tr><th>{% translate "When" %}</th><th>{% translate "By" %}</th><th>{% translate "Series" %}</th><th>{% translate "Next number" %}</th><th>{% translate "Reason" %}</th></tr></thead>
+      <tbody>
+        {% for h in history %}
+        <tr>
+          <td data-label="{% translate 'When' %}">{{ h.created_at|date:"d M Y H:i" }}</td>
+          <td data-label="{% translate 'By' %}">{% if h.user %}{{ h.user.get_full_name|default:h.user.username }}{% else %}—{% endif %}</td>
+          <td data-label="{% translate 'Series' %}">{{ h.key }}</td>
+          <td data-label="{% translate 'Next number' %}">{{ h.old_next|stringformat:"04d" }} → <strong>{{ h.new_next|stringformat:"04d" }}</strong></td>
+          <td data-label="{% translate 'Reason' %}">{{ h.reason|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+<script>
+(function () {
+  var skipText = "{{ _('This skips %(n)s number(s). Write a reason.')|escapejs }}";
+  document.querySelectorAll(".numbering-form").forEach(function (form) {
+    var input = form.querySelector("[name=next_number]");
+    var note = form.querySelector(".skip-note");
+    var reason = form.querySelector("[name=reason]");
+    var current = parseInt(form.dataset.next, 10);
+    function update() {
+      var wanted = parseInt(input.value, 10);
+      var gap = isNaN(wanted) || !form.dataset.started ? 0 : wanted - current;
+      note.hidden = gap <= 0;
+      note.textContent = gap > 0 ? skipText.replace("%(n)s", gap) : "";
+      reason.required = gap > 0;
+    }
+    input.addEventListener("input", update);
+    update();
+  });
+})();
+</script>
 {% endblock %}

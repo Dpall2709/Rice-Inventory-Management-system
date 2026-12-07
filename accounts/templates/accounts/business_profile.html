@@ -138,9 +138,26 @@
         {% include "accounts/_field.html" with field=form.numbering_year hint=True %}
         <div class="field"><label>{% translate "Starting numbers" %}</label>
           <a class="btn btn-outline btn-sm" href="{% url 'numbering_settings' %}">🔢 {% translate "Set where invoice numbers continue from" %}</a>
-          <div class="field-hint">{% translate "e.g. continue sales from MBB-2026-0051. Owner only." %}</div></div>
+          <div class="field-hint">{% translate "e.g. continue sales from MBB-2026-27-0051, or skip numbers with a reason. Owner only." %}</div></div>
         {% include "accounts/_field.html" with field=form.default_round_off hint=True %}
         {% include "accounts/_field.html" with field=form.invoice_terms full=True hint=True %}
+      </div>
+    </section>
+
+    <section class="card" id="signature-stamp">
+      <div class="form-section-title">✍️ {% translate "Signature & stamp on invoices" %}</div>
+      <p class="hint">{% translate "Uploaded once, printed automatically on every sales invoice PDF above \"Authorised Signatory\"." %}</p>
+      <div class="form-grid">
+        <div>
+          {% include "accounts/_field.html" with field=form.signature_image hint=True %}
+          {% if company.signature_image %}<img src="{{ company.signature_image.url }}" alt="{% translate 'Current signature' %}" style="max-height:60px;max-width:180px;margin-top:6px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:4px;">{% endif %}
+        </div>
+        <div>
+          {% include "accounts/_field.html" with field=form.stamp_image hint=True %}
+          {% if company.stamp_image %}<img src="{{ company.stamp_image.url }}" alt="{% translate 'Current stamp' %}" style="max-height:80px;max-width:120px;margin-top:6px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:4px;">{% endif %}
+        </div>
+        {% include "accounts/_field.html" with field=form.show_signature_on_invoice hint=True %}
+        {% include "accounts/_field.html" with field=form.show_stamp_on_invoice hint=True %}
       </div>
     </section>
 
