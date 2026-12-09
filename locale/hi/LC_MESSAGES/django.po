@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 14:12+0000\n"
+"POT-Creation-Date: 2026-12-09 06:47+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -186,7 +186,7 @@ msgstr "पिन कोड"
 #: accounts/forms.py:249 accounts/templates/accounts/business_profile.html:219
 #: core/services/party_list_export.py:98 core/services/party_list_export.py:132
 #: core/services/party_list_export.py:162
-#: core/templates/core/sale_detail.html:106
+#: core/templates/core/sale_detail.html:107
 #: core/templates/core/sale_form.html:97
 msgid "GSTIN"
 msgstr "GSTIN"
@@ -203,18 +203,18 @@ msgstr "लोगो"
 msgid "Authorised signature"
 msgstr "अधिकृत हस्ताक्षर"
 
-#: accounts/forms.py:253
 #
+#: accounts/forms.py:253
 msgid "Company stamp / seal"
 msgstr "कंपनी की मोहर / सील"
 
-#: accounts/forms.py:254
 #
+#: accounts/forms.py:254
 msgid "Print the signature on sales invoices"
 msgstr "बिक्री चालान पर हस्ताक्षर छापें"
 
-#: accounts/forms.py:255
 #
+#: accounts/forms.py:255
 msgid "Print the stamp on sales invoices"
 msgstr "बिक्री चालान पर मोहर छापें"
 
@@ -335,19 +335,24 @@ msgstr "PNG, JPG या WEBP, 2 MB तक।"
 msgid ""
 "Sign on white paper and take a photo, or upload a PNG with a clear "
 "background. Up to 2 MB."
-msgstr "सफ़ेद कागज़ पर हस्ताक्षर करके फ़ोटो लें, या पारदर्शी बैकग्राउंड वाली PNG अपलोड करें। 2 MB तक।"
+msgstr ""
+"सफ़ेद कागज़ पर हस्ताक्षर करके फ़ोटो लें, या पारदर्शी बैकग्राउंड वाली PNG अपलोड करें। 2 MB "
+"तक।"
 
 #: accounts/forms.py:286
 msgid ""
 "A photo or scan of your rubber stamp. PNG with a clear background looks "
 "best. Up to 2 MB."
-msgstr "अपनी रबर मोहर की फ़ोटो या स्कैन। पारदर्शी बैकग्राउंड वाली PNG सबसे अच्छी दिखती है। 2 MB तक।"
+msgstr ""
+"अपनी रबर मोहर की फ़ोटो या स्कैन। पारदर्शी बैकग्राउंड वाली PNG सबसे अच्छी दिखती है। 2 "
+"MB तक।"
 
 #: accounts/forms.py:287
 msgid ""
 "Printed above \"Authorised Signatory\". You can still print without it from "
 "the sale page."
-msgstr "\"Authorised Signatory\" के ऊपर छपता है। बिक्री पेज से इसके बिना भी छाप सकते हैं।"
+msgstr ""
+"\"Authorised Signatory\" के ऊपर छपता है। बिक्री पेज से इसके बिना भी छाप सकते हैं।"
 
 #: accounts/forms.py:288
 msgid ""
@@ -359,8 +364,8 @@ msgstr "हस्ताक्षर के बगल में छपती ह�
 msgid "Optional, e.g. sharmarice@okicici. Printed with a QR on invoices."
 msgstr "वैकल्पिक, जैसे sharmarice@okicici. चालान पर QR के साथ छपता है।"
 
-#: accounts/forms.py:290
 #
+#: accounts/forms.py:290
 msgid "2-6 capital letters or digits, e.g. SRT gives SRT-2026-27-0001."
 msgstr "2-6 बड़े अक्षर या अंक, जैसे SRT से SRT-2026-27-0001 बनेगा।"
 
@@ -409,7 +414,9 @@ msgstr "नई बिक्री इसी से शुरू होगी; �
 msgid ""
 "Financial year: SAL-2026-27-0001, PUR-2026-27-0001 (April to March). "
 "Calendar year: SAL-2026-0001."
-msgstr "वित्त वर्ष: SAL-2026-27-0001, PUR-2026-27-0001 (अप्रैल से मार्च)। कैलेंडर वर्ष: SAL-2026-0001।"
+msgstr ""
+"वित्त वर्ष: SAL-2026-27-0001, PUR-2026-27-0001 (अप्रैल से मार्च)। कैलेंडर वर्ष: "
+"SAL-2026-0001।"
 
 #: accounts/forms.py:299
 msgid "New sales and purchases start with this; switch it off on any one bill."
@@ -478,8 +485,8 @@ msgstr "लोगो बहुत बड़ा है - इसे 2 MB से �
 msgid "Upload a PNG, JPG or WEBP image."
 msgstr "PNG, JPG या WEBP फ़ोटो अपलोड करें।"
 
-#: accounts/forms.py:431
 #
+#: accounts/forms.py:431
 msgid "The image is too large - keep it under 2 MB."
 msgstr "फ़ोटो बहुत बड़ी है - इसे 2 MB से कम रखें।"
 
@@ -1015,15 +1022,15 @@ msgstr "शुरुआती नंबर"
 msgid "Set where invoice numbers continue from"
 msgstr "चालान नंबर कहाँ से आगे चलें, यह तय करें"
 
-#: accounts/templates/accounts/business_profile.html:141
 #
+#: accounts/templates/accounts/business_profile.html:141
 msgid ""
 "e.g. continue sales from MBB-2026-27-0051, or skip numbers with a reason. "
 "Owner only."
 msgstr "जैसे बिक्री MBB-2026-27-0051 से आगे चलाएँ, या कारण के साथ नंबर छोड़ें। केवल मालिक।"
 
-#: accounts/templates/accounts/business_profile.html:151
 #
+#: accounts/templates/accounts/business_profile.html:151
 msgid "Signature & stamp on invoices"
 msgstr "चालान पर हस्ताक्षर और मोहर"
 
@@ -1031,17 +1038,19 @@ msgstr "चालान पर हस्ताक्षर और मोहर"
 msgid ""
 "Uploaded once, printed automatically on every sales invoice PDF above "
 "“Authorised Signatory”."
-msgstr "एक बार अपलोड करें, हर बिक्री चालान PDF पर “Authorised Signatory” के ऊपर अपने-आप छपेगा।"
+msgstr ""
+"एक बार अपलोड करें, हर बिक्री चालान PDF पर “Authorised Signatory” के ऊपर अपने-आप "
+"छपेगा।"
 
 #
-#: accounts/templates/accounts/business_profile.html:156
 #
+#: accounts/templates/accounts/business_profile.html:156
 msgid "Current signature"
 msgstr "मौजूदा हस्ताक्षर"
 
 #
-#: accounts/templates/accounts/business_profile.html:160
 #
+#: accounts/templates/accounts/business_profile.html:160
 msgid "Current stamp"
 msgstr "मौजूदा मोहर"
 
@@ -1717,7 +1726,7 @@ msgstr "यह नाम आरक्षित है। कृपया को�
 msgid "Enter your mobile number."
 msgstr "अपना मोबाइल नंबर डालें।"
 
-#: accounts/validators.py:98 core/forms.py:425 core/forms.py:1290
+#: accounts/validators.py:98 core/forms.py:425 core/forms.py:1297
 msgid "Enter a 10-digit mobile number."
 msgstr "10 अंकों का मोबाइल नंबर लिखें।"
 
@@ -2059,8 +2068,8 @@ msgid "Free trial"
 msgstr "मुफ़्त ट्रायल"
 
 #: billing/templates/billing/home.html:15
-#: billing/templates/billing/manage_companies.html:34 core/forms.py:1734
-#: core/forms.py:1871 core/forms.py:2004 core/models.py:773 core/models.py:1253
+#: billing/templates/billing/manage_companies.html:34 core/forms.py:1741
+#: core/forms.py:1878 core/forms.py:2011 core/models.py:773 core/models.py:1256
 #: core/services/party_list_export.py:73 core/services/party_list_export.py:151
 #: core/templates/core/broker_list.html:47
 #: core/templates/core/mill_list.html:34
@@ -2105,7 +2114,7 @@ msgstr "बचे दिन"
 #: core/templates/core/purchase_detail.html:258
 #: core/templates/core/purchase_detail.html:267
 #: core/templates/core/purchase_list.html:43
-#: core/templates/core/sale_detail.html:336
+#: core/templates/core/sale_detail.html:337
 #: core/templates/core/sale_list.html:50
 #: core/templates/core/trade_register.html:57
 #: production/templates/production/batch_list.html:22
@@ -2142,7 +2151,7 @@ msgstr "असीमित यूज़र"
 msgid "Renew"
 msgstr "रिन्यू करें"
 
-#: billing/templates/billing/home.html:71 core/forms.py:1761 core/forms.py:1764
+#: billing/templates/billing/home.html:71 core/forms.py:1768 core/forms.py:1771
 msgid "Choose"
 msgstr "चुनें"
 
@@ -2167,7 +2176,7 @@ msgstr ""
 msgid "Payment history"
 msgstr "भुगतान इतिहास"
 
-#: billing/templates/billing/home.html:98 core/forms.py:1660
+#: billing/templates/billing/home.html:98 core/forms.py:1667
 #: core/services/party_reports.py:225 core/services/party_reports.py:251
 #: core/services/party_reports.py:278 core/services/trade_register.py:223
 #: core/templates/core/broker_report_detail.html:102
@@ -2196,10 +2205,10 @@ msgstr "भुगतान इतिहास"
 #: core/templates/core/purchase_detail.html:264
 #: core/templates/core/purchase_detail.html:328
 #: core/templates/core/purchase_detail.html:332
-#: core/templates/core/sale_detail.html:206
-#: core/templates/core/sale_detail.html:210
-#: core/templates/core/sale_detail.html:223
-#: core/templates/core/sale_detail.html:275 production/forms.py:68
+#: core/templates/core/sale_detail.html:207
+#: core/templates/core/sale_detail.html:211
+#: core/templates/core/sale_detail.html:224
+#: core/templates/core/sale_detail.html:276 production/forms.py:68
 #: production/services/reports.py:76 production/services/reports.py:142
 #: production/services/reports.py:170
 #: production/templates/production/batch_list.html:39
@@ -2224,11 +2233,11 @@ msgstr "तारीख"
 #: core/templates/core/purchase_detail.html:307
 #: core/templates/core/purchase_detail.html:328
 #: core/templates/core/purchase_detail.html:335
-#: core/templates/core/sale_detail.html:206
-#: core/templates/core/sale_detail.html:212
-#: core/templates/core/sale_detail.html:225
-#: core/templates/core/sale_detail.html:271
-#: core/templates/core/sale_detail.html:277 production/services/reports.py:124
+#: core/templates/core/sale_detail.html:207
+#: core/templates/core/sale_detail.html:213
+#: core/templates/core/sale_detail.html:226
+#: core/templates/core/sale_detail.html:272
+#: core/templates/core/sale_detail.html:278 production/services/reports.py:124
 msgid "Amount"
 msgstr "रकम"
 
@@ -2262,7 +2271,7 @@ msgstr "रेफ़रेंस"
 #: core/templates/core/purchase_list.html:83
 #: core/templates/core/purchase_list.html:112
 #: core/templates/core/purchase_list.html:150
-#: core/templates/core/sale_detail.html:337
+#: core/templates/core/sale_detail.html:338
 #: core/templates/core/sale_list.html:120
 #: core/templates/core/trade_register.html:185
 #: core/templates/core/trade_register.html:233
@@ -2303,7 +2312,7 @@ msgstr[1] "%(counter)s कंपनियाँ"
 msgid "Today: %(today)s"
 msgstr "आज: %(today)s"
 
-#: billing/templates/billing/manage_companies.html:17 core/models.py:1399
+#: billing/templates/billing/manage_companies.html:17 core/models.py:1402
 #: core/services/party_list_export.py:93
 #: core/templates/core/delete_mill.html:36
 #: core/templates/core/mill_report_detail.html:412
@@ -2528,7 +2537,7 @@ msgid "Charge hamali to the buyer on the invoice"
 msgstr "हमाली चालान पर खरीदार से लें"
 
 #: core/forms.py:541 core/forms.py:585 core/forms.py:871 core/forms.py:1025
-#: core/forms.py:1303 core/forms.py:1455 core/forms.py:1607 core/forms.py:1631
+#: core/forms.py:1310 core/forms.py:1462 core/forms.py:1614 core/forms.py:1638
 #: production/forms.py:86 production/forms.py:186
 msgid "Cannot be negative."
 msgstr "माइनस में नहीं हो सकता।"
@@ -2646,7 +2655,7 @@ msgstr "जैसे 100 पर 2 मुफ़्त, दिवाली कै�
 msgid "Anything to remember about this bill"
 msgstr "इस बिल के बारे में जो कुछ भी याद रखना हो"
 
-#: core/forms.py:701 core/forms.py:1187
+#: core/forms.py:701 core/forms.py:1190
 msgid "Round the total to whole rupees"
 msgstr "कुल को पूरे रुपये में राउंड करें"
 
@@ -2673,9 +2682,9 @@ msgstr "मिला अन्य बोनस (₹)"
 #: core/templates/core/purchase_form.html:61
 #: core/templates/core/purchase_list.html:31
 #: core/templates/core/purchase_list.html:136
-#: core/templates/core/sale_detail.html:347
-#: core/templates/core/sale_detail.html:359
-#: core/templates/core/sale_detail.html:363
+#: core/templates/core/sale_detail.html:348
+#: core/templates/core/sale_detail.html:360
+#: core/templates/core/sale_detail.html:364
 #: core/templates/core/trade_register.html:45
 msgid "Supplier"
 msgstr "सप्लायर"
@@ -2751,7 +2760,7 @@ msgstr "भुगतान का तरीका चुनें।"
 msgid "Lot / batch no. (optional)"
 msgstr "लॉट / बैच नं. (वैकल्पिक)"
 
-#: core/forms.py:830 core/forms.py:1414
+#: core/forms.py:830 core/forms.py:1421
 msgid "Select product"
 msgstr "उत्पाद चुनें"
 
@@ -2779,11 +2788,11 @@ msgstr "डिफ़ॉल्ट गोदाम"
 msgid "Warehouse"
 msgstr "गोदाम"
 
-#: core/forms.py:881 core/forms.py:1447
+#: core/forms.py:881 core/forms.py:1454
 msgid "Choose which product this line is for."
 msgstr "यह लाइन किस उत्पाद के लिए है, चुनें।"
 
-#: core/forms.py:884 core/forms.py:1449
+#: core/forms.py:884 core/forms.py:1456
 msgid "Enter the quantity."
 msgstr "मात्रा लिखें।"
 
@@ -2807,7 +2816,7 @@ msgstr "आढ़तिया का नाम"
 msgid "Commission is charged"
 msgstr "कमीशन किस हिसाब से लगता है"
 
-#: core/forms.py:970 core/forms.py:1167
+#: core/forms.py:970 core/forms.py:1170
 msgid "Commission rate"
 msgstr "कमीशन दर"
 
@@ -2827,7 +2836,7 @@ msgstr "इनवॉइस पर CD छापें"
 msgid "Print brokerage on the invoice"
 msgstr "इनवॉइस पर दलाली छापें"
 
-#: core/forms.py:976 core/forms.py:1191 core/forms.py:1664 core/forms.py:1679
+#: core/forms.py:976 core/forms.py:1194 core/forms.py:1671 core/forms.py:1686
 #: core/templates/core/broker_form.html:52
 #: core/templates/core/corrections/payment_delete.html:29
 #: core/templates/core/corrections/payment_edit.html:58
@@ -2878,7 +2887,7 @@ msgstr "व्यापार प्रोफ़ाइल के अनुसा
 msgid "Yes, print it"
 msgstr "हाँ, छापें"
 
-#: core/forms.py:1027 core/forms.py:1314 core/forms.py:1612
+#: core/forms.py:1027 core/forms.py:1321 core/forms.py:1619
 msgid "Cannot be more than 100%."
 msgstr "100% से ज़्यादा नहीं हो सकता।"
 
@@ -2890,11 +2899,11 @@ msgstr "इस नाम का आढ़तिया पहले से मौ
 msgid "Commission cannot be negative."
 msgstr "कमीशन माइनस में नहीं हो सकता।"
 
-#: core/forms.py:1158
+#: core/forms.py:1160
 msgid "Anything to remember about this sale"
 msgstr "इस बिक्री के बारे में जो कुछ भी याद रखना हो"
 
-#: core/forms.py:1161 core/services/party_list_export.py:127
+#: core/forms.py:1163 core/services/party_list_export.py:127
 #: core/services/party_reports.py:251 core/services/trade_register.py:225
 #: core/templates/core/broker_report_detail.html:188
 #: core/templates/core/broker_report_detail.html:197
@@ -2910,26 +2919,30 @@ msgstr "इस बिक्री के बारे में जो कुछ
 msgid "Customer"
 msgstr "ग्राहक"
 
-#: core/forms.py:1162 core/templates/core/delete_sale.html:44
+#: core/forms.py:1164 core/templates/core/delete_sale.html:44
 msgid "Invoice date"
 msgstr "चालान की तारीख"
 
-#: core/forms.py:1163
+#: core/forms.py:1165
 msgid "Payment due by"
 msgstr "भुगतान की आख़िरी तारीख"
 
-#: core/forms.py:1164
+#: core/forms.py:1166 core/templates/core/sale_detail.html:23
+msgid "Order ID"
+msgstr "ऑर्डर ID"
+
+#: core/forms.py:1167
 msgid "GST on this invoice"
 msgstr "इस चालान पर GST"
 
-#: core/forms.py:1165 core/services/party_list_export.py:159
+#: core/forms.py:1168 core/services/party_list_export.py:159
 #: core/services/party_reports.py:244 core/services/party_reports.py:251
 #: core/services/trade_register.py:226 core/templates/core/broker_form.html:24
 #: core/templates/core/broker_list.html:60
 #: core/templates/core/broker_list.html:69
 #: core/templates/core/customer_ledger.html:142
 #: core/templates/core/customer_ledger.html:147
-#: core/templates/core/sale_detail.html:388
+#: core/templates/core/sale_detail.html:389
 #: core/templates/core/sale_list.html:36 core/templates/core/sale_list.html:144
 #: core/templates/core/trade_register.html:39
 #: core/templates/core/trade_register.html:166
@@ -2938,110 +2951,114 @@ msgstr "इस चालान पर GST"
 msgid "Broker"
 msgstr "आढ़तिया"
 
-#: core/forms.py:1166 core/services/party_reports.py:277
+#: core/forms.py:1169 core/services/party_reports.py:277
 #: core/templates/core/broker_form.html:38
 #: core/templates/core/broker_report_detail.html:190
 #: core/templates/core/broker_report_detail.html:201
 msgid "Commission"
 msgstr "कमीशन"
 
-#: core/forms.py:1168
+#: core/forms.py:1171
 msgid "Vehicle number"
 msgstr "वाहन नंबर"
 
-#: core/forms.py:1169
+#: core/forms.py:1172
 msgid "Driver name"
 msgstr "ड्राइवर का नाम"
 
-#: core/forms.py:1170
+#: core/forms.py:1173
 msgid "Driver mobile"
 msgstr "ड्राइवर का मोबाइल"
 
-#: core/forms.py:1171 core/templates/core/sale_detail.html:249
+#: core/forms.py:1174 core/templates/core/sale_detail.html:250
 msgid "Transporter"
 msgstr "ट्रांसपोर्टर"
 
-#: core/forms.py:1172
+#: core/forms.py:1175
 msgid "Freight rate (₹)"
 msgstr "भाड़ा दर (₹)"
 
-#: core/forms.py:1173
+#: core/forms.py:1176
 msgid "Rate is"
 msgstr "दर है"
 
-#: core/forms.py:1174
+#: core/forms.py:1177
 msgid "Total freight (₹)"
 msgstr "कुल भाड़ा (₹)"
 
-#: core/forms.py:1175
+#: core/forms.py:1178
 msgid "Buyer's share of freight (₹)"
 msgstr "भाड़े में खरीदार का हिस्सा (₹)"
 
-#: core/forms.py:1176
+#: core/forms.py:1179
 msgid "Freight / advance paid by you to the transporter (₹)"
 msgstr "आपके द्वारा ट्रांसपोर्टर को दिया भाड़ा / अग्रिम (₹)"
 
-#: core/forms.py:1177
+#: core/forms.py:1180
 msgid "Freight the buyer paid the transporter (₹)"
 msgstr "खरीदार द्वारा ट्रांसपोर्टर को दिया गया भाड़ा (₹)"
 
-#: core/forms.py:1178
+#: core/forms.py:1181
 msgid "Freight arrangement"
 msgstr "भाड़े की व्यवस्था"
 
-#: core/forms.py:1179
+#: core/forms.py:1182
 msgid "Show CD on invoice"
 msgstr "इनवॉइस पर CD दिखाएँ"
 
-#: core/forms.py:1180
+#: core/forms.py:1183
 msgid "Show brokerage on invoice"
 msgstr "इनवॉइस पर दलाली दिखाएँ"
 
-#: core/forms.py:1181
+#: core/forms.py:1184
 msgid "Loading / handling charge (₹)"
 msgstr "लोडिंग / हमाली चार्ज (₹)"
 
-#: core/forms.py:1182
+#: core/forms.py:1185
 msgid "Weighbridge weight at loading (kg)"
 msgstr "लोडिंग पर धर्मकांटा वज़न (kg)"
 
-#: core/forms.py:1183 core/services/trade_register.py:227
+#: core/forms.py:1186 core/services/trade_register.py:227
 msgid "Who pays us"
 msgstr "हमें भुगतान कौन करता है"
 
-#: core/forms.py:1184 core/forms.py:1559
+#: core/forms.py:1187 core/forms.py:1566
 msgid "Who pays the broker"
 msgstr "आढ़तिया को कौन भुगतान करेगा"
 
-#: core/forms.py:1185 core/forms.py:1555
+#: core/forms.py:1188 core/forms.py:1562
 msgid "Cash discount (CD) is"
 msgstr "नकद छूट (CD)"
 
-#: core/forms.py:1186 core/forms.py:1556
+#: core/forms.py:1189 core/forms.py:1563
 msgid "CD rate"
 msgstr "CD दर"
 
-#: core/forms.py:1188
+#: core/forms.py:1191
 msgid "Recover our advance from the buyer"
 msgstr "हमारा अग्रिम भाड़ा खरीदार से वसूलें"
 
-#: core/forms.py:1189
+#: core/forms.py:1192
 msgid "Received now (₹)"
 msgstr "अभी प्राप्त (₹)"
 
-#: core/forms.py:1190
+#: core/forms.py:1193
 msgid "Received by"
 msgstr "प्राप्ति का तरीका"
 
-#: core/forms.py:1194
+#: core/forms.py:1197
 msgid "Optional. Unpaid invoices past this date are shown as overdue."
 msgstr "वैकल्पिक। इस तारीख के बाद के बिना भुगतान वाले चालान अतिदेय दिखाए जाते हैं।"
 
-#: core/forms.py:1195
+#: core/forms.py:1198
+msgid "Optional - the buyer's order / PO number. Printed on the invoice."
+msgstr "वैकल्पिक - खरीदार का ऑर्डर / PO नंबर। चालान पर छपता है।"
+
+#: core/forms.py:1199
 msgid "Filled from the customer's state. Choose 'No GST' for a bill of supply."
 msgstr "ग्राहक के राज्य से भरा जाता है। बिल ऑफ़ सप्लाई के लिए 'No GST' चुनें।"
 
-#: core/forms.py:1196
+#: core/forms.py:1200
 msgid ""
 "Optional. The invoice still goes to the customer. His usual CD and brokerage "
 "fill in below - change them for this truck if the deal is different."
@@ -3049,18 +3066,18 @@ msgstr ""
 "वैकल्पिक। बिल ग्राहक के नाम ही बनेगा। आढ़तिया की सामान्य CD और आढ़त नीचे अपने-आप भर "
 "जाती है - इस ट्रक का सौदा अलग हो तो बदल दें।"
 
-#: core/forms.py:1197
+#: core/forms.py:1201
 msgid "For this truck. Can be changed again at unloading."
 msgstr "इस ट्रक के लिए। माल उतरने पर फिर बदली जा सकती है।"
 
-#: core/forms.py:1198
+#: core/forms.py:1202
 msgid ""
 "Money the customer paid at the time of sale. Later payments are added from "
 "the invoice page."
 msgstr "बिक्री के समय ग्राहक ने जो पैसा दिया। बाद के भुगतान चालान पेज से जोड़े जाते हैं।"
 
 #
-#: core/forms.py:1199
+#: core/forms.py:1203
 msgid ""
 "What you pay the labour for loading this truck - counted in profit. With a "
 "hamali rate it is worked out as quantity × rate × times."
@@ -3068,11 +3085,11 @@ msgstr ""
 "इस ट्रक की लोडिंग के लिए मज़दूरों को दी गई रकम - मुनाफ़े में गिनी जाती है। हमाली दर होने "
 "पर मात्रा × दर × बार से निकलती है।"
 
-#: core/forms.py:1200
+#: core/forms.py:1204
 msgid "Leave empty if it equals quantity × pack size."
 msgstr "अगर यह मात्रा × पैक साइज़ के बराबर है तो खाली छोड़ें।"
 
-#: core/forms.py:1201
+#: core/forms.py:1205
 msgid ""
 "Leave empty to use quantity × rate. A total typed here is re-worked in "
 "proportion when the quantity changes, and its rate per unit is kept."
@@ -3080,30 +3097,30 @@ msgstr ""
 "मात्रा × दर लेने के लिए खाली छोड़ें। यहाँ लिखा कुल भाड़ा मात्रा बदलने पर उसी अनुपात में फिर "
 "निकलता है, और उसकी प्रति इकाई दर रखी जाती है।"
 
-#: core/forms.py:1202
+#: core/forms.py:1206
 msgid ""
 "Printed below the total as “Less: Cash discount” and “Net payable”. GST and "
 "the invoice total do not change."
 msgstr "कुल के नीचे “घटाएँ: नकद छूट” और “शुद्ध देय” छपते हैं। GST और इनवॉइस कुल नहीं बदलते।"
 
-#: core/forms.py:1203
+#: core/forms.py:1207
 msgid ""
 "Printed below the total as “Less: Brokerage” when the party pays the broker."
 msgstr "जब पार्टी दलाल को देती है, कुल के नीचे “घटाएँ: दलाली” छपती है।"
 
-#: core/forms.py:1204
+#: core/forms.py:1208
 msgid ""
 "Only for shared freight: the part the buyer pays. It is added to the invoice."
 msgstr "सिर्फ़ साझा भाड़े के लिए: वह हिस्सा जो खरीदार देता है। यह चालान में जोड़ा जाता है।"
 
-#: core/forms.py:1205
+#: core/forms.py:1209
 msgid ""
 "Money the buyer paid the transporter on your behalf - cut from what they owe "
 "you."
 msgstr ""
 "खरीदार द्वारा आपकी ओर से ट्रांसपोर्टर को दिया गया पैसा - यह उसके बकाये से घटता है।"
 
-#: core/forms.py:1206
+#: core/forms.py:1210
 msgid ""
 "Through a broker, he usually collects from the party, keeps his brokerage, "
 "cuts the CD and pays you the rest."
@@ -3111,13 +3128,13 @@ msgstr ""
 "आढ़तिया के ज़रिए, वह आमतौर पर पार्टी से पैसा लेता है, अपनी आढ़त रखता है, CD काटता है और "
 "बाकी आपको देता है।"
 
-#: core/forms.py:1207
+#: core/forms.py:1211
 msgid ""
 "% (e.g. 1.5), rupees, or rupees per ton - as chosen above. Never printed on "
 "the invoice."
 msgstr "% (जैसे 1.5), रुपये, या रुपये प्रति टन - ऊपर चुने अनुसार। चालान पर कभी नहीं छपता।"
 
-#: core/forms.py:1208
+#: core/forms.py:1212
 msgid ""
 "Ticked: all freight is the buyer's, so the advance you paid is added to what "
 "they owe. Unticked: the advance is your share."
@@ -3125,92 +3142,92 @@ msgstr ""
 "टिक किया: पूरा भाड़ा खरीदार का है, इसलिए आपका दिया अग्रिम उनके बकाया में जुड़ता है। "
 "टिक नहीं: अग्रिम आपका हिस्सा है।"
 
-#: core/forms.py:1225
+#: core/forms.py:1229
 msgid "Select the customer"
 msgstr "ग्राहक चुनें"
 
-#: core/forms.py:1229
+#: core/forms.py:1233
 msgid "Direct sale (no broker)"
 msgstr "सीधी बिक्री (बिना आढ़तिया)"
 
-#: core/forms.py:1280
+#: core/forms.py:1284
 msgid "The invoice date cannot be in the future."
 msgstr "चालान की तारीख आगे की नहीं हो सकती।"
 
-#: core/forms.py:1306
+#: core/forms.py:1313
 msgid "Choose how the money was received."
 msgstr "पैसा किस तरीके से प्राप्त हुआ, चुनें।"
 
-#: core/forms.py:1311
+#: core/forms.py:1318
 msgid "The due date cannot be before the invoice date."
 msgstr "भुगतान की आख़िरी तारीख चालान की तारीख से पहले नहीं हो सकती।"
 
-#: core/forms.py:1378 core/templates/core/partials/transport_account.html:6
+#: core/forms.py:1385 core/templates/core/partials/transport_account.html:6
 msgid "Paid by us (company)"
 msgstr "हम (कंपनी) देते हैं"
 
-#: core/forms.py:1379 core/templates/core/partials/transport_account.html:6
+#: core/forms.py:1386 core/templates/core/partials/transport_account.html:6
 msgid "Split between us and the customer"
 msgstr "हमारे और ग्राहक के बीच बँटा"
 
-#: core/forms.py:1380 core/templates/core/partials/transport_account.html:6
+#: core/forms.py:1387 core/templates/core/partials/transport_account.html:6
 msgid "Paid by the customer"
 msgstr "ग्राहक देता है"
 
-#: core/forms.py:1381 core/templates/core/partials/transport_account.html:6
+#: core/forms.py:1388 core/templates/core/partials/transport_account.html:6
 msgid "Paid by the supplier"
 msgstr "सप्लायर देता है"
 
-#: core/forms.py:1420
+#: core/forms.py:1427
 msgid "Oldest stock first (auto)"
 msgstr "सबसे पुराना स्टॉक पहले (ऑटो)"
 
-#: core/forms.py:1451
+#: core/forms.py:1458
 msgid "Enter the pack size (1 if sold per unit)."
 msgstr "पैक साइज़ लिखें (अगर प्रति यूनिट बेचा है तो 1)।"
 
-#: core/forms.py:1453
+#: core/forms.py:1460
 msgid "Enter the selling rate."
 msgstr "बिक्री दर लिखें।"
 
-#: core/forms.py:1478
+#: core/forms.py:1485
 msgid "Add at least one product line to this invoice."
 msgstr "इस चालान में कम से कम एक उत्पाद की लाइन जोड़ें।"
 
-#: core/forms.py:1540
+#: core/forms.py:1547
 msgid "e.g. 2 bags short, late by a day"
 msgstr "जैसे 2 बोरी कम, एक दिन देर से"
 
-#: core/forms.py:1550
+#: core/forms.py:1557
 msgid "e.g. moisture, quality claim"
 msgstr "जैसे नमी, क्वालिटी क्लेम"
 
-#: core/forms.py:1553 core/services/party_reports.py:252
+#: core/forms.py:1560 core/services/party_reports.py:252
 #: core/services/trade_register.py:226
 msgid "Unloaded on"
 msgstr "उतराई की तारीख"
 
-#: core/forms.py:1554
+#: core/forms.py:1561
 msgid "Weight the party received (kg)"
 msgstr "पार्टी को मिला वज़न (kg)"
 
-#: core/forms.py:1557
+#: core/forms.py:1564
 msgid "Brokerage charged"
 msgstr "आढ़त किस हिसाब से"
 
-#: core/forms.py:1558
+#: core/forms.py:1565
 msgid "Brokerage rate"
 msgstr "आढ़त की दर"
 
-#: core/forms.py:1560
+#: core/forms.py:1567
 msgid "Freight the party paid the driver (₹)"
 msgstr "पार्टी द्वारा ड्राइवर को दिया गया भाड़ा (₹)"
 
-#: core/forms.py:1561
+#: core/forms.py:1568
 msgid "Other deductions (₹)"
 msgstr "अन्य कटौतियाँ (₹)"
 
-#: core/forms.py:1562 core/templates/core/numbering_settings.html:60
+#: core/forms.py:1569 core/templates/core/numbering_settings.html:60
 #: core/templates/core/numbering_settings.html:79
 #: core/templates/core/numbering_settings.html:85
 #: core/templates/core/numbering_settings.html:101
@@ -3226,51 +3243,51 @@ msgstr "अन्य कटौतियाँ (₹)"
 msgid "Reason"
 msgstr "कारण"
 
-#: core/forms.py:1563
+#: core/forms.py:1570
 msgid "Bags / packs the party received"
 msgstr "पार्टी को मिली बोरियाँ / पैक"
 
-#: core/forms.py:1564
+#: core/forms.py:1571
 msgid "Pay freight on the quantity received"
 msgstr "मिली मात्रा पर भाड़ा दें"
 
-#: core/forms.py:1565
+#: core/forms.py:1572
 msgid "Deduction from the transporter (₹)"
 msgstr "ट्रांसपोर्टर से कटौती (₹)"
 
-#: core/forms.py:1566
+#: core/forms.py:1573
 msgid "Reason for the deduction"
 msgstr "कटौती का कारण"
 
-#: core/forms.py:1569
+#: core/forms.py:1576
 msgid ""
 "From the party's weighbridge slip. The shortage in transit is your loss."
 msgstr "पार्टी की धर्मकांटा पर्ची से। रास्ते में हुई कमी आपका नुकसान है।"
 
-#: core/forms.py:1570
+#: core/forms.py:1577
 msgid ""
 "The balance fare the party paid on unloading and will cut from your payment."
 msgstr "उतराई पर पार्टी द्वारा दिया गया बाकी भाड़ा, जो आपके भुगतान से काटा जाएगा।"
 
-#: core/forms.py:1571
+#: core/forms.py:1578
 msgid "As agreed for this truck - it can differ from the usual rate."
 msgstr "इस ट्रक के लिए जो तय हुआ - यह सामान्य दर से अलग हो सकती है।"
 
-#: core/forms.py:1572
+#: core/forms.py:1579
 msgid "As charged on this truck, e.g. 0.10 per kg."
 msgstr "इस ट्रक पर जो लगी, जैसे 0.10 प्रति kg।"
 
-#: core/forms.py:1573
+#: core/forms.py:1580
 msgid "Leave empty if every bag arrived."
 msgstr "सभी बोरियाँ पहुँची हों तो खाली छोड़ें।"
 
-#: core/forms.py:1574
+#: core/forms.py:1581
 msgid ""
 "Ticked: the freight is worked out again on the weight (or bags) received, at "
 "the same rate."
 msgstr "टिक: भाड़ा उसी दर पर मिले वज़न (या बोरियों) पर फिर से निकाला जाता है।"
 
-#: core/forms.py:1575
+#: core/forms.py:1582
 msgid ""
 "Shortage, damage or late delivery cut from the transporter's fare. Lowers "
 "your freight cost; the party's bill does not change."
@@ -3278,34 +3295,34 @@ msgstr ""
 "कमी, नुकसान या देरी के लिए ट्रांसपोर्टर के भाड़े से कटौती। आपकी भाड़ा लागत घटती है; "
 "पार्टी का बिल नहीं बदलता।"
 
-#: core/forms.py:1621
+#: core/forms.py:1628
 msgid "The unloading date cannot be in the future."
 msgstr "उतराई की तारीख भविष्य की नहीं हो सकती।"
 
-#: core/forms.py:1623
+#: core/forms.py:1630
 msgid "The truck cannot be unloaded before it was sent."
 msgstr "ट्रक भेजे जाने से पहले उतारा नहीं जा सकता।"
 
-#: core/forms.py:1633
+#: core/forms.py:1640
 #, python-format
 msgid "More than the %(qty)s sent."
 msgstr "भेजी गई %(qty)s से ज़्यादा।"
 
-#: core/forms.py:1639
+#: core/forms.py:1646
 msgid "Enter the weight the party received."
 msgstr "पार्टी को जितना वज़न मिला, वह दर्ज करें।"
 
-#: core/forms.py:1643
+#: core/forms.py:1650
 #, python-format
 msgid "That is more than 5%% over the %(kg)s kg sent - check the slip."
 msgstr "यह भेजे गए %(kg)s kg से 5%% से ज़्यादा है - पर्ची जाँचें।"
 
-#: core/forms.py:1652 core/templates/core/corrections/advance_edit.html:25
+#: core/forms.py:1659 core/templates/core/corrections/advance_edit.html:25
 #: core/templates/core/corrections/payment_edit.html:27 production/forms.py:178
 msgid "Amount (₹)"
 msgstr "रकम (₹)"
 
-#: core/forms.py:1656 core/templates/core/broker_report_detail.html:103
+#: core/forms.py:1663 core/templates/core/broker_report_detail.html:103
 #: core/templates/core/broker_report_detail.html:120
 #: core/templates/core/corrections/advance_edit.html:30
 #: core/templates/core/corrections/payment_delete.html:25
@@ -3315,63 +3332,63 @@ msgstr "रकम (₹)"
 #: core/templates/core/partials/audit_line.html:13
 #: core/templates/core/purchase_detail.html:328
 #: core/templates/core/purchase_detail.html:333
-#: core/templates/core/sale_detail.html:206
-#: core/templates/core/sale_detail.html:211
-#: core/templates/core/sale_detail.html:224
-#: core/templates/core/sale_detail.html:271
-#: core/templates/core/sale_detail.html:276
+#: core/templates/core/sale_detail.html:207
+#: core/templates/core/sale_detail.html:212
+#: core/templates/core/sale_detail.html:225
+#: core/templates/core/sale_detail.html:272
+#: core/templates/core/sale_detail.html:277
 msgid "Mode"
 msgstr "तरीका"
 
-#: core/forms.py:1665
+#: core/forms.py:1672
 msgid "Cheque no., UTR, who paid…"
 msgstr "चेक नंबर, UTR, किसने भुगतान किया…"
 
-#: core/forms.py:1671 core/services/payment_corrections.py:90
+#: core/forms.py:1678 core/services/payment_corrections.py:90
 #: core/view/purchase/payments.py:58
 msgid "A payment cannot be dated in the future."
 msgstr "भुगतान की तारीख आगे की नहीं हो सकती।"
 
-#: core/forms.py:1680
+#: core/forms.py:1687
 msgid "Balance fare, UTR, who was paid…"
 msgstr "बाकी भाड़ा, UTR, किसे दिया…"
 
-#: core/forms.py:1700
+#: core/forms.py:1707
 msgid "…or a new category"
 msgstr "…या नई श्रेणी"
 
-#: core/forms.py:1701 core/forms.py:2058
+#: core/forms.py:1708 core/forms.py:2065
 msgid "e.g. Biscuits, Cement, Rice"
 msgstr "जैसे: बिस्कुट, सीमेंट, चावल"
 
-#: core/forms.py:1702
+#: core/forms.py:1709
 msgid ""
 "Type a name to create a category here. Categories are managed in Products → "
 "Units & categories."
 msgstr ""
 "यहाँ नाम लिखकर नई श्रेणी बनाएँ। श्रेणियाँ उत्पाद → यूनिट और श्रेणियाँ में सँभाली जाती हैं।"
 
-#: core/forms.py:1712
+#: core/forms.py:1719
 msgid "e.g. Parle-G 100 g, IR-64 rice, OPC cement"
 msgstr "जैसे: Parle-G 100 g, IR-64 चावल, OPC सीमेंट"
 
-#: core/forms.py:1713
+#: core/forms.py:1720
 msgid "Optional code"
 msgstr "वैकल्पिक कोड"
 
-#: core/forms.py:1719
+#: core/forms.py:1726
 msgid "e.g. 1905"
 msgstr "जैसे: 1905"
 
-#: core/forms.py:1724
+#: core/forms.py:1731
 msgid "Product name"
 msgstr "उत्पाद का नाम"
 
-#: core/forms.py:1725
+#: core/forms.py:1732
 msgid "SKU / item code"
 msgstr "SKU / आइटम कोड"
 
-#: core/forms.py:1726 core/templates/core/product_list.html:17
+#: core/forms.py:1733 core/templates/core/product_list.html:17
 #: core/templates/core/product_list.html:39
 #: core/templates/core/product_list.html:56
 #: core/templates/core/stock_report.html:33
@@ -3385,37 +3402,37 @@ msgid "Category"
 msgstr "श्रेणी"
 
 # --- Units, unit categories, production (added by hand, December 2026) ---
-#: core/forms.py:1727 core/templates/core/product_list.html:22
+#: core/forms.py:1734 core/templates/core/product_list.html:22
 #: core/templates/core/stock_report.html:38
 #: production/templates/production/reports.html:34
 msgid "Product type"
 msgstr "उत्पाद का प्रकार"
 
-#: core/forms.py:1728
+#: core/forms.py:1735
 msgid "Counted in (pack unit)"
 msgstr "गिनती की इकाई (पैक यूनिट)"
 
-#: core/forms.py:1729
+#: core/forms.py:1736
 msgid "Priced per (rate unit)"
 msgstr "भाव किस पर (रेट यूनिट)"
 
-#: core/forms.py:1730
+#: core/forms.py:1737
 msgid "Rate units in one pack"
 msgstr "एक पैक में कितनी रेट यूनिट"
 
-#: core/forms.py:1731
+#: core/forms.py:1738
 msgid "HSN / SAC code"
 msgstr "HSN / SAC कोड"
 
-#: core/forms.py:1732
+#: core/forms.py:1739
 msgid "GST %"
 msgstr "GST %"
 
-#: core/forms.py:1733 core/forms.py:2003 production/forms.py:212
+#: core/forms.py:1740 core/forms.py:2010 production/forms.py:212
 msgid "Description"
 msgstr "विवरण"
 
-#: core/forms.py:1737
+#: core/forms.py:1744
 msgid ""
 "Trading goods are bought and sold as they are. Raw material, finished goods, "
 "by-products and packaging take part in production."
@@ -3423,17 +3440,17 @@ msgstr ""
 "ट्रेडिंग माल जैसा है वैसा खरीदा और बेचा जाता है। कच्चा माल, तैयार माल, उप-उत्पाद और "
 "पैकेजिंग उत्पादन में काम आते हैं।"
 
-#: core/forms.py:1738
+#: core/forms.py:1745
 msgid "What you count when goods come in and go out: bag, box, carton, piece."
 msgstr "माल आने और जाने पर आप जो गिनते हैं: बोरी, डिब्बा, कार्टन, पीस।"
 
-#: core/forms.py:1739
+#: core/forms.py:1746
 msgid ""
 "What the price is quoted per. Same as the pack unit if you sell per box."
 msgstr ""
 "भाव किस इकाई पर बताया जाता है। अगर आप प्रति डिब्बा बेचते हैं तो पैक यूनिट जैसा ही।"
 
-#: core/forms.py:1740
+#: core/forms.py:1747
 msgid ""
 "50 for a 50 kg bag priced per kg · 24 for a carton of 24 priced per piece · "
 "1 when both units are the same."
@@ -3441,72 +3458,72 @@ msgstr ""
 "प्रति kg भाव वाली 50 kg बोरी के लिए 50 · प्रति पीस भाव वाले 24 के कार्टन के लिए "
 "24 · दोनों इकाइयाँ एक जैसी हों तो 1।"
 
-#: core/forms.py:1763
+#: core/forms.py:1770
 msgid "Choose the unit you count this product in."
 msgstr "वह यूनिट चुनें जिसमें यह उत्पाद गिना जाता है।"
 
-#: core/forms.py:1765
+#: core/forms.py:1772
 msgid "Same as pack unit"
 msgstr "पैक यूनिट जैसा ही"
 
-#: core/forms.py:1778
+#: core/forms.py:1785
 msgid "A product with this name already exists."
 msgstr "इस नाम से एक उत्पाद पहले से मौजूद है।"
 
-#: core/forms.py:1786 production/forms.py:127 production/forms.py:161
+#: core/forms.py:1793 production/forms.py:127 production/forms.py:161
 #: production/forms.py:167 production/forms.py:235
 msgid "Must be more than zero."
 msgstr "शून्य से ज़्यादा होना चाहिए।"
 
-#: core/forms.py:1792
+#: core/forms.py:1799
 msgid "Enter a GST rate between 0 and 100."
 msgstr "0 से 100 के बीच GST दर डालें।"
 
-#: core/forms.py:1816
+#: core/forms.py:1823
 msgid ""
 "Choose a category, or type a new one. Categories are managed in Products → "
 "Units & categories."
 msgstr "श्रेणी चुनें या नई लिखें। श्रेणियाँ उत्पाद → यूनिट और श्रेणियाँ में सँभाली जाती हैं।"
 
-#: core/forms.py:1819
+#: core/forms.py:1826
 msgid ""
 "You have no categories yet. Type one in “new category”, or add them in "
 "Products → Units & categories."
 msgstr "अभी कोई श्रेणी नहीं है। “नई श्रेणी” में लिखें, या उत्पाद → यूनिट और श्रेणियाँ में जोड़ें।"
 
-#: core/forms.py:1860
+#: core/forms.py:1867
 msgid "e.g. Dozen, Roll, Sheet"
 msgstr "जैसे: दर्जन, रोल, शीट"
 
-#: core/forms.py:1861
+#: core/forms.py:1868
 msgid "e.g. dz"
 msgstr "जैसे: dz"
 
-#: core/forms.py:1866
+#: core/forms.py:1873
 msgid "Unit name"
 msgstr "यूनिट का नाम"
 
-#: core/forms.py:1867 core/templates/core/unit_category_detail.html:30
+#: core/forms.py:1874 core/templates/core/unit_category_detail.html:30
 #: core/templates/core/unit_category_detail.html:35
 #: core/templates/core/units_categories.html:65
 #: core/templates/core/units_categories.html:70
 msgid "Short form"
 msgstr "छोटा रूप"
 
-#: core/forms.py:1868 core/templates/core/units_categories.html:65
+#: core/forms.py:1875 core/templates/core/units_categories.html:65
 #: core/templates/core/units_categories.html:71
 msgid "Unit category"
 msgstr "इकाई श्रेणी"
 
-#: core/forms.py:1869
+#: core/forms.py:1876
 msgid "Base units in one of this unit"
 msgstr "इस इकाई में मूल इकाइयाँ"
 
-#: core/forms.py:1870
+#: core/forms.py:1877
 msgid "Allow decimals (12.345)"
 msgstr "दशमलव की अनुमति (12.345)"
 
-#: core/forms.py:1874
+#: core/forms.py:1881
 msgid ""
 "Kg is the base of Weight, so quintal = 100, ton = 1000, gram = 0.001. The "
 "base unit itself is 1. Packs (bag, box) are always 1."
@@ -3514,36 +3531,36 @@ msgstr ""
 "वज़न की मूल इकाई किलो है, इसलिए क्विंटल = 100, टन = 1000, ग्राम = 0.001। मूल इकाई "
 "स्वयं 1 है। पैक (बोरी, डिब्बा) हमेशा 1 होते हैं।"
 
-#: core/forms.py:1886
+#: core/forms.py:1893
 msgid "No category (cannot be converted)"
 msgstr "कोई श्रेणी नहीं (बदली नहीं जा सकती)"
 
-#: core/forms.py:1899 core/forms.py:2017
+#: core/forms.py:1906 core/forms.py:2024
 msgid "Enter a name."
 msgstr "नाम लिखें।"
 
-#: core/forms.py:1904
+#: core/forms.py:1911
 msgid "This unit already exists."
 msgstr "यह यूनिट पहले से मौजूद है।"
 
-#: core/forms.py:1910
+#: core/forms.py:1917
 msgid "Enter a short form."
 msgstr "संक्षिप्त रूप लिखें।"
 
-#: core/forms.py:1916
+#: core/forms.py:1923
 #, python-format
 msgid "“%(symbol)s” is already the short form of %(unit)s."
 msgstr "“%(symbol)s” पहले से %(unit)s का संक्षिप्त रूप है।"
 
-#: core/forms.py:1926
+#: core/forms.py:1933
 msgid "The factor must be more than zero."
 msgstr "गुणक शून्य से अधिक होना चाहिए।"
 
-#: core/forms.py:1942
+#: core/forms.py:1949
 msgid "Choose one of your unit categories."
 msgstr "अपनी इकाई श्रेणियों में से एक चुनें।"
 
-#: core/forms.py:1951
+#: core/forms.py:1958
 msgid ""
 "Pack units (bag, box, carton) always have factor 1 - what they hold is the "
 "product's pack size."
@@ -3551,7 +3568,7 @@ msgstr ""
 "पैक इकाइयों (बोरी, डिब्बा, कार्टन) का गुणक हमेशा 1 होता है - उनमें कितना आता है यह "
 "उत्पाद के पैक साइज़ से तय होता है।"
 
-#: core/forms.py:1958
+#: core/forms.py:1965
 #, python-format
 msgid ""
 "%(base)s is already the base unit (factor 1) of %(category)s. A category has "
@@ -3560,12 +3577,12 @@ msgstr ""
 "%(base)s पहले से %(category)s की मूल इकाई (गुणक 1) है। एक श्रेणी में केवल एक मूल इकाई "
 "होती है - इस इकाई का आकार %(base)s में दें।"
 
-#: core/forms.py:1963
+#: core/forms.py:1970
 #, python-format
 msgid "%(unit)s is the base unit of %(category)s, so its factor must stay 1."
 msgstr "%(unit)s, %(category)s की मूल इकाई है, इसलिए इसका गुणक 1 ही रहना चाहिए।"
 
-#: core/forms.py:1965
+#: core/forms.py:1972
 #, python-format
 msgid ""
 "%(category)s has no base unit yet. Add its base unit first (factor 1), then "
@@ -3574,19 +3591,19 @@ msgstr ""
 "%(category)s की अभी कोई मूल इकाई नहीं है। पहले मूल इकाई (गुणक 1) जोड़ें, फिर बाकी "
 "इकाइयाँ उसके गुणज के रूप में।"
 
-#: core/forms.py:1996
+#: core/forms.py:2003
 msgid "e.g. Weight, Volume, Area"
 msgstr "जैसे वज़न, आयतन, क्षेत्रफल"
 
-#: core/forms.py:1998
+#: core/forms.py:2005
 msgid "Optional"
 msgstr "वैकल्पिक"
 
-#: core/forms.py:2001 core/forms.py:2059
+#: core/forms.py:2008 core/forms.py:2066
 msgid "Category name"
 msgstr "श्रेणी का नाम"
 
-#: core/forms.py:2002 core/templates/core/broker_report_detail.html:102
+#: core/forms.py:2009 core/templates/core/broker_report_detail.html:102
 #: core/templates/core/broker_report_detail.html:110
 #: core/templates/core/hamali_charges.html:73
 #: core/templates/core/hamali_charges.html:84
@@ -3600,17 +3617,17 @@ msgstr "श्रेणी का नाम"
 msgid "Type"
 msgstr "प्रकार"
 
-#: core/forms.py:2022
+#: core/forms.py:2029
 msgid "This unit category already exists."
 msgstr "यह इकाई श्रेणी पहले से मौजूद है।"
 
-#: core/forms.py:2035
+#: core/forms.py:2042
 msgid ""
 "Some units of this category have a factor other than 1, so it cannot become "
 "a pack category."
 msgstr "इस श्रेणी की कुछ इकाइयों का गुणक 1 नहीं है, इसलिए यह पैक श्रेणी नहीं बन सकती।"
 
-#: core/forms.py:2038
+#: core/forms.py:2045
 msgid ""
 "More than one unit here has factor 1; a measure category has exactly one "
 "base unit. Fix the factors first."
@@ -3618,7 +3635,7 @@ msgstr ""
 "यहाँ एक से अधिक इकाइयों का गुणक 1 है; माप श्रेणी में केवल एक मूल इकाई होती है। पहले गुणक "
 "ठीक करें।"
 
-#: core/forms.py:2071
+#: core/forms.py:2078
 msgid "This category already exists."
 msgstr "यह श्रेणी पहले से मौजूद है।"
 
@@ -3733,11 +3750,11 @@ msgstr "IGST (दूसरे राज्य में)"
 msgid "Supplier bill"
 msgstr "सप्लायर बिल"
 
-#: core/models.py:588 core/templates/core/sale_detail.html:359
+#: core/models.py:588 core/templates/core/sale_detail.html:360
 msgid "Own production"
 msgstr "स्वयं का उत्पादन"
 
-#: core/models.py:774 core/models.py:1254
+#: core/models.py:774 core/models.py:1257
 #: core/templates/core/purchase_detail.html:15
 #: core/templates/core/purchase_list.html:47
 #: core/templates/core/purchase_list.html:111
@@ -3831,82 +3848,82 @@ msgstr "आढ़तिया को हम देते हैं"
 msgid "Party pays the broker (cut from their payment)"
 msgstr "आढ़तिया को पार्टी देती है (उनके भुगतान से कटता है)"
 
-#: core/models.py:1169
+#: core/models.py:1172
 msgid "per ton"
 msgstr "प्रति टन"
 
-#: core/models.py:1170
+#: core/models.py:1173
 msgid "per bag / pack"
 msgstr "प्रति बोरी / पैक"
 
-#: core/models.py:1171
+#: core/models.py:1174
 msgid "per quintal"
 msgstr "प्रति क्विंटल"
 
-#: core/models.py:1361 core/templates/core/corrections/payment_edit.html:13
+#: core/models.py:1364 core/templates/core/corrections/payment_edit.html:13
 #: core/templates/core/corrections/payment_log.html:58
 msgid "Received from customer"
 msgstr "ग्राहक से प्राप्त"
 
-#: core/models.py:1362 core/templates/core/corrections/payment_edit.html:13
+#: core/models.py:1365 core/templates/core/corrections/payment_edit.html:13
 #: core/templates/core/corrections/payment_log.html:58
 msgid "Paid to supplier"
 msgstr "सप्लायर को भुगतान"
 
-#: core/models.py:1363 core/templates/core/corrections/payment_edit.html:13
+#: core/models.py:1366 core/templates/core/corrections/payment_edit.html:13
 #: core/templates/core/corrections/payment_log.html:58
 msgid "Commission paid to broker"
 msgstr "आढ़तिया को दिया गया कमीशन"
 
-#: core/models.py:1400
+#: core/models.py:1403
 msgid "Manager"
 msgstr "मैनेजर"
 
-#: core/models.py:1401
+#: core/models.py:1404
 msgid "Staff"
 msgstr "स्टाफ़"
 
-#: core/models.py:1494
+#: core/models.py:1497
 msgid "Transport / freight"
 msgstr "भाड़ा"
 
-#: core/models.py:1495
+#: core/models.py:1498
 msgid "Labour / hamali"
 msgstr "मज़दूरी / हमाली"
 
-#: core/models.py:1496 core/services/trade_register.py:224
+#: core/models.py:1499 core/services/trade_register.py:224
 #: core/templates/core/sale_form.html:372
 #: core/templates/core/trade_register.html:156
 msgid "Loading"
 msgstr "लोडिंग"
 
-#: core/models.py:1497
+#: core/models.py:1500
 msgid "Unloading"
 msgstr "अनलोडिंग"
 
-#: core/models.py:1498
+#: core/models.py:1501
 msgid "Brokerage / commission"
 msgstr "आढ़त / कमीशन"
 
-#: core/models.py:1499
+#: core/models.py:1502
 msgid "Packing / bags"
 msgstr "पैकिंग / बोरी"
 
-#: core/models.py:1500 production/models.py:64
+#: core/models.py:1503 production/models.py:64
 msgid "Other"
 msgstr "अन्य"
 
-#: core/models.py:1766 core/templates/core/corrections/payment_log.html:31
+#: core/models.py:1769 core/templates/core/corrections/payment_log.html:31
 #: core/templates/core/partials/audit_line.html:8
 msgid "Edited"
 msgstr "बदला गया"
 
-#: core/models.py:1767 core/templates/core/corrections/payment_log.html:32
+#: core/models.py:1770 core/templates/core/corrections/payment_log.html:32
 #: core/templates/core/partials/audit_line.html:6
 msgid "Deleted"
 msgstr "हटाया गया"
 
-#: core/models.py:1773 core/services/trade_register.py:229
+#: core/models.py:1776 core/services/trade_register.py:229
 #: core/templates/core/corrections/payment_log.html:52
 #: core/templates/core/corrections/payment_log.html:59
 #: core/templates/core/mill_list.html:147
@@ -3918,7 +3935,7 @@ msgstr "हटाया गया"
 msgid "Payment"
 msgstr "भुगतान"
 
-#: core/models.py:1774 core/templates/core/partials/audit_line.html:5
+#: core/models.py:1777 core/templates/core/partials/audit_line.html:5
 msgid "Received with the invoice"
 msgstr "बिल के साथ मिला"
 
@@ -4271,7 +4288,7 @@ msgid ""
 "Sent %(days)s days ago. Enter the weight they received so the bill is final."
 msgstr "%(days)s दिन पहले भेजा। उन्हें मिला वज़न दर्ज करें ताकि बिल पक्का हो जाए।"
 
-#: core/services/insights.py:183 core/templates/core/sale_detail.html:37
+#: core/services/insights.py:183 core/templates/core/sale_detail.html:38
 #: core/templates/core/sale_list.html:183
 #: core/templates/core/trade_register.html:173
 msgid "Record unloading"
@@ -4292,7 +4309,7 @@ msgstr "आपके कुल बकाया पैसे का %(pct)s%%"
 #: core/templates/core/customer_list.html:79
 #: core/templates/core/dashboard.html:90
 #: core/templates/core/receipt_form.html:6
-#: core/templates/core/sale_detail.html:202
+#: core/templates/core/sale_detail.html:203
 #: core/templates/core/sale_list.html:182
 #: core/templates/core/trade_register.html:189
 msgid "Receive payment"
@@ -4585,8 +4602,8 @@ msgstr "कुल बिल"
 #: core/templates/core/customer_ledger.html:168
 #: core/templates/core/customer_ledger.html:181
 #: core/templates/core/dashboard.html:204
-#: core/templates/core/sale_detail.html:77
-#: core/templates/core/sale_detail.html:330
+#: core/templates/core/sale_detail.html:78
+#: core/templates/core/sale_detail.html:331
 #: core/templates/core/sale_list.html:82 core/templates/core/sale_list.html:157
 #: core/templates/core/trade_register.html:86
 #: core/templates/core/trade_register.html:182
@@ -4618,8 +4635,8 @@ msgstr "आढ़त का प्रकार"
 #: core/templates/core/purchase_form.html:115
 #: core/templates/core/purchase_form.html:150
 #: core/templates/core/purchase_form.html:195
-#: core/templates/core/sale_detail.html:122
-#: core/templates/core/sale_detail.html:134
+#: core/templates/core/sale_detail.html:123
+#: core/templates/core/sale_detail.html:135
 #: core/templates/core/sale_form.html:129
 #: core/templates/core/sale_form.html:160
 #: core/templates/core/sale_form.html:206
@@ -4758,7 +4775,7 @@ msgstr "बिक्री"
 #: core/templates/core/customer_ledger.html:99
 #: core/templates/core/partials/audit_line.html:10
 #: core/templates/core/product_report.html:78
-#: core/templates/core/sale_detail.html:95
+#: core/templates/core/sale_detail.html:96
 msgid "Invoice"
 msgstr "चालान"
 
@@ -4788,10 +4805,10 @@ msgstr "वाहन नं."
 #: core/templates/core/purchase_form.html:142
 #: core/templates/core/purchase_form.html:193
 #: core/templates/core/purchase_list.html:138
-#: core/templates/core/sale_detail.html:121
-#: core/templates/core/sale_detail.html:132
-#: core/templates/core/sale_detail.html:348
-#: core/templates/core/sale_detail.html:367
+#: core/templates/core/sale_detail.html:122
+#: core/templates/core/sale_detail.html:133
+#: core/templates/core/sale_detail.html:349
+#: core/templates/core/sale_detail.html:368
 #: core/templates/core/sale_form.html:127
 #: core/templates/core/sale_form.html:155
 #: core/templates/core/sale_form.html:204
@@ -4818,8 +4835,8 @@ msgstr "कमी (यूनिट)"
 #: core/templates/core/customer_ledger.html:148
 #: core/templates/core/delete_sale.html:45
 #: core/templates/core/partials/truck_account.html:14
-#: core/templates/core/sale_detail.html:69
-#: core/templates/core/sale_detail.html:175
+#: core/templates/core/sale_detail.html:70
+#: core/templates/core/sale_detail.html:176
 #: core/templates/core/sale_form.html:338
 #: core/templates/core/sale_list.html:153
 msgid "Invoice total"
@@ -4946,7 +4963,9 @@ msgstr "सब समय"
 msgid ""
 "This line cannot be removed: %(qty)s packs of it are already sold or used in "
 "production (%(sales)s). Edit or delete those first."
-msgstr "यह लाइन हटाई नहीं जा सकती: इसके %(qty)s पैक पहले ही बिक चुके हैं या उत्पादन में लग चुके हैं (%(sales)s)। पहले उन्हें बदलें या हटाएँ।"
+msgstr ""
+"यह लाइन हटाई नहीं जा सकती: इसके %(qty)s पैक पहले ही बिक चुके हैं या उत्पादन में लग चुके हैं "
+"(%(sales)s)। पहले उन्हें बदलें या हटाएँ।"
 
 #: core/services/purchase_sync.py:101
 #, python-format
@@ -4965,7 +4984,9 @@ msgstr "इस लाइन से माल बिक चुका है (%(sa
 msgid ""
 "%(sold)s packs of this line are already sold or used in production "
 "(%(sales)s); the quantity received cannot be less than that."
-msgstr "इस लाइन के %(sold)s पैक पहले ही बिक चुके हैं या उत्पादन में लग चुके हैं (%(sales)s); आई हुई मात्रा इससे कम नहीं हो सकती।"
+msgstr ""
+"इस लाइन के %(sold)s पैक पहले ही बिक चुके हैं या उत्पादन में लग चुके हैं (%(sales)s); आई हुई "
+"मात्रा इससे कम नहीं हो सकती।"
 
 #: core/services/purchase_sync.py:167
 #, python-format
@@ -5118,7 +5139,7 @@ msgstr "आंशिक भुगतान"
 
 #: core/services/trade_register.py:124
 #: core/templates/core/purchase_list.html:113
-#: core/templates/core/sale_detail.html:338
+#: core/templates/core/sale_detail.html:339
 #: core/templates/core/sale_list.html:121
 msgid "Partially paid"
 msgstr "आंशिक भुगतान"
@@ -5132,8 +5153,8 @@ msgstr "आंशिक भुगतान"
 #: core/templates/core/mill_report_detail.html:211
 #: core/templates/core/mill_report_detail.html:268
 #: core/templates/core/purchase_list.html:152
-#: core/templates/core/sale_detail.html:331
-#: core/templates/core/sale_detail.html:339
+#: core/templates/core/sale_detail.html:332
+#: core/templates/core/sale_detail.html:340
 #: core/templates/core/sale_list.html:122
 #: core/templates/core/sale_list.html:158
 #: core/templates/core/trade_register.html:184
@@ -5212,7 +5233,7 @@ msgstr "पूरा मुनाफ़ा / नुकसान"
 #: core/templates/core/customer_ledger.html:142
 #: core/templates/core/customer_ledger.html:149
 #: core/templates/core/dashboard.html:228
-#: core/templates/core/sale_detail.html:333
+#: core/templates/core/sale_detail.html:334
 #: core/templates/core/sale_list.html:98 core/templates/core/sale_list.html:169
 #: core/templates/core/trade_register.html:110
 #: core/templates/core/trade_register.html:142
@@ -5681,7 +5702,7 @@ msgstr "कमीशन दें"
 #: core/templates/core/product_report.html:20
 #: core/templates/core/purchase_detail.html:26
 #: core/templates/core/purchase_list.html:164
-#: core/templates/core/sale_detail.html:38
+#: core/templates/core/sale_detail.html:39
 #: core/templates/core/unit_category_detail.html:16
 #: core/templates/core/unit_category_detail.html:39
 #: core/templates/core/units_categories.html:78
@@ -5727,7 +5748,7 @@ msgstr "सक्रिय करें"
 #: core/templates/core/broker_report_detail.html:38
 #: core/templates/core/dashboard.html:321
 #: core/templates/core/receipt_form.html:23
-#: core/templates/core/sale_detail.html:40
+#: core/templates/core/sale_detail.html:41
 msgid "Receive"
 msgstr "प्राप्त करें"
 
@@ -5873,7 +5894,7 @@ msgstr "उस पर बकाया"
 #: core/templates/core/purchase_detail.html:187
 #: core/templates/core/purchase_form.html:336
 #: core/templates/core/purchase_list.html:138
-#: core/templates/core/sale_detail.html:63
+#: core/templates/core/sale_detail.html:64
 #: core/templates/core/trade_register.html:155
 #: core/templates/core/trade_register.html:170
 #: core/templates/core/trade_register.html:171
@@ -5890,7 +5911,7 @@ msgstr "ऐसी कोई बिक्री नहीं जिसका प�
 
 #: core/templates/core/broker_report_detail.html:203
 #: core/templates/core/customer_ledger.html:149
-#: core/templates/core/sale_detail.html:335
+#: core/templates/core/sale_detail.html:336
 #: core/templates/core/trade_register.html:88
 #: core/templates/core/trade_register.html:144
 #: core/templates/core/trade_register.html:236
@@ -5911,7 +5932,7 @@ msgstr "कमाया और दिया गया कमीशन, तार
 
 #: core/templates/core/broker_report_detail.html:251
 #: core/templates/core/purchase_detail.html:145
-#: core/templates/core/sale_detail.html:192
+#: core/templates/core/sale_detail.html:193
 msgid "Note:"
 msgstr "नोट:"
 
@@ -5954,7 +5975,7 @@ msgstr "सुधार सेव करें"
 
 #: core/templates/core/corrections/cancel_document.html:6
 #: core/templates/core/corrections/cancel_document.html:89
-#: core/templates/core/sale_detail.html:42
+#: core/templates/core/sale_detail.html:43
 msgid "Cancel invoice"
 msgstr "बिल रद्द करें"
 
@@ -6080,13 +6101,13 @@ msgstr "वापस जाएँ"
 #: core/templates/core/corrections/payment_delete.html:6
 #: core/templates/core/corrections/payment_delete.html:39
 #: core/templates/core/partials/payment_actions.html:5
-#: core/templates/core/sale_detail.html:216
-#: core/templates/core/sale_detail.html:281
+#: core/templates/core/sale_detail.html:217
+#: core/templates/core/sale_detail.html:282
 msgid "Delete payment"
 msgstr "भुगतान हटाएँ"
 
 #: core/templates/core/corrections/payment_delete.html:10
-#: core/templates/core/sale_detail.html:283
+#: core/templates/core/sale_detail.html:284
 msgid "Delete this payment?"
 msgstr "यह भुगतान हटाएँ?"
 
@@ -6110,7 +6131,7 @@ msgstr "जैसे दो बार डाला, चेक बाउंस �
 #: core/templates/core/corrections/payment_edit.html:6
 #: core/templates/core/corrections/payment_edit.html:11
 #: core/templates/core/partials/payment_actions.html:4
-#: core/templates/core/sale_detail.html:215
+#: core/templates/core/sale_detail.html:216
 msgid "Edit payment"
 msgstr "भुगतान बदलें"
 
@@ -6424,7 +6445,7 @@ msgstr "GST"
 #: core/templates/core/delete_purchase.html:14
 #: core/templates/core/delete_sale.html:14
 #: core/templates/core/product_list.html:71
-#: core/templates/core/sale_detail.html:44
+#: core/templates/core/sale_detail.html:45
 #: core/templates/core/unit_category_detail.html:18
 #: core/templates/core/units_categories.html:84
 msgid "Delete"
@@ -6929,10 +6950,10 @@ msgstr "सभी उत्पाद"
 #: core/templates/core/purchase_form.html:110
 #: core/templates/core/purchase_form.html:128
 #: core/templates/core/purchase_form.html:183
-#: core/templates/core/sale_detail.html:121
-#: core/templates/core/sale_detail.html:129
-#: core/templates/core/sale_detail.html:347
-#: core/templates/core/sale_detail.html:366
+#: core/templates/core/sale_detail.html:122
+#: core/templates/core/sale_detail.html:130
+#: core/templates/core/sale_detail.html:348
+#: core/templates/core/sale_detail.html:367
 #: core/templates/core/sale_form.html:125
 #: core/templates/core/sale_form.html:142
 #: core/templates/core/sale_form.html:195
@@ -7589,7 +7610,7 @@ msgstr "बिल फ़िल्टर करें…"
 #: core/templates/core/mill_report_detail.html:238
 #: core/templates/core/purchase_form.html:154
 #: core/templates/core/purchase_form.html:196
-#: core/templates/core/sale_detail.html:61
+#: core/templates/core/sale_detail.html:62
 #: core/templates/core/sale_form.html:165
 #: core/templates/core/sale_form.html:208
 #: core/templates/core/unit_converter.html:13 production/forms.py:105
@@ -7604,7 +7625,7 @@ msgstr "मात्रा"
 #: core/templates/core/mill_report_detail.html:209
 #: core/templates/core/mill_report_detail.html:252
 #: core/templates/core/purchase_list.html:142
-#: core/templates/core/sale_detail.html:329
+#: core/templates/core/sale_detail.html:330
 msgid "Bill amount"
 msgstr "बिल की रकम"
 
@@ -7656,8 +7677,8 @@ msgstr "HSN"
 #: core/templates/core/purchase_form.html:112
 #: core/templates/core/purchase_form.html:138
 #: core/templates/core/purchase_form.html:192
-#: core/templates/core/sale_detail.html:121
-#: core/templates/core/sale_detail.html:131
+#: core/templates/core/sale_detail.html:122
+#: core/templates/core/sale_detail.html:132
 #: core/templates/core/sale_form.html:126
 #: core/templates/core/sale_form.html:151
 #: core/templates/core/sale_form.html:203 production/forms.py:106
@@ -7671,8 +7692,8 @@ msgstr "पैक साइज़"
 #: core/templates/core/purchase_form.html:117
 #: core/templates/core/purchase_form.html:155
 #: core/templates/core/purchase_form.html:197
-#: core/templates/core/sale_detail.html:123
-#: core/templates/core/sale_detail.html:135
+#: core/templates/core/sale_detail.html:124
+#: core/templates/core/sale_detail.html:136
 #: core/templates/core/sale_form.html:132
 #: core/templates/core/sale_form.html:166
 #: core/templates/core/sale_form.html:209
@@ -7685,8 +7706,8 @@ msgstr "कर योग्य"
 #: core/templates/core/purchase_form.html:120
 #: core/templates/core/purchase_form.html:158
 #: core/templates/core/purchase_form.html:200
-#: core/templates/core/sale_detail.html:123
-#: core/templates/core/sale_detail.html:142
+#: core/templates/core/sale_detail.html:124
+#: core/templates/core/sale_detail.html:143
 #: core/templates/core/sale_form.html:133
 #: core/templates/core/sale_form.html:167
 #: core/templates/core/sale_form.html:210
@@ -7796,7 +7817,10 @@ msgid ""
 "from your old books by setting the next number. To skip numbers (last "
 "invoice 53, next must be 55), set 55 and write the reason: 54 is reserved, "
 "never used, and logged below."
-msgstr "नंबर हर वित्त वर्ष में चलते हैं: PREFIX-%(year)s-0001, 0002, 0003... अगला नंबर डालकर पुराने खातों से आगे चलाएँ। नंबर छोड़ने के लिए (आख़िरी चालान 53, अगला 55 चाहिए) 55 डालें और कारण लिखें: 54 सुरक्षित रहेगा, कभी इस्तेमाल नहीं होगा, और नीचे दर्ज होगा।"
+msgstr ""
+"नंबर हर वित्त वर्ष में चलते हैं: PREFIX-%(year)s-0001, 0002, 0003... अगला नंबर डालकर "
+"पुराने खातों से आगे चलाएँ। नंबर छोड़ने के लिए (आख़िरी चालान 53, अगला 55 चाहिए) 55 डालें "
+"और कारण लिखें: 54 सुरक्षित रहेगा, कभी इस्तेमाल नहीं होगा, और नीचे दर्ज होगा।"
 
 #
 #: core/templates/core/numbering_settings.html:39
@@ -7839,30 +7863,33 @@ msgstr "यहाँ तक छोड़े गए"
 msgid "Reason (needed when skipping)"
 msgstr "कारण (नंबर छोड़ने पर ज़रूरी)"
 
-#: core/templates/core/numbering_settings.html:71
 #
+#: core/templates/core/numbering_settings.html:71
 msgid ""
 "Applies to the current year's series. A number lower than one already used "
 "or skipped is refused, so no invoice number can repeat. Older numbers "
 "written as PREFIX-2026-0053 stay valid; the new series continues after them."
-msgstr "इस साल की सीरीज़ पर लागू। पहले इस्तेमाल हुए या छोड़े गए नंबर से छोटा नंबर नहीं लिया जाता, ताकि कोई चालान नंबर दोहराया न जाए। PREFIX-2026-0053 जैसे पुराने नंबर मान्य रहते हैं; नई सीरीज़ उनके बाद चलती है।"
+msgstr ""
+"इस साल की सीरीज़ पर लागू। पहले इस्तेमाल हुए या छोड़े गए नंबर से छोटा नंबर नहीं लिया "
+"जाता, ताकि कोई चालान नंबर दोहराया न जाए। PREFIX-2026-0053 जैसे पुराने नंबर मान्य "
+"रहते हैं; नई सीरीज़ उनके बाद चलती है।"
 
 #
-#: core/templates/core/numbering_settings.html:76
 #
+#: core/templates/core/numbering_settings.html:76
 msgid "Skipped numbers"
 msgstr "छोड़े गए नंबर"
 
 #
+#
 #: core/templates/core/numbering_settings.html:79
 #: core/templates/core/numbering_settings.html:83
-#
 msgid "Number(s)"
 msgstr "नंबर"
 
+#
 #: core/templates/core/numbering_settings.html:79
 #: core/templates/core/numbering_settings.html:84
-#
 msgid "Count"
 msgstr "गिनती"
 
@@ -7931,9 +7958,9 @@ msgstr "लागत / यूनिट"
 
 #: core/templates/core/partials/cost_revisions.html:14
 #: core/templates/core/partials/cost_revisions.html:26
-#: core/templates/core/sale_detail.html:332
-#: core/templates/core/sale_detail.html:349
-#: core/templates/core/sale_detail.html:370
+#: core/templates/core/sale_detail.html:333
+#: core/templates/core/sale_detail.html:350
+#: core/templates/core/sale_detail.html:371
 #: core/templates/core/sale_list.html:167 production/services/reports.py:108
 #: production/templates/production/batch_detail.html:60
 #: production/templates/production/batch_detail.html:66
@@ -7998,13 +8025,13 @@ msgstr ""
 msgid "Today · %(day)s"
 msgstr "आज · %(day)s"
 
-#: core/templates/core/partials/dashboard_today.html:8
 #
+#: core/templates/core/partials/dashboard_today.html:8
 msgid "Purchase bills today"
 msgstr "आज के खरीद बिल"
 
-#: core/templates/core/partials/dashboard_today.html:16
 #
+#: core/templates/core/partials/dashboard_today.html:16
 msgid "Sales bills today"
 msgstr "आज के बिक्री बिल"
 
@@ -8017,13 +8044,13 @@ msgstr "आज उतरे ट्रक"
 msgid "%(godown)s at godown · %(buyer)s at buyers"
 msgstr "%(godown)s गोदाम पर · %(buyer)s खरीदारों के यहाँ"
 
-#: core/templates/core/partials/dashboard_today.html:32
 #
+#: core/templates/core/partials/dashboard_today.html:32
 msgid "Pending stock"
 msgstr "बाकी स्टॉक"
 
-#: core/templates/core/partials/dashboard_today.html:34
 #
+#: core/templates/core/partials/dashboard_today.html:34
 msgid "Cleared"
 msgstr "क्लियर"
 
@@ -8043,8 +8070,8 @@ msgstr[1] "%(counter)s ट्रक"
 msgid "not unloaded · qty %(qty)s · oldest %(days)s days"
 msgstr "उतरा नहीं · मात्रा %(qty)s · सबसे पुराना %(days)s दिन"
 
-#: core/templates/core/partials/dashboard_today.html:45
 #
+#: core/templates/core/partials/dashboard_today.html:45
 msgid "Unloading charges paid today"
 msgstr "आज दी गई उतराई"
 
@@ -8055,8 +8082,8 @@ msgid_plural "%(counter)s entries"
 msgstr[0] "%(counter)s एंट्री"
 msgstr[1] "%(counter)s एंट्री"
 
-#: core/templates/core/partials/dashboard_today.html:53
 #
+#: core/templates/core/partials/dashboard_today.html:53
 msgid "Unloading charges pending"
 msgstr "बाकी उतराई"
 
@@ -8067,8 +8094,8 @@ msgid_plural "%(counter)s unpaid"
 msgstr[0] "%(counter)s बाकी"
 msgstr[1] "%(counter)s बाकी"
 
-#: core/templates/core/partials/dashboard_today.html:61
 #
+#: core/templates/core/partials/dashboard_today.html:61
 msgid "Outstanding from customers"
 msgstr "ग्राहकों से बकाया"
 
@@ -8079,8 +8106,8 @@ msgid_plural "%(counter)s parties"
 msgstr[0] "%(counter)s पार्टी"
 msgstr[1] "%(counter)s पार्टियाँ"
 
-#: core/templates/core/partials/dashboard_today.html:69
 #
+#: core/templates/core/partials/dashboard_today.html:69
 msgid "Outstanding to suppliers"
 msgstr "सप्लायरों का बकाया"
 
@@ -8348,7 +8375,7 @@ msgstr "इस गाड़ी का हिसाब खरीदार सी�
 
 #: core/templates/core/partials/transport_account.html:10
 #: core/templates/core/partials/transport_account.html:13
-#: core/templates/core/sale_detail.html:251
+#: core/templates/core/sale_detail.html:252
 #: core/templates/core/sale_form.html:285
 msgid "Total freight"
 msgstr "कुल भाड़ा"
@@ -8582,7 +8609,7 @@ msgstr "UPI संदर्भ, चेक नंबर…"
 
 #: core/templates/core/payment_form.html:81
 #: core/templates/core/receipt_form.html:68
-#: core/templates/core/sale_detail.html:302
+#: core/templates/core/sale_detail.html:303
 msgid "Save payment"
 msgstr "भुगतान सहेजें"
 
@@ -8728,7 +8755,7 @@ msgid "Original bill"
 msgstr "मूल बिल"
 
 #: core/templates/core/purchase_detail.html:52
-#: core/templates/core/sale_detail.html:71
+#: core/templates/core/sale_detail.html:72
 msgid "incl. GST"
 msgstr "GST सहित"
 
@@ -8764,7 +8791,7 @@ msgstr "छूट"
 
 #: core/templates/core/purchase_detail.html:118
 #: core/templates/core/purchase_form.html:339
-#: core/templates/core/sale_detail.html:153
+#: core/templates/core/sale_detail.html:154
 #: core/templates/core/sale_form.html:325
 msgid "Taxable amount"
 msgstr "कर योग्य रकम"
@@ -8785,7 +8812,7 @@ msgid "IGST"
 msgstr "IGST"
 
 #: core/templates/core/purchase_detail.html:127
-#: core/templates/core/sale_detail.html:165
+#: core/templates/core/sale_detail.html:166
 #: core/templates/core/trade_register.html:157
 msgid "Freight"
 msgstr "भाड़ा"
@@ -8796,7 +8823,7 @@ msgstr "मज़दूरी"
 
 #: core/templates/core/purchase_detail.html:133
 #: core/templates/core/purchase_form.html:350
-#: core/templates/core/sale_detail.html:171
+#: core/templates/core/sale_detail.html:172
 #: core/templates/core/sale_form.html:331
 msgid "Round off"
 msgstr "पूर्णांकन"
@@ -8902,8 +8929,8 @@ msgstr "प्रति उत्पाद"
 #: core/templates/core/purchase_detail.html:223
 #: core/templates/core/purchase_detail.html:233
 #: core/templates/core/purchase_form.html:374
-#: core/templates/core/sale_detail.html:348
-#: core/templates/core/sale_detail.html:368
+#: core/templates/core/sale_detail.html:349
+#: core/templates/core/sale_detail.html:369
 msgid "Bill rate"
 msgstr "बिल की दर"
 
@@ -9128,8 +9155,8 @@ msgid "Free quantity from a scheme - goes into stock, not charged"
 msgstr "स्कीम में मिली मुफ़्त मात्रा - स्टॉक में जुड़ती है, पैसा नहीं लगता"
 
 #: core/templates/core/purchase_form.html:116
-#: core/templates/core/sale_detail.html:122
-#: core/templates/core/sale_detail.html:133
+#: core/templates/core/sale_detail.html:123
+#: core/templates/core/sale_detail.html:134
 #: core/templates/core/sale_form.html:131
 #: core/templates/core/sale_form.html:324
 msgid "Total units"
@@ -9653,119 +9680,119 @@ msgstr "%(date)s को उतारा गया"
 msgid "On the way / not unloaded"
 msgstr "रास्ते में / उतारा नहीं गया"
 
-#: core/templates/core/sale_detail.html:23
+#: core/templates/core/sale_detail.html:24
 msgid "due by"
 msgstr "इस तारीख तक"
 
-#: core/templates/core/sale_detail.html:27
+#: core/templates/core/sale_detail.html:28
 #: core/templates/core/sale_list.html:185
 msgid "Invoice PDF"
 msgstr "चालान PDF"
 
-#: core/templates/core/sale_detail.html:28
+#: core/templates/core/sale_detail.html:29
 msgid "Transport invoice"
 msgstr "ट्रांसपोर्ट चालान"
 
-#: core/templates/core/sale_detail.html:29
+#: core/templates/core/sale_detail.html:30
 msgid "Optional - for your records or the driver"
 msgstr "वैकल्पिक - आपके रिकॉर्ड या ड्राइवर के लिए"
 
-#: core/templates/core/sale_detail.html:29
+#: core/templates/core/sale_detail.html:30
 msgid "Transport slip"
 msgstr "ट्रांसपोर्ट पर्ची"
 
-#: core/templates/core/sale_detail.html:30
+#: core/templates/core/sale_detail.html:31
 #: core/templates/core/sale_print.html:29
 msgid "Print"
 msgstr "प्रिंट"
 
-#: core/templates/core/sale_detail.html:31
+#: core/templates/core/sale_detail.html:32
 #: core/templates/core/sale_print.html:28
 msgid "Settlement statement"
 msgstr "हिसाब विवरण"
 
-#: core/templates/core/sale_detail.html:37
+#: core/templates/core/sale_detail.html:38
 msgid "Edit settlement"
 msgstr "हिसाब बदलें"
 
-#: core/templates/core/sale_detail.html:53
+#: core/templates/core/sale_detail.html:54
 #, python-format
 msgid "Payment was due on <strong>%(date)s</strong> and is still outstanding."
 msgstr "भुगतान <strong>%(date)s</strong> तक होना था और अभी भी बकाया है।"
 
-#: core/templates/core/sale_detail.html:80
+#: core/templates/core/sale_detail.html:81
 msgid "incl."
 msgstr "सहित"
 
-#: core/templates/core/sale_detail.html:80
+#: core/templates/core/sale_detail.html:81
 msgid "from money received on account"
 msgstr "खाते में प्राप्त पैसे से"
 
-#: core/templates/core/sale_detail.html:87
+#: core/templates/core/sale_detail.html:88
 msgid "Customer owes"
 msgstr "ग्राहक पर बकाया"
 
-#: core/templates/core/sale_detail.html:96
+#: core/templates/core/sale_detail.html:97
 msgid "What the customer sees"
 msgstr "ग्राहक को क्या दिखता है"
 
-#: core/templates/core/sale_detail.html:101
+#: core/templates/core/sale_detail.html:102
 #: core/templates/core/sale_form.html:92
 msgid "Bill to"
 msgstr "बिल किसे"
 
-#: core/templates/core/sale_detail.html:108
+#: core/templates/core/sale_detail.html:109
 msgid "Place of supply"
 msgstr "आपूर्ति का स्थान"
 
-#: core/templates/core/sale_detail.html:112
+#: core/templates/core/sale_detail.html:113
 #: core/templates/core/sale_form.html:103
 msgid "Ship to"
 msgstr "माल किसे भेजें"
 
-#: core/templates/core/sale_detail.html:145
+#: core/templates/core/sale_detail.html:146
 msgid "This invoice has no lines."
 msgstr "इस चालान में कोई लाइन नहीं है।"
 
-#: core/templates/core/sale_detail.html:162
+#: core/templates/core/sale_detail.html:163
 msgid "GST adjusted by hand"
 msgstr "GST हाथ से बदला गया"
 
-#: core/templates/core/sale_detail.html:168
+#: core/templates/core/sale_detail.html:169
 msgid "Hamali"
 msgstr "हमाली"
 
-#: core/templates/core/sale_detail.html:181
+#: core/templates/core/sale_detail.html:182
 msgid "Less: Cash discount"
 msgstr "घटाएँ: नकद छूट"
 
-#: core/templates/core/sale_detail.html:181
+#: core/templates/core/sale_detail.html:182
 msgid "Less: Brokerage"
 msgstr "घटाएँ: दलाली"
 
-#: core/templates/core/sale_detail.html:185
+#: core/templates/core/sale_detail.html:186
 msgid "Net payable"
 msgstr "शुद्ध देय"
 
-#: core/templates/core/sale_detail.html:186
+#: core/templates/core/sale_detail.html:187
 msgid ""
 "Printed on the invoice below the total, for information. GST and the invoice "
 "total are unchanged."
 msgstr "जानकारी के लिए इनवॉइस पर कुल के नीचे छपता है। GST और इनवॉइस कुल वही रहते हैं।"
 
-#: core/templates/core/sale_detail.html:201
+#: core/templates/core/sale_detail.html:202
 msgid "Money received"
 msgstr "प्राप्त पैसा"
 
-#: core/templates/core/sale_detail.html:211
+#: core/templates/core/sale_detail.html:212
 msgid "with the invoice"
 msgstr "चालान के साथ"
 
-#: core/templates/core/sale_detail.html:230
+#: core/templates/core/sale_detail.html:231
 msgid "Nothing received yet."
 msgstr "अभी तक कुछ प्राप्त नहीं हुआ।"
 
-#: core/templates/core/sale_detail.html:237
+#: core/templates/core/sale_detail.html:238
 #, python-format
 msgid ""
 "₹ %(amount)s of money the customer paid on account (without naming an "
@@ -9774,113 +9801,113 @@ msgstr ""
 "ग्राहक ने खाते में (बिना चालान बताए) जो ₹ %(amount)s दिए थे, वे इस चालान में लगा दिए "
 "गए हैं।"
 
-#: core/templates/core/sale_detail.html:244
+#: core/templates/core/sale_detail.html:245
 #: core/templates/core/sale_form.html:258
 msgid "Transport & freight"
 msgstr "ट्रांसपोर्ट और भाड़ा"
 
-#: core/templates/core/sale_detail.html:246
+#: core/templates/core/sale_detail.html:247
 msgid "Arrangement"
 msgstr "व्यवस्था"
 
-#: core/templates/core/sale_detail.html:247
+#: core/templates/core/sale_detail.html:248
 msgid "Vehicle"
 msgstr "वाहन"
 
-#: core/templates/core/sale_detail.html:248
+#: core/templates/core/sale_detail.html:249
 msgid "Driver"
 msgstr "ड्राइवर"
 
-#: core/templates/core/sale_detail.html:250
+#: core/templates/core/sale_detail.html:251
 msgid "Weight"
 msgstr "वज़न"
 
-#: core/templates/core/sale_detail.html:250
 #: core/templates/core/sale_detail.html:251
+#: core/templates/core/sale_detail.html:252
 #: core/templates/core/sale_form.html:284
 #: core/templates/core/sale_form.html:416
 msgid "ton"
 msgstr "टन"
 
-#: core/templates/core/sale_detail.html:251
+#: core/templates/core/sale_detail.html:252
 #: core/templates/core/sale_form.html:417
 msgid "bag"
 msgstr "बोरी"
 
-#: core/templates/core/sale_detail.html:251
+#: core/templates/core/sale_detail.html:252
 #: core/templates/core/sale_form.html:418
 msgid "quintal"
 msgstr "क्विंटल"
 
-#: core/templates/core/sale_detail.html:252
+#: core/templates/core/sale_detail.html:253
 #: core/templates/core/sale_form.html:290
 msgid "Buyer's share"
 msgstr "खरीदार का हिस्सा"
 
-#: core/templates/core/sale_detail.html:255
+#: core/templates/core/sale_detail.html:256
 #: core/templates/core/sale_form.html:287
 msgid "Advance paid by you"
 msgstr "आपका दिया अग्रिम"
 
-#: core/templates/core/sale_detail.html:256
+#: core/templates/core/sale_detail.html:257
 msgid "Buyer to pay the driver"
 msgstr "खरीदार ड्राइवर को देगा"
 
-#: core/templates/core/sale_detail.html:257
+#: core/templates/core/sale_detail.html:258
 msgid "Buyer actually paid"
 msgstr "खरीदार ने असल में दिया"
 
-#: core/templates/core/sale_detail.html:258
+#: core/templates/core/sale_detail.html:259
 msgid "Outstanding freight"
 msgstr "बकाया भाड़ा"
 
-#: core/templates/core/sale_detail.html:260
+#: core/templates/core/sale_detail.html:261
 msgid "Paid by you"
 msgstr "आपने दिया"
 
-#: core/templates/core/sale_detail.html:261
+#: core/templates/core/sale_detail.html:262
 msgid "Paid by customer"
 msgstr "ग्राहक ने दिया"
 
-#: core/templates/core/sale_detail.html:263
+#: core/templates/core/sale_detail.html:264
 #: core/templates/core/sale_form.html:291
 msgid "Your freight cost"
 msgstr "आपकी भाड़ा लागत"
 
-#: core/templates/core/sale_detail.html:271
+#: core/templates/core/sale_detail.html:272
 msgid "Paid to transporter on"
 msgstr "ट्रांसपोर्टर को चुकाया"
 
-#: core/templates/core/sale_detail.html:282
+#: core/templates/core/sale_detail.html:283
 msgid "This transporter payment will be removed and the balance goes up again."
 msgstr "ट्रांसपोर्टर का यह भुगतान हटेगा और बाकी फिर बढ़ जाएगा।"
 
-#: core/templates/core/sale_detail.html:293
+#: core/templates/core/sale_detail.html:294
 msgid "Record a payment to the transporter"
 msgstr "ट्रांसपोर्टर को भुगतान दर्ज करें"
 
-#: core/templates/core/sale_detail.html:307
+#: core/templates/core/sale_detail.html:308
 msgid "The buyer's freight is included in the invoice total."
 msgstr "खरीदार का भाड़ा चालान की कुल रकम में शामिल है।"
 
-#: core/templates/core/sale_detail.html:308
+#: core/templates/core/sale_detail.html:309
 #, python-format
 msgid "Freight is billed on transport invoice %(no)s."
 msgstr "भाड़ा ट्रांसपोर्ट चालान %(no)s पर लिया गया है।"
 
-#: core/templates/core/sale_detail.html:309
+#: core/templates/core/sale_detail.html:310
 msgid "Freight is included in the sale rate and not shown on the invoice."
 msgstr "भाड़ा बिक्री दर में शामिल है और चालान पर नहीं दिखाया जाता।"
 
-#: core/templates/core/sale_detail.html:310
+#: core/templates/core/sale_detail.html:311
 msgid "Freight is not part of the invoice total."
 msgstr "भाड़ा चालान की कुल रकम में शामिल नहीं है।"
 
-#: core/templates/core/sale_detail.html:323
+#: core/templates/core/sale_detail.html:324
 msgid "Cost & profit (owner only)"
 msgstr "लागत & मुनाफ़ा (सिर्फ़ मालिक)"
 
-#: core/templates/core/sale_detail.html:324
+#: core/templates/core/sale_detail.html:325
 msgid ""
 "Which purchase lots these goods came from, and what they really cost you. "
 "Never printed on the invoice."
@@ -9888,23 +9915,23 @@ msgstr ""
 "यह माल किन खरीद लॉट से आया और असल में आपको कितने का पड़ा। यह चालान पर कभी नहीं "
 "छपता।"
 
-#: core/templates/core/sale_detail.html:335
+#: core/templates/core/sale_detail.html:336
 #: core/templates/core/sale_list.html:171
 msgid "rest comes with the due"
 msgstr "बाकी बकाया के साथ आएगा"
 
-#: core/templates/core/sale_detail.html:347
-#: core/templates/core/sale_detail.html:357
-#: core/templates/core/sale_detail.html:361
+#: core/templates/core/sale_detail.html:348
+#: core/templates/core/sale_detail.html:358
+#: core/templates/core/sale_detail.html:362
 msgid "Lot (supplier bill)"
 msgstr "लॉट (सप्लायर बिल)"
 
-#: core/templates/core/sale_detail.html:349
-#: core/templates/core/sale_detail.html:369
+#: core/templates/core/sale_detail.html:350
+#: core/templates/core/sale_detail.html:370
 msgid "Landed cost / unit"
 msgstr "कुल पड़ता लागत / यूनिट"
 
-#: core/templates/core/sale_detail.html:382
+#: core/templates/core/sale_detail.html:383
 msgid ""
 "This invoice was made before stock lots were tracked, so its cost is not "
 "known. Edit and save it once to link it to your purchase lots."
@@ -9912,11 +9939,11 @@ msgstr ""
 "यह चालान स्टॉक लॉट ट्रैकिंग से पहले बना था, इसलिए इसकी लागत पता नहीं है। इसे अपने खरीद "
 "लॉट से जोड़ने के लिए एक बार बदलकर सहेजें।"
 
-#: core/templates/core/sale_detail.html:390
+#: core/templates/core/sale_detail.html:391
 msgid "commission"
 msgstr "कमीशन"
 
-#: core/templates/core/sale_detail.html:391
+#: core/templates/core/sale_detail.html:392
 msgid "paid by the party"
 msgstr "पार्टी ने दिया"
 
@@ -10299,8 +10326,8 @@ msgstr "अपना पहला चालान बनाएँ - ग्रा
 msgid "Make your first sale"
 msgstr "अपनी पहली बिक्री करें"
 
-#: core/templates/core/sale_print.html:24
 #
+#: core/templates/core/sale_print.html:24
 msgid "Signature"
 msgstr "हस्ताक्षर"
 

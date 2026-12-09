@@ -355,7 +355,7 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
         model = Sale
         fields = [
             "id", "invoice_no", "customer", "customer_name", "customer_gst", "billing_address",
-            "shipping_address", "place_of_supply", "sale_date", "due_date", "tax_type",
+            "shipping_address", "place_of_supply", "sale_date", "due_date", "order_id", "tax_type",
             "freight_mode", "freight_mode_label", "freight_amount", "freight_customer_share", "freight_advance_recover",
             "transport_rate_per_ton", "transport_paid_by_dealer", "transport_paid_by_customer",
             "transport_charge", "freight_on_invoice", "transport_invoice_no",

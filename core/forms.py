@@ -1084,6 +1084,7 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
             "customer",
             "sale_date",
             "due_date",
+            "order_id",
             "tax_type",
             "broker",
             "collect_from",
@@ -1127,6 +1128,7 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
             "customer": forms.Select(attrs={"class": "select", "data-customer": "1", "data-quick-kind": "customer", "autofocus": True}),
             "sale_date": forms.DateInput(attrs={"class": "input", "type": "date"}, format="%Y-%m-%d"),
             "due_date": forms.DateInput(attrs={"class": "input", "type": "date"}, format="%Y-%m-%d"),
+            "order_id": forms.TextInput(attrs={"class": "input", "maxlength": "50", "placeholder": "PO-1234"}),
             "tax_type": forms.Select(attrs={"class": "select", "data-tax-type": "1"}),
             "broker": forms.Select(attrs={"class": "select", "data-broker": "1"}),
             "broker_commission_type": forms.Select(attrs={"class": "select", "data-commission-type": "1"}),
@@ -1161,6 +1163,7 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
             "customer": _("Customer"),
             "sale_date": _("Invoice date"),
             "due_date": _("Payment due by"),
+            "order_id": _("Order ID"),
             "tax_type": _("GST on this invoice"),
             "broker": _("Broker"),
             "broker_commission_type": _("Commission"),
@@ -1192,6 +1195,7 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
         }
         help_texts = {
             "due_date": _("Optional. Unpaid invoices past this date are shown as overdue."),
+            "order_id": _("Optional - the buyer's order / PO number. Printed on the invoice."),
             "tax_type": _("Filled from the customer's state. Choose 'No GST' for a bill of supply."),
             "broker": _("Optional. The invoice still goes to the customer. His usual CD and brokerage fill in below - change them for this truck if the deal is different."),
             "broker_commission_rate": _("For this truck. Can be changed again at unloading."),
@@ -1282,6 +1286,9 @@ class SaleForm(HamaliFieldsMixin, ManualGSTMixin, forms.ModelForm):
 
     def clean_vehicle_number(self):
         return (self.cleaned_data.get("vehicle_number") or "").strip().upper()
+
+    def clean_order_id(self):
+        return " ".join((self.cleaned_data.get("order_id") or "").split())
 
     def clean_driver_mobile(self):
         raw = (self.cleaned_data.get("driver_mobile") or "").strip()

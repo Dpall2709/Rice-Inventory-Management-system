@@ -1154,6 +1154,9 @@ class Sale(models.Model):
     # real outstanding (after later payments) comes from the customer ledger.
     balance_amount = models.DecimalField(max_digits=12, decimal_places=2)  # ✅ rice due only
 
+    # The buyer's order / PO number, printed on the invoice.
+    order_id = models.CharField(max_length=50, blank=True)
+
     notes = models.TextField(blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)

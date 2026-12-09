@@ -422,6 +422,8 @@ def build_invoice_pdf(company, sale, show_signature=None, show_stamp=None):
         ("Invoice No.", sale.invoice_no),
         ("Invoice Date", f"{sale.sale_date:%d-%m-%Y}"),
     ]
+    if (sale.order_id or "").strip():
+        invoice_pairs.append(("Order ID", sale.order_id.strip()))
     if sale.due_date:
         invoice_pairs.append(("Due Date", f"{sale.due_date:%d-%m-%Y}"))
     invoice_pairs.append(("Place of Supply", _with_state_code(sale.place_of_supply, sale.customer_gst)))
@@ -605,7 +607,8 @@ def build_invoice_pdf(company, sale, show_signature=None, show_stamp=None):
     terms_block = [_p("Terms and Conditions", st["label"]), _p("E. & O.E.", st["small"])]
     terms_block += [_p(t, st["small"]) for t in terms]
     if sale.notes:
-        terms_block += [Spacer(1, 4), _p("Note: " + sale.notes, st["small"])]
+        # The sale's note stands out on the invoice: bold, normal size.
+        terms_block += [Spacer(1, 4), _p("Note: " + sale.notes, st["bold"])]
 
     sign_block = [
         _p(f"For {company.company_name}", st["right_bold"]),

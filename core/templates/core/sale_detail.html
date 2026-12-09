@@ -20,6 +20,7 @@
       · {{ sale.sale_date|date:"d M Y" }}
       · {{ sale.get_tax_type_display }}
       · {% if sale.unload_date %}<span class="badge badge-green">{% blocktranslate with date=sale.unload_date|date:"d M" %}Unloaded {{ date }}{% endblocktranslate %}</span>{% else %}<span class="badge badge-orange">{% translate "On the way / not unloaded" %}</span>{% endif %}
+      {% if sale.order_id %} · {% translate "Order ID" %} <strong>{{ sale.order_id }}</strong>{% endif %}
       {% if sale.due_date %} · {% translate "due by" %} <strong {% if status.overdue %}class="text-danger"{% endif %}>{{ sale.due_date|date:"d M Y" }}</strong>{% endif %}
     </p>
   </div>
