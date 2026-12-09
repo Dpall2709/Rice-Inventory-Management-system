@@ -62,6 +62,8 @@ urlpatterns = [
     path("purchase/delete/<int:purchase_id>/", view.delete_purchase, name="delete_purchase"),
     path("purchase/<int:purchase_id>/expense/add/", view.add_purchase_expense, name="add_purchase_expense"),
     path("purchase/<int:purchase_id>/expense/<int:expense_id>/delete/", view.delete_purchase_expense, name="delete_purchase_expense"),
+    path("purchase/<int:purchase_id>/expense/<int:expense_id>/paid/", view.mark_expense_paid, name="mark_expense_paid"),
+    path("purchase/hamali/", view.hamali_charges, name="hamali_charges"),
     path("payment/purchase/add/<int:purchase_id>/", view.add_purchase_payment, name="add_purchase_payment"),
 
 
@@ -76,6 +78,8 @@ urlpatterns = [
     path("sales/<int:sale_id>/edit/", view.edit_sale, name="edit_sale"),
     path("sales/<int:sale_id>/delete/", view.delete_sale, name="delete_sale"),
     path("sales/<int:sale_id>/settle/", view.settle_sale, name="settle_sale"),
+    path("sales/<int:sale_id>/transport-payment/add/", view.add_transport_payment, name="add_transport_payment"),
+    path("sales/<int:sale_id>/transport-payment/<int:payment_id>/delete/", view.delete_transport_payment, name="delete_transport_payment"),
     path("sales/<int:sale_id>/print/", view.sale_print, name="sale_print"),
     path("sales/<int:sale_id>/payment/add/", view.add_sale_payment, name="add_sale_payment"),
     path("sales/<int:sale_id>/invoice.pdf", views.sale_invoice_pdf, name="sale_invoice_pdf"),
@@ -88,6 +92,11 @@ urlpatterns = [
     path("customers/<int:customer_id>/statement.<str:fmt>", view.customer_statement_export, name="customer_statement_export"),
     path("brokers/<int:broker_id>/statement.<str:fmt>", view.broker_statement_export, name="broker_statement_export"),
     path("payments/<int:payment_id>/delete/", view.delete_payment, name="delete_payment"),
+    path("payments/<int:payment_id>/edit/", view.edit_payment, name="edit_payment"),
+    path("payments/corrections/", view.payment_corrections_log, name="payment_corrections_log"),
+    path("sales/<int:sale_id>/advance/edit/", view.edit_sale_advance, name="edit_sale_advance"),
+    path("sales/<int:sale_id>/cancel/", view.cancel_sale, name="cancel_sale"),
+    path("purchase/<int:purchase_id>/cancel/", view.cancel_purchase, name="cancel_purchase"),
 
     path("brokers/", view.broker_list, name="broker_list"),
     path("brokers/add/", view.add_broker, name="add_broker"),

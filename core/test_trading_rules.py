@@ -258,9 +258,9 @@ class TradingRulesTests(TestCase):
     # ------------------------------------------------------------------ 9, 10. numbering
 
     def test_purchase_and_sale_numbers_are_yearly(self):
-        from core.services.invoice_number import number_year
+        from core.services.invoice_number import year_label
 
-        year = number_year(self.company, timezone.localdate())
+        year = year_label(self.company, timezone.localdate())
         purchase = self.make_purchase()
         self.assertEqual(purchase.purchase_ref, f"PUR-{year}-0001")
         self.assertEqual(purchase.invoice_no, f"PUR-{year}-0001")

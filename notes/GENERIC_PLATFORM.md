@@ -283,3 +283,90 @@ processor. Logo: `static/core/brand/lekha-mark.svg` (sidebar, login, favicon
   `/account/password/change/` (current password required).
 * On: the emailed-code sign-up (§ accounts) and forgot password (§20).
   Needs the SMTP settings; check with `send_test_email`.
+
+## 23. Payment corrections and cancelled sales / purchases
+* **Payments** (customer receipts incl. on-account and broker-collected,
+  supplier payments incl. "paid with the bill", broker commission): Edit
+  (amount, mode, date, notes, the invoice/bill it is against - same party,
+  never a cancelled one) and Delete (confirmation + reason) from the sale,
+  purchase, customer, supplier and broker pages; owner/manager only.
+  `core/services/payment_corrections.py`, one transaction with
+  `select_for_update`; every change writes `PaymentAudit` (before/after JSON,
+  changed fields, reason, user). Delete removes the row, so balances are as if
+  it never existed. The advance typed on a sale (`advance_received`) is
+  corrected the same way (`/sales/<id>/advance/edit/`, recomputes
+  `balance_amount`). Log: `/payments/corrections/` (filter by party/date).
+  API: `PATCH`/`DELETE /api/v1/payments/<id>/` with `reason`,
+  `payments/<id>/history/`, `payments/corrections/`.
+* **Cancellation** (`core/services/cancellation.py`, owner/manager, reason
+  ≥ 5 chars, irreversible): `Sale/Purchase.status` = active/cancelled +
+  `cancelled_at/_by`, `cancel_reason`; `DocumentCancellation` keeps a snapshot.
+  Cancelled documents stay listed (badge, status filter), detail page banner,
+  PDF watermark; numbers are never reused (they stay in `Sale.objects`).
+  **Every total uses `Sale.objects.active()` / `Purchase.objects.active()`**
+  (`DocumentQuerySet` in `core/tenancy.py`); lookups through relations use
+  `.exclude(sale__status="cancelled")` / `purchase__status`.
+  - Sale: its `SaleLot` rows are snapshotted and deleted (stock comes back via
+    `stock_moves`); payments against it and the advance become on-account
+    money of the same customer (or the broker on a broker-collected truck),
+    audited. A sale without customer and with money is refused.
+  - Purchase: refused while any lot was sold or consumed (blockers listed);
+    otherwise its lots leave stock (`stock_moves.lots()` excludes them) and
+    its payments become on-account payments to the supplier. Production
+    entries cannot be cancelled here. API: `POST sales|purchases/<id>/cancel/`.
+
+# Round 4 — transport settlement, broker CD / brokerage, hamali automation
+
+## 24. Freight follows the quantity
+* `Sale.freight_rate_basis`: the rate in `transport_rate_per_ton` is per
+  `ton` (default, old meaning), per `bag` or per `quintal`.
+* The per-unit rate is the source of truth (`sale_service.freight_for`):
+  rate × quantity, or a typed `freight_amount` in proportion to the
+  quantity it was agreed for (`freight_basis_qty`, stored in kg — or packs
+  for a per-bag rate). On save (`normalize_freight`) a typed total is
+  re-derived when the quantity changed (sale edit: 20 → 16 bags turns
+  5,000 into 4,000) and the implied rate (total ÷ tons) is stored. Editing
+  only the rate drops the old typed total. Sales saved before this fall
+  back to their last-saved quantity, so unchanged edits keep every total.
+* Settlement: "Pay freight on the quantity received"
+  (`freight_on_received`, ticked by default on a first unloading) reworks
+  the freight on `received_weight_kg` (or `received_bags` for per-bag).
+  Freight printed on the invoice (B, C) stays as loaded; the buyer's share,
+  adjustment and your cost follow the received figure.
+* New arrangement `supplier` (**S** — supplier pays the transporter): not in
+  your books (like `separate`), shown for tracking only. The freight choice
+  is grouped by who pays: us (A, E), split (C, F), customer (B, D,
+  separate), supplier (S). Purchases already map supplier-paid freight to
+  "Supplier charged this" (on the bill) or no amount (FOR, in the rate).
+
+## 25. Transporter account
+`sale_service.transport_account`: total freight − `transport_deduction`
+(shortage / damage / late, entered at settlement) = payable; − paid
+(advance `transport_paid_by_dealer` + `transport_paid_by_customer` + later
+`TransportPayment` rows) = balance (e.g. 10,000 − 500 − 5,000 = 4,500).
+"Pending" is total − paid. The deduction lowers your freight cost only
+when you carry freight; it never changes what the buyer owes. Later
+payments (`/sales/<id>/transport-payment/add/`, delete = manager+) settle
+a cost already counted, so profit does not move. Shown on the sale page,
+the settlement page and in the API (`transport_account`).
+
+## 26. Broker defaults and printing CD / brokerage
+* Broker: `default_cash_discount_type` (% / fixed ₹ / ₹ per ton) next to
+  the rate (now 3 decimals, no 100 cap for fixed / per-ton).
+* Sale form (and API): a broker sale with an empty commission rate or CD
+  takes the broker's type + rate; JS fills them on change unless edited.
+* `show_cd_on_invoice`, `show_brokerage_on_invoice` on Sale; defaults from
+  the broker (`None` = business setting) else `Company` (off). Ticked, the
+  invoice PDF and sale page show "Less: Cash discount", "Less: Brokerage"
+  (only what the party cuts) and "Net payable" below the invoice total —
+  taxable value, GST and the total are unchanged.
+
+## 27. Hamali: manual override, switches, pending labour
+* `hamali_manual` (Sale, Purchase): the amount typed over the worked-out
+  hamali is kept; JS ticks it when the amount is edited.
+* `Company.purchase_hamali_enabled` / `sale_hamali_enabled` (default on):
+  off = no rule fields, nothing worked out, amounts typed by hand.
+* `PurchaseExpense.is_paid` (default True) / `paid_date`: "Hamali paid now"
+  on the purchase form (unticked = pending, still in cost); "Mark paid"
+  (manager+) on the purchase page and on **Purchases → Unloading / hamali
+  charges** (`/purchase/hamali/`, filters: date, supplier, status).

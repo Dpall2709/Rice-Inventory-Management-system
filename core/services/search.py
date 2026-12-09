@@ -27,7 +27,7 @@ FIELDS = {
     "supplier": ("mill_name", "owner_name", "mobile", "gst_number", "city"),
     "broker": ("broker_name", "mobile", "gst_number", "city"),
     "product": ("name", "sku", "hsn_code"),
-    "sale": ("invoice_no", "customer_name", "broker__broker_name", "vehicle_number", "customer_gst"),
+    "sale": ("invoice_no", "customer_name", "broker__broker_name", "vehicle_number", "customer_gst", "order_id"),
     "purchase": ("invoice_no", "purchase_ref", "mill__mill_name"),
 }
 

@@ -210,7 +210,9 @@ def _transport_box(sale, st):
     if sale.transporter_name:
         details.append(f"Transporter: {sale.transporter_name}")
     if rate:
-        details.append(f"Weight: {figures['dispatched_kg'] / Decimal('1000'):.3f} ton @ Rs. {_rs(rate)} per ton")
+        from ..services.sale_service import freight_rate_text
+
+        details.append("Freight: " + freight_rate_text(sale, figures["freight_kg"], figures["freight_bags"]))
 
     mode = sale.freight_borne_by
     lines = [("Total freight for this trip", total)]
@@ -295,6 +297,51 @@ def _logo(company):
         return None
 
 
+def _scaled_image(field, max_w, max_h):
+    """An uploaded image (signature, stamp) scaled to fit max_w x max_h, or None."""
+    if not field:
+        return None
+    try:
+        from reportlab.lib.utils import ImageReader
+
+        with field.open("rb") as handle:
+            data = BytesIO(handle.read())
+        width, height = ImageReader(data).getSize()
+        data.seek(0)
+        scale = min(max_w / width, max_h / height)
+        return Image(data, width=width * scale, height=height * scale)
+    except Exception:
+        return None
+
+
+def _signature_area(company, show_signature=None, show_stamp=None):
+    """
+    What goes between "For <company>" and "Authorised Signatory": the
+    uploaded stamp and signature when switched on (company setting, or the
+    choice made when printing), else empty space to sign by hand.
+    """
+    if show_signature is None:
+        show_signature = getattr(company, "show_signature_on_invoice", True)
+    if show_stamp is None:
+        show_stamp = getattr(company, "show_stamp_on_invoice", True)
+    stamp = _scaled_image(getattr(company, "stamp_image", None), 22 * mm, 22 * mm) if show_stamp else None
+    sign = _scaled_image(getattr(company, "signature_image", None), 36 * mm, 15 * mm) if show_signature else None
+    if stamp is None and sign is None:
+        return Spacer(1, 16 * mm)
+    cells = [stamp or "", sign or ""]
+    area = Table([cells], colWidths=[25 * mm, 38 * mm], hAlign="RIGHT")
+    area.setStyle(TableStyle([
+        ("ALIGN", (0, 0), (0, 0), "CENTER"),
+        ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    return area
+
+
 def _with_state_code(state, gstin):
     """'Bihar (10)' - GST invoices name the state code with the place of supply."""
     code = (gstin or "")[:2]
@@ -303,8 +350,11 @@ def _with_state_code(state, gstin):
     return state or "-"
 
 
-def build_invoice_pdf(company, sale):
-    """Return the invoice PDF as bytes."""
+def build_invoice_pdf(company, sale, show_signature=None, show_stamp=None):
+    """
+    Return the invoice PDF as bytes. show_signature / show_stamp: None uses
+    the company's setting; True / False is the choice made when printing.
+    """
     st = _styles()
     # Lines of the same product from different mills print as one line.
     from ..services.sale_service import invoice_lines
@@ -372,6 +422,8 @@ def build_invoice_pdf(company, sale):
         ("Invoice No.", sale.invoice_no),
         ("Invoice Date", f"{sale.sale_date:%d-%m-%Y}"),
     ]
+    if (sale.order_id or "").strip():
+        invoice_pairs.append(("Order ID", sale.order_id.strip()))
     if sale.due_date:
         invoice_pairs.append(("Due Date", f"{sale.due_date:%d-%m-%Y}"))
     invoice_pairs.append(("Place of Supply", _with_state_code(sale.place_of_supply, sale.customer_gst)))
@@ -514,7 +566,17 @@ def build_invoice_pdf(company, sale):
     grand_index = len(total_rows)
     total_rows.append(("Invoice Total (Rs.)", _rs(sale.total_amount)))
     # No CD, brokerage, freight settlement, received or balance lines: those
-    # are settled inside the app and shown on the settlement statement.
+    # are settled inside the app and shown on the settlement statement -
+    # unless this sale asks for CD / brokerage to be printed: then they come
+    # below the total, for information ("Less: ...", "Net payable"). The
+    # taxable value, GST and the invoice total are the same either way.
+    from ..services.sale_service import invoice_deduction_lines
+
+    less_lines, net_payable = invoice_deduction_lines(sale)
+    for line in less_lines:
+        total_rows.append((line["label"], "- " + _rs(line["amount"])))
+    if less_lines:
+        total_rows.append(("Net Payable (Rs.)", _rs(net_payable)))
 
     totals = Table(
         [[_p(k, st["bold"] if i == grand_index else st["base"]),
@@ -545,11 +607,12 @@ def build_invoice_pdf(company, sale):
     terms_block = [_p("Terms and Conditions", st["label"]), _p("E. & O.E.", st["small"])]
     terms_block += [_p(t, st["small"]) for t in terms]
     if sale.notes:
-        terms_block += [Spacer(1, 4), _p("Note: " + sale.notes, st["small"])]
+        # The sale's note stands out on the invoice: bold, normal size.
+        terms_block += [Spacer(1, 4), _p("Note: " + sale.notes, st["bold"])]
 
     sign_block = [
         _p(f"For {company.company_name}", st["right_bold"]),
-        Spacer(1, 16 * mm),
+        _signature_area(company, show_signature, show_stamp),
         _p("Authorised Signatory", st["right"]),
     ]
     bottom.append(_box([[terms_block, sign_block]], [WIDTH * 0.62, WIDTH * 0.38]))
@@ -565,6 +628,17 @@ def build_invoice_pdf(company, sale):
         canvas.drawString(MARGIN, MARGIN / 2, f"{company.company_name} · {sale.invoice_no}")
         canvas.drawRightString(PAGE_W - MARGIN, MARGIN / 2, f"Page {doc.page}")
         canvas.drawCentredString(PAGE_W / 2, MARGIN / 2, "This is a computer generated invoice.")
+        # ---- cancelled invoice: red "CANCELLED" watermark + reason (core/services/cancellation.py)
+        if getattr(sale, "is_cancelled", False):
+            canvas.setFillColor(colors.HexColor("#dc2626"))
+            canvas.drawString(MARGIN, PAGE_H - MARGIN / 2,
+                              f"CANCELLED on {sale.cancelled_at:%d %b %Y} - {sale.cancel_reason}"[:150]
+                              if sale.cancelled_at else "CANCELLED")
+            canvas.setFillAlpha(0.18)
+            canvas.setFont("Helvetica-Bold", 90)
+            canvas.translate(PAGE_W / 2, PAGE_H / 2)
+            canvas.rotate(35)
+            canvas.drawCentredString(0, 0, "CANCELLED")
         canvas.restoreState()
 
     out = BytesIO()
@@ -636,7 +710,9 @@ def build_transport_invoice_pdf(company, sale):
     rows = [[_p("Description", st["th"]), _p("Amount (Rs.)", st["th_right"])]]
     description = f"Freight charges for goods invoice {sale.invoice_no} dated {sale.sale_date:%d-%m-%Y}"
     if sale.transport_rate_per_ton:
-        description += f" ({figures['dispatched_kg'] / Decimal('1000'):.3f} ton @ Rs. {_rs(sale.transport_rate_per_ton)}/ton)"
+        from ..services.sale_service import freight_rate_text
+
+        description += f" ({freight_rate_text(sale, figures['freight_kg'], figures['freight_bags'])})"
     rows.append([_p(description, st["base"]), _p(_rs(amount), st["right"])])
     rows.append([_p("Invoice Total", st["bold"]), _p(_rs(amount), st["right_bold"])])
     if paid_direct:
@@ -702,7 +778,9 @@ def _transport_slip(company, sale, figures, st):
     rows = [[_p("Freight", st["th"]), _p("Amount (Rs.)", st["th_right"])]]
     description = f"Total freight for this trip ({sale.get_freight_borne_by_display()})"
     if sale.transport_rate_per_ton:
-        description += f" - {figures['dispatched_kg'] / Decimal('1000'):.3f} ton @ Rs. {_rs(sale.transport_rate_per_ton)}/ton"
+        from ..services.sale_service import freight_rate_text
+
+        description += " - " + freight_rate_text(sale, figures["freight_kg"], figures["freight_bags"])
     rows.append([_p(description, st["base"]), _p(_rs(total), st["right_bold"])])
     if sale.freight_borne_by == sale.FREIGHT_ADVANCE:
         rows.append([_p("Advance paid by consignor to the driver", st["base"]), _p(_rs(figures["freight_paid_by_us"]), st["right"])])
@@ -710,6 +788,8 @@ def _transport_slip(company, sale, figures, st):
                      _p(_rs(figures["freight_payable_by_buyer"]), st["right_bold"])])
     elif sale.freight_borne_by in (sale.FREIGHT_US, sale.FREIGHT_INCLUDED):
         rows.append([_p("Freight is paid by the consignor. Nothing is payable by the consignee.", st["base"]), _p("-", st["right"])])
+    elif sale.freight_borne_by == sale.FREIGHT_SUPPLIER:
+        rows.append([_p("Freight is paid by the supplier. Nothing is payable by the consignee.", st["base"]), _p("-", st["right"])])
     else:
         if figures["freight_paid_by_us"]:
             rows.append([_p("Paid by consignor to the driver", st["base"]), _p(_rs(figures["freight_paid_by_us"]), st["right"])])
@@ -770,7 +850,12 @@ def sale_invoice_pdf(request, sale_id):
     company = company_of(request)
     sale = tenant_object_or_404(Sale.objects.select_related("customer"), request, sale_id)
 
-    pdf = build_invoice_pdf(company, sale)
+    def choice(name):
+        # ?signature=0 / ?stamp=0 prints without it, =1 with it; absent = company setting.
+        value = request.GET.get(name)
+        return None if value not in ("0", "1") else value == "1"
+
+    pdf = build_invoice_pdf(company, sale, show_signature=choice("signature"), show_stamp=choice("stamp"))
 
     response = HttpResponse(pdf, content_type="application/pdf")
     # inline: opens in the browser's PDF viewer; ?download=1 saves the file.

@@ -69,3 +69,29 @@ def tenant_object_or_404(model, request, pk, **extra):
 
     path = getattr(model, "company_path", "company")
     return get_object_or_404(model, pk=pk, **{path: company}, **extra)
+
+
+# --------------------------------------------------------------------------
+# Sale / purchase documents that can be cancelled
+# --------------------------------------------------------------------------
+
+DOCUMENT_ACTIVE = "active"
+DOCUMENT_CANCELLED = "cancelled"
+
+
+class DocumentQuerySet(TenantQuerySet):
+    """
+    Sales and purchases. A cancelled invoice stays in the database (and on the
+    lists, with a red badge) so its number is never reused, but it must never
+    count in a total: every sum of sales or purchases goes through `.active()`.
+    """
+
+    def active(self):
+        return self.exclude(status=DOCUMENT_CANCELLED)
+
+    def cancelled(self):
+        return self.filter(status=DOCUMENT_CANCELLED)
+
+
+class DocumentManager(models.Manager.from_queryset(DocumentQuerySet)):
+    use_in_migrations = False

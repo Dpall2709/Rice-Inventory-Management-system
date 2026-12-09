@@ -1,0 +1,17 @@
+{% load i18n %}
+{# Red banner on a cancelled sale / purchase. Needs `doc` (Sale or Purchase), optional `cancellation`. #}
+{% if doc.is_cancelled %}
+<div class="banner is-danger cancelled-banner">
+  <span>✕</span>
+  <div>
+    <strong>{% translate "CANCELLED" %}</strong>
+    {% if doc.cancelled_at %} · {{ doc.cancelled_at|date:"d M Y H:i" }}{% endif %}
+    {% if doc.cancelled_by %} · {% translate "by" %} {{ doc.cancelled_by.get_full_name|default:doc.cancelled_by.username }}{% endif %}
+    <div>{% translate "Reason" %}: {{ doc.cancel_reason }}</div>
+    <div class="small">{% translate "This document counts nowhere: not in stock, balances, reports or profit. Its number stays used and is never given again." %}</div>
+    {% if cancellation.snapshot.payments_moved or cancellation.snapshot.advance_payment %}
+      <div class="small">{% translate "Money received or paid against it was kept with the party as on-account money." %}</div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

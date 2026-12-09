@@ -13,7 +13,12 @@
     sales/                      list, detail, create
     sales/<id>/invoice-pdf/     sales/<id>/transport-invoice-pdf/
     sales/lots/?product=<id>
-    payments/                   list, create (money in: related_type=sale; out: purchase), delete
+    purchases/?status=active|cancelled   sales/?status=active|cancelled
+    POST sales/<id>/cancel/  purchases/<id>/cancel/   {reason}  (owner / manager)
+    payments/                   list, create (money in: related_type=sale; out: purchase)
+    PATCH payments/<id>/        {amount, payment_mode, payment_date, notes, sale|purchase, reason} (owner / manager)
+    DELETE payments/<id>/       {reason} (owner / manager)
+    payments/<id>/history/  payments/corrections/?customer=&supplier=&broker=&from=&to=
     reports/summary/  reports/receivables/  reports/payables/
     reports/stock/?from=&to=&category=&q=&hide_zero=1
     production/recipes/         production/batches/ (+ <id>/complete/, <id>/cancel/) - see production/api.py

@@ -117,7 +117,7 @@ def customer_totals(company, customers):
 
     sales = defaultdict(list)
     for row in (
-        Sale.objects.for_company(company)
+        Sale.objects.for_company(company).active()
         .filter(customer_id__in=ids)
         .values(*SALE_FIELDS)
     ):
@@ -155,7 +155,7 @@ def broker_totals(company, brokers):
 
     sales = defaultdict(list)
     for row in (
-        Sale.objects.for_company(company)
+        Sale.objects.for_company(company).active()
         .filter(broker_id__in=ids)
         .values(*SALE_FIELDS)
     ):

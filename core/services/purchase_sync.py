@@ -28,6 +28,7 @@ from django.utils.translation import gettext as _
 
 from core.models import CostRevision, PurchaseItem, SaleLot, StockConsumption
 from core.services.sale_service import lot_cost_per_kg, money
+from core.utils import qty_str
 
 
 def used_per_line(purchase):
@@ -88,9 +89,9 @@ def check_sold_lines(purchase, formset):
 
         if data.get("DELETE"):
             item_form.add_error(None, _(
-                "This line cannot be removed: %(qty)s packs of it are already sold (%(sales)s). "
-                "Edit or delete those sales first."
-            ) % {"qty": sold.normalize(), "sales": sales})
+                "This line cannot be removed: %(qty)s packs of it are already sold or used in production (%(sales)s). "
+                "Edit or delete those first."
+            ) % {"qty": qty_str(sold), "sales": sales})
             ok = False
             continue
 
@@ -112,9 +113,9 @@ def check_sold_lines(purchase, formset):
         received = Decimal(item.bag_count or 0)
         if received < sold:
             item_form.add_error(None, _(
-                "%(sold)s packs of this line are already sold (%(sales)s); "
+                "%(sold)s packs of this line are already sold or used in production (%(sales)s); "
                 "the quantity received cannot be less than that."
-            ) % {"sold": sold.normalize(), "sales": sales})
+            ) % {"sold": qty_str(sold), "sales": sales})
             ok = False
 
     return ok

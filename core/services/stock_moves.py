@@ -16,6 +16,13 @@ Packs leave a lot in two ways:
 sale_service.stock_lots / product_stock / allocate, the stock report, the
 dashboard and the product list all use these helpers, so production
 consumption can never be forgotten by one screen and counted by another.
+
+Cancelled documents (core/services/cancellation.py):
+    * a cancelled sale's SaleLot rows are deleted when it is cancelled (a copy
+      is kept in DocumentCancellation), so its packs are back in the lots;
+      its SaleItem lines stay on the invoice and are left out here;
+    * a cancelled purchase's lots are not stock at all: every stock query
+      starts from `lots(company)`, which leaves them out.
 """
 
 from collections import defaultdict
@@ -23,9 +30,15 @@ from decimal import Decimal
 
 from django.db.models import Sum
 
-from core.models import SaleItem, SaleLot, StockConsumption
+from core.models import PurchaseItem, SaleItem, SaleLot, StockConsumption
+from core.tenancy import DOCUMENT_CANCELLED
 
 ZERO = Decimal("0")
+
+
+def lots(company):
+    """Every stock lot of the company - lots of cancelled purchases left out."""
+    return PurchaseItem.objects.for_company(company).exclude(purchase__status=DOCUMENT_CANCELLED)
 
 
 def consumed_per_lot(company, date_to=None):
@@ -51,7 +64,7 @@ def consumed_per_product(company, date_to=None):
 
 
 def sold_per_lot(company, exclude_sale=None, date_to=None):
-    lots = SaleLot.objects.for_company(company)
+    lots = SaleLot.objects.for_company(company).exclude(sale__status=DOCUMENT_CANCELLED)
     if exclude_sale is not None and exclude_sale.pk:
         lots = lots.exclude(sale=exclude_sale)
     if date_to is not None:
@@ -64,7 +77,7 @@ def sold_per_lot(company, exclude_sale=None, date_to=None):
 
 def sold_per_product(company, exclude_sale=None):
     """Packs sold per (product, pack size), counting old sales that have no lots."""
-    items = SaleItem.objects.for_company(company)
+    items = SaleItem.objects.for_company(company).exclude(sale__status=DOCUMENT_CANCELLED)
     if exclude_sale is not None and exclude_sale.pk:
         items = items.exclude(sale=exclude_sale)
     return {

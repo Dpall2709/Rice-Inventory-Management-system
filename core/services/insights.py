@@ -36,7 +36,7 @@ MIN_TRUCKS_TO_COMPARE = 2     # need at least this many trucks before judging a 
 
 
 def _rows(company, start, end):
-    sales = Sale.objects.for_company(company).filter(sale_date__range=(start, end))
+    sales = Sale.objects.for_company(company).active().filter(sale_date__range=(start, end))   # not cancelled
     return register_rows(company, sales)
 
 
@@ -387,6 +387,7 @@ def profit_tips(company, start, end, today):
         PurchaseItem.objects.for_company(company)
         .filter(purchase__purchase_date__gte=since)
         .exclude(purchase__source="production")
+        .exclude(purchase__status="cancelled")
         .values("product__name", "bag_weight", "purchase__mill__mill_name")
         .annotate(rate=Avg("purchase_price"))
     )

@@ -1,4 +1,4 @@
-{% load static i18n %}
+{% load static i18n corrections %}
 {% get_current_language as LANGUAGE_CODE %}
 <!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE }}">
@@ -126,6 +126,13 @@
          href="{% url 'stock_report' %}">
         <span class="menu-icon">📦</span><span>{% translate "Stock" %}</span>
       </a>
+
+      {% if request|can_correct %}
+      <a class="menu-item {% if request.resolver_match.url_name == 'payment_corrections_log' %}active{% endif %}"
+         href="{% url 'payment_corrections_log' %}">
+        <span class="menu-icon">🕘</span><span>{% translate "Payment corrections" %}</span>
+      </a>
+      {% endif %}
 
       <div class="menu-label">{% translate "Account" %}</div>
 

@@ -5,7 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Mill, Product, Purchase
-from core.services.invoice_number import next_supplier_bill_no, number_year
+from core.services.invoice_number import next_supplier_bill_no, year_label
 from core.tests import make_company
 
 
@@ -36,7 +36,7 @@ class SupplierBillTests(TestCase):
     def test_bill_without_a_number_gets_the_yearly_pur_number(self):
         for mill in (self.mill_a, self.mill_a, self.mill_b, self.mill_a, self.mill_b):
             self.client.post(reverse("add_purchase"), self.bill(mill))
-        year = number_year(self.company, timezone.localdate())
+        year = year_label(self.company, timezone.localdate())
         numbers_a = list(Purchase.objects.filter(mill=self.mill_a).order_by("id").values_list("invoice_no", flat=True))
         numbers_b = list(Purchase.objects.filter(mill=self.mill_b).order_by("id").values_list("invoice_no", flat=True))
         # One series across all suppliers, so a number never repeats in the year.
@@ -79,7 +79,7 @@ class SupplierBillTests(TestCase):
         page = self.client.get(reverse("mill_report_detail", args=[self.mill_a.id]))
         self.assertContains(page, f"{reverse('add_purchase')}?mill={self.mill_a.id}")
         self.assertContains(page, "Bill history")
-        self.assertContains(page, f"PUR-{number_year(self.company, timezone.localdate())}-0001")
+        self.assertContains(page, f"PUR-{year_label(self.company, timezone.localdate())}-0001")
 
     def test_back_link_goes_one_level_up_and_not_on_dashboard(self):
         page = self.client.get(reverse("mill_report_detail", args=[self.mill_a.id]))

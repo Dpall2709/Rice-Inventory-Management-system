@@ -120,7 +120,7 @@ def period_choices():
 def _sales_with_cost(company):
     """Sales annotated with the landed cost and number of their lots."""
     return (
-        Sale.objects.for_company(company)
+        Sale.objects.for_company(company).active()   # cancelled sales count nowhere
         .annotate(lot_cost=Sum("lots__cost_amount"), lot_count=Count("lots"))
     )
 
@@ -145,13 +145,13 @@ def _profit_of(sale):
 
 
 def period_kpis(company, start, end):
-    sales = Sale.objects.for_company(company).filter(sale_date__range=(start, end))
+    sales = Sale.objects.for_company(company).active().filter(sale_date__range=(start, end))   # not cancelled
     totals = sales.aggregate(
         total=Sum("total_amount"), taxable=Sum("taxable_amount"), gst=Sum("gst_amount"),
         bags=Sum("total_bags"), advance=Sum("advance_received"), count=Count("id"),
     )
 
-    purchases = Purchase.objects.for_company(company).filter(purchase_date__range=(start, end))
+    purchases = Purchase.objects.for_company(company).active().filter(purchase_date__range=(start, end))   # not cancelled
     bought = purchases.aggregate(
         total=Sum("total_amount"), cgst=Sum("cgst_amount"), sgst=Sum("sgst_amount"),
         igst=Sum("igst_amount"), count=Count("id"),
@@ -246,7 +246,7 @@ def receivables(company, today=None):
 
     # Old sales typed by hand have no customer link.
     loose_due = ZERO
-    for sale in Sale.objects.for_company(company).filter(customer__isnull=True):
+    for sale in Sale.objects.for_company(company).active().filter(customer__isnull=True):   # not cancelled
         row = sale_payment_status(company, sale)
         if row["due"] > 0:
             loose_due += row["due"]
@@ -365,7 +365,7 @@ def stock_overview(company, today=None):
     window_start = today - timedelta(days=SALES_WINDOW_DAYS - 1)
     recent = defaultdict(int)
     for row in (
-        SaleItem.objects.for_company(company)
+        SaleItem.objects.for_company(company).exclude(sale__status="cancelled")
         .filter(sale__sale_date__range=(window_start, today))
         .values("product", "bag_weight").annotate(bags=Sum("bag_count"))
     ):
@@ -459,7 +459,7 @@ def stock_overview(company, today=None):
 
 def top_customers(company, start, end, due_by_customer):
     rows = (
-        Sale.objects.for_company(company).filter(sale_date__range=(start, end))
+        Sale.objects.for_company(company).active().filter(sale_date__range=(start, end))   # not cancelled
         .values("customer", "customer_name")
         .annotate(total=Sum("total_amount"), bags=Sum("total_bags"), count=Count("id"))
         .order_by("-total")
@@ -491,7 +491,7 @@ def top_products(company, start, end):
     """Bags, selling value and profit per rice in the period (profit only where lots are known)."""
     stats = {}
     items = (
-        SaleItem.objects.for_company(company)
+        SaleItem.objects.for_company(company).exclude(sale__status="cancelled")
         .filter(sale__sale_date__range=(start, end))
         .select_related("product")
         .annotate(lot_cost=Sum("lots__cost_amount"), lot_count=Count("lots"))
@@ -554,7 +554,7 @@ def trends(company, today=None):
             day["bags"] += int(sale.total_bags or 0)
 
     for row in (
-        Purchase.objects.for_company(company)
+        Purchase.objects.for_company(company).active()   # not cancelled
         .filter(purchase_date__range=(first_month, _month_end(today)))
         .values("purchase_date", "total_amount")
     ):
@@ -746,7 +746,10 @@ def build_dashboard(company, period=None, today=None):
         "top_products": top_products(company, current["start"], current["end"]),
     })
 
+    from core.services.dashboard_today import today_board
     from core.services.insights import profit_tips, pulse, reminders
+
+    data["today_board"] = today_board(company, today, data["balances"])
 
     data.update({
         "pulse": pulse(company, current["start"], current["end"], today),

@@ -140,7 +140,7 @@ def broker_report_detail(request, broker_id):
     from core.models import Sale
     from core.services.trade_register import register_rows
 
-    rows = {r["sale"].id: r for r in register_rows(company, Sale.objects.for_company(company).filter(broker=broker))}
+    rows = {r["sale"].id: r for r in register_rows(company, Sale.objects.for_company(company).active().filter(broker=broker))}
     profit_total = profit_earned = Decimal("0")
     profit_known = 0
     for sale in statement["sales"]:

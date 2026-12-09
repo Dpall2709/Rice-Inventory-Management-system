@@ -214,14 +214,22 @@ class PurchaseSerializer(ManualGSTFields, serializers.ModelSerializer):
             "freight_charge", "labour_charge", "round_off", "round_off_enabled", "total_amount",
             "paid_amount", "due_amount", "manual_taxable", "manual_cgst", "manual_sgst", "manual_igst",
             "gst_adjust_reason", "scheme_note", "scheme_discount", "bonus_value",
-            "hamali_basis", "hamali_rate", "hamali_times", "notes", "items",
+            "hamali_basis", "hamali_rate", "hamali_times", "hamali_manual", "notes", "items",
             "amount_paid_now", "payment_mode", "created_at",
+            "status", "cancelled_at", "cancel_reason",
         ]
         read_only_fields = [
             "purchase_ref", "goods_amount", "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount",
             "round_off", "total_amount", "created_at",
+            "status", "cancelled_at", "cancel_reason",
         ]
         extra_kwargs = {"invoice_no": {"required": False, "allow_blank": True}}
+
+    def to_representation(self, purchase):
+        data = super().to_representation(purchase)
+        if purchase.is_cancelled:
+            data["due_amount"] = "0.00"   # a cancelled bill is owed to nobody
+        return data
 
     def validate_supplier(self, value):
         return _own(self, Mill, value, "supplier")
@@ -341,30 +349,37 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
     total_quantity = serializers.DecimalField(source="total_bags", max_digits=14, decimal_places=3, read_only=True)
     total_units = serializers.DecimalField(source="total_quantity_kg", max_digits=14, decimal_places=3, read_only=True)
     payment_status = serializers.SerializerMethodField()
+    transport_account = serializers.SerializerMethodField()
 
     class Meta:
         model = Sale
         fields = [
             "id", "invoice_no", "customer", "customer_name", "customer_gst", "billing_address",
-            "shipping_address", "place_of_supply", "sale_date", "due_date", "tax_type",
+            "shipping_address", "place_of_supply", "sale_date", "due_date", "order_id", "tax_type",
             "freight_mode", "freight_mode_label", "freight_amount", "freight_customer_share", "freight_advance_recover",
             "transport_rate_per_ton", "transport_paid_by_dealer", "transport_paid_by_customer",
             "transport_charge", "freight_on_invoice", "transport_invoice_no",
             "vehicle_number", "driver_name", "driver_mobile", "transporter_name", "loading_charge",
-            "hamali_basis", "hamali_rate", "hamali_times", "hamali_billed", "hamali_on_invoice",
+            "hamali_basis", "hamali_rate", "hamali_times", "hamali_billed", "hamali_on_invoice", "hamali_manual",
+            "freight_rate_basis", "freight_basis_qty", "freight_on_received", "received_bags",
+            "transport_deduction", "transport_deduction_note", "transport_account",
+            "show_cd_on_invoice", "show_brokerage_on_invoice",
             "total_quantity", "total_units", "taxable_amount", "cgst_amount", "sgst_amount",
             "igst_amount", "gst_amount", "round_off", "round_off_enabled", "total_amount",
             "cash_discount_type", "cash_discount_percent", "cash_discount_amount",
             "broker", "broker_commission_type", "broker_commission_rate", "broker_commission", "net_receivable", "advance_received", "advance_mode",
             "balance_amount", "payment_status", "manual_cgst", "manual_sgst", "manual_igst",
             "gst_adjust_reason", "notes", "items", "created_at",
+            "status", "cancelled_at", "cancel_reason",
         ]
         read_only_fields = [
+            "status", "cancelled_at", "cancel_reason",
             "invoice_no", "customer_name", "customer_gst", "billing_address", "shipping_address",
             "place_of_supply", "transport_charge", "freight_on_invoice", "transport_invoice_no",
             "hamali_on_invoice", "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount", "gst_amount", "round_off",
             "total_amount", "cash_discount_amount", "net_receivable", "balance_amount", "created_at",
-            "broker_commission",
+            "broker_commission", "freight_basis_qty", "freight_on_received", "received_bags",
+            "transport_deduction", "transport_deduction_note",
         ]
         extra_kwargs = {"cash_discount_percent": {"label": "CD rate (meaning depends on cash_discount_type)"}}
 
@@ -374,6 +389,14 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
         status = sale_payment_status(_company(self), sale)
         return {key: str(value) if isinstance(value, Decimal) else value for key, value in status.items()
                 if isinstance(value, (str, int, float, Decimal, bool)) or value is None}
+
+    def get_transport_account(self, sale):
+        """Transporter's account: total, deduction, paid, pending, balance (see transport_account)."""
+        from core.services.sale_service import transport_account
+
+        account = transport_account(sale)
+        return {key: str(value) if isinstance(value, Decimal) else value for key, value in account.items()
+                if key != "payments"}
 
     def validate_customer(self, value):
         return _own(self, Customer, value, "customer")
@@ -401,6 +424,23 @@ class SaleSerializer(ManualGSTFields, serializers.ModelSerializer):
             raise serializers.ValidationError({"advance_mode": "Choose how the money was received."})
         if attrs.get("freight_borne_by", Sale.FREIGHT_US) != Sale.FREIGHT_SHARED:
             attrs["freight_customer_share"] = Decimal("0")
+        # A broker's usual commission and CD fill whatever was not sent, and
+        # so do the "print CD / brokerage" choices (broker, else business).
+        broker = attrs.get("broker")
+        sent = getattr(self, "initial_data", {}) or {}
+        if broker is not None:
+            if sent.get("broker_commission_rate") in (None, ""):
+                attrs["broker_commission_rate"] = broker.commission_rate
+                if sent.get("broker_commission_type") in (None, ""):
+                    attrs["broker_commission_type"] = broker.commission_type
+            if sent.get("cash_discount_percent") in (None, ""):
+                attrs["cash_discount_type"] = broker.default_cash_discount_type or Sale.CD_PERCENT
+                attrs["cash_discount_percent"] = broker.default_cash_discount_percent or Decimal("0")
+        from core.services.sale_service import invoice_print_defaults
+
+        printing = invoice_print_defaults(_company(self), broker)
+        attrs.setdefault("show_cd_on_invoice", printing["cd"])
+        attrs.setdefault("show_brokerage_on_invoice", printing["brokerage"])
         return self.check_manual_gst(attrs)
 
     def create(self, data):
@@ -467,6 +507,8 @@ class PaymentSerializer(serializers.ModelSerializer):
             value = attrs.get(field)
             if value is not None and value.company_id != company.id:
                 raise serializers.ValidationError({field: f"Unknown {label}."})
+            if field in ("sale", "purchase") and value is not None and value.is_cancelled:
+                raise serializers.ValidationError({field: f"This {label} is cancelled."})
         if attrs.get("amount") is None or attrs["amount"] <= 0:
             raise serializers.ValidationError({"amount": "Enter an amount above zero."})
 

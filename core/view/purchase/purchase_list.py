@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.models import Mill, Payment, Purchase, PurchaseExpense, PurchaseItem
+from core.models import DocumentCancellation, Mill, Payment, Purchase, PurchaseExpense, PurchaseItem
 from core.services.costing import line_costing, purchase_costing
 from core.services.ledger import paid_map_for_purchases, purchase_payment_status
 from core.services.periods import date_range, period_chips
@@ -31,6 +31,7 @@ def purchase_list(request):
     q = request.GET.get("q", "").strip()
     mill_id = request.GET.get("mill", "")
     status = request.GET.get("status", "")
+    doc_status = request.GET.get("doc_status", "")   # "" = all, "active", "cancelled"
     date_from, date_to = date_range(request.GET)
 
     purchases = (
@@ -53,6 +54,10 @@ def purchase_list(request):
         purchases = purchases.filter(purchase_date__gte=date_from)
     if date_to:
         purchases = purchases.filter(purchase_date__lte=date_to)
+    if doc_status == "active":
+        purchases = purchases.active()
+    elif doc_status == "cancelled":
+        purchases = purchases.cancelled()
 
     # Paid / due per bill the way the supplier ledger works it out: money paid
     # to the mill without naming a bill also settles its oldest bills. The
@@ -63,7 +68,8 @@ def purchase_list(request):
     for purchase in purchases:
         row = settled.get(purchase.id) or {}
         purchase.paid = row.get("paid", Decimal("0"))
-        purchase.due = row.get("due", purchase.total_amount)
+        # A cancelled bill is owed to nobody (shown with its badge, counted nowhere).
+        purchase.due = Decimal("0") if purchase.is_cancelled else row.get("due", purchase.total_amount)
         purchase.applied_from_account = row.get("applied_from_account", Decimal("0"))
         purchase.paid_percent = (
             min(int(purchase.paid * 100 / purchase.total_amount), 100) if purchase.total_amount else 100
@@ -76,18 +82,21 @@ def purchase_list(request):
     elif status == "partial":
         purchases = [p for p in purchases if p.due > 0 and p.paid > 0]
     elif status == "paid":
-        purchases = [p for p in purchases if p.due <= 0]
+        purchases = [p for p in purchases if p.due <= 0 and not p.is_cancelled]
 
+    # Totals count active bills only; cancelled ones are listed, never added up.
+    active = [p for p in purchases if not p.is_cancelled]
     totals = {
-        "total_value": sum((p.total_amount for p in purchases), Decimal("0")),
-        "total_paid": sum((p.paid for p in purchases), Decimal("0")),
-        "total_due": sum((p.due for p in purchases if p.due > 0), Decimal("0")),
-        "total_tax": sum((p.cgst_amount + p.sgst_amount + p.igst_amount for p in purchases), Decimal("0")),
-        "total_bags": sum((Decimal(p.bags or 0) for p in purchases)),
-        "total_kg": sum((p.weight_kg for p in purchases), Decimal("0")),
-        "bills_paid": sum(1 for p in purchases if p.due <= 0),
-        "bills_partial": sum(1 for p in purchases if p.due > 0 and p.paid > 0),
-        "bills_due": sum(1 for p in purchases if p.due > 0 and p.paid <= 0),
+        "total_value": sum((p.total_amount for p in active), Decimal("0")),
+        "total_paid": sum((p.paid for p in active), Decimal("0")),
+        "total_due": sum((p.due for p in active if p.due > 0), Decimal("0")),
+        "total_tax": sum((p.cgst_amount + p.sgst_amount + p.igst_amount for p in active), Decimal("0")),
+        "total_bags": sum((Decimal(p.bags or 0) for p in active)),
+        "total_kg": sum((p.weight_kg for p in active), Decimal("0")),
+        "bills_paid": sum(1 for p in active if p.due <= 0),
+        "bills_partial": sum(1 for p in active if p.due > 0 and p.paid > 0),
+        "bills_due": sum(1 for p in active if p.due > 0 and p.paid <= 0),
+        "cancelled_count": len(purchases) - len(active),
     }
 
     page = Paginator(purchases, 25).get_page(request.GET.get("page"))
@@ -102,10 +111,11 @@ def purchase_list(request):
         "q": q,
         "mill_id": mill_id,
         "status": status,
+        "doc_status": doc_status,
         "date_from": date_from,
         "date_to": date_to,
         "periods": period_chips(timezone.localdate(), date_from, date_to),
-        "filtered": bool(q or mill_id or status or date_from or date_to),
+        "filtered": bool(q or mill_id or status or doc_status or date_from or date_to),
         "querystring": params.urlencode(),
         "count": page.paginator.count,
         **totals,
@@ -129,6 +139,7 @@ def purchase_detail(request, purchase_id):
     payments = (
         Payment.objects
         .filter(company=company, related_type="purchase", purchase=purchase)
+        .prefetch_related("audits__user")
         .order_by("-payment_date", "-id")
     )
 
@@ -167,6 +178,8 @@ def purchase_detail(request, purchase_id):
         "line_costs": line_costing(purchase, margin),
         "expense_categories": PurchaseExpense.CATEGORIES,
         "cost_revisions": purchase.cost_revisions.select_related("sale", "user")[:50],
+        "corrections": purchase.payment_audits.select_related("user")[:50],
+        "cancellation": DocumentCancellation.objects.filter(purchase=purchase).select_related("user").first(),
     })
 
 
@@ -174,6 +187,9 @@ def purchase_detail(request, purchase_id):
 def add_purchase_expense(request, purchase_id):
     """Record something you paid for this bill after it was entered."""
     purchase = tenant_object_or_404(Purchase, request, purchase_id)
+    if purchase.is_cancelled:
+        messages.error(request, _("Bill %(no)s is cancelled; it cannot be changed.") % {"no": purchase.invoice_no})
+        return redirect("purchase_detail", purchase_id=purchase.id)
 
     if request.method == "POST":
         try:
@@ -188,6 +204,9 @@ def add_purchase_expense(request, purchase_id):
 
             from core.services.purchase_sync import resync_sale_costs
 
+            expense_date = request.POST.get("expense_date") or purchase.purchase_date
+            # "Not paid yet" ticked: still part of the cost, listed as pending.
+            pending = bool(request.POST.get("pending"))
             with transaction.atomic():
                 PurchaseExpense.objects.create(
                     purchase=purchase,
@@ -195,8 +214,10 @@ def add_purchase_expense(request, purchase_id):
                     amount=amount,
                     paid_to=request.POST.get("paid_to", "")[:150],
                     payment_mode=request.POST.get("payment_mode", "")[:50],
-                    expense_date=request.POST.get("expense_date") or purchase.purchase_date,
+                    expense_date=expense_date,
                     notes=request.POST.get("notes", "")[:200],
+                    is_paid=not pending,
+                    paid_date=None if pending else expense_date,
                 )
                 # The expense raises the cost of what was already sold too.
                 resync_sale_costs(purchase, request.user, _("Expense added to purchase %(ref)s") % {
@@ -211,6 +232,9 @@ def add_purchase_expense(request, purchase_id):
 def delete_purchase_expense(request, purchase_id, expense_id):
     """Remove an expense line from a bill."""
     purchase = tenant_object_or_404(Purchase, request, purchase_id)
+    if purchase.is_cancelled:
+        messages.error(request, _("Bill %(no)s is cancelled; it cannot be changed.") % {"no": purchase.invoice_no})
+        return redirect("purchase_detail", purchase_id=purchase.id)
 
     if request.method == "POST":
         from django.db import transaction

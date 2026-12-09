@@ -19,7 +19,7 @@ from core.models import (
 from core.services.catalog import seed_company_catalog
 from core.services.hamali import hamali_amount
 from core.services.invoice_number import (
-    NumberingError, next_number, next_purchase_ref, next_sale_invoice_no, number_year, set_next_number,
+    NumberingError, next_number, next_purchase_ref, next_sale_invoice_no, year_label, set_next_number,
 )
 from core.services.sale_service import sale_profit
 from core import test_trading_rules as _trading
@@ -354,7 +354,7 @@ class StartingNumberTests(_Base):
         _Base.setUp(self)
         self.company.invoice_prefix = "MBB"
         self.company.save()
-        self.year = number_year(self.company, timezone.localdate())
+        self.year = year_label(self.company, timezone.localdate())
 
     def test_sale_series_continues_from_51(self):
         response = self.client.post(reverse("numbering_settings"), {"series": "sale", "next_number": "51"})
@@ -382,8 +382,9 @@ class StartingNumberTests(_Base):
         response = self.client.post(reverse("numbering_settings"), {"series": "sale", "next_number": "20"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "already used")
-        # Jumping ahead is fine; numbers already given stay as they are.
-        set_next_number(self.company, "MBB", 200)
+        # Jumping ahead is fine (with a reason - it skips 52-199); numbers
+        # already given stay as they are.
+        set_next_number(self.company, "MBB", 200, reason="Old register continues")
         self.assertEqual(next_sale_invoice_no(self.company), f"MBB-{self.year}-0200")
         self.assertTrue(Sale.objects.filter(invoice_no=f"MBB-{self.year}-0051").exists())
 

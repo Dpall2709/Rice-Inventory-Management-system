@@ -12,6 +12,7 @@
   </div>
   <div class="page-actions">
     {% if BILL_SCAN_ENABLED %}<a class="btn btn-outline" href="{% url 'scan_purchase_bill' %}">📷 {% translate "Scan bill" %}</a>{% endif %}
+    <a class="btn btn-outline" href="{% url 'hamali_charges' %}">🧺 {% translate "Unloading / hamali charges" %}</a>
     <a class="btn btn-primary" href="{% url 'add_purchase' %}">➕ {% translate "Enter a bill" %}</a>
   </div>
 </div>
@@ -38,6 +39,12 @@
           <option value="due" {% if status == 'due' %}selected{% endif %}>{% translate "Only unpaid" %}</option>
           <option value="partial" {% if status == 'partial' %}selected{% endif %}>{% translate "Only partially paid" %}</option>
           <option value="paid" {% if status == 'paid' %}selected{% endif %}>{% translate "Only settled" %}</option>
+        </select></label>
+      <label class="filter-field"><span>{% translate "Status" %}</span>
+        <select class="select" name="doc_status">
+          <option value="">{% translate "All" %}</option>
+          <option value="active" {% if doc_status == 'active' %}selected{% endif %}>{% translate "Active" %}</option>
+          <option value="cancelled" {% if doc_status == 'cancelled' %}selected{% endif %}>{% translate "Cancelled" %}</option>
         </select></label>
     </div>
     <div class="filter-foot">
@@ -94,14 +101,15 @@
 </div>
 
 {% for purchase in purchases %}
-<article class="doc-card {% if purchase.due <= 0 %}tone-success{% elif purchase.paid > 0 %}tone-warning{% else %}tone-danger{% endif %}">
+<article class="doc-card {% if purchase.is_cancelled %}tone-danger is-cancelled{% elif purchase.due <= 0 %}tone-success{% elif purchase.paid > 0 %}tone-warning{% else %}tone-danger{% endif %}">
   <header class="doc-head">
     <div class="doc-id">
       <a class="doc-no" href="{% url 'purchase_detail' purchase.id %}">{% translate "Bill" %} {{ purchase.invoice_no }}</a>
       <span class="muted small">{{ purchase.purchase_date|date:"d M Y" }}{% if purchase.purchase_ref %} · {% translate "our ref" %} {{ purchase.purchase_ref }}{% endif %}</span>
     </div>
     <div class="doc-badges">
-      {% if purchase.due <= 0 %}<span class="badge badge-green">✓ {% translate "Paid" %}</span>
+      {% if purchase.is_cancelled %}<span class="badge badge-red" title="{{ purchase.cancel_reason }}">✕ {% translate "Cancelled" %}</span>
+      {% elif purchase.due <= 0 %}<span class="badge badge-green">✓ {% translate "Paid" %}</span>
       {% elif purchase.paid > 0 %}<span class="badge badge-orange">{% translate "Partially paid" %}</span>
       {% else %}<span class="badge badge-red">{% translate "Unpaid" %}</span>{% endif %}
       {% if purchase.tax_type == 'none' %}<span class="badge badge-muted">{% translate "No GST" %}</span>
@@ -109,7 +117,10 @@
       {% else %}<span class="badge badge-blue">CGST + SGST</span>{% endif %}
     </div>
     <div class="doc-amount">
-      {% if purchase.due > 0 %}
+      {% if purchase.is_cancelled %}
+        <span class="muted small">{% translate "Cancelled - not counted" %}</span>
+        <s class="muted inr" data-value="{{ purchase.total_amount }}">₹ {{ purchase.total_amount }}</s>
+      {% elif purchase.due > 0 %}
         <span class="muted small">{% translate "You owe" %}</span>
         <strong class="text-danger inr" data-value="{{ purchase.due }}">₹ {{ purchase.due }}</strong>
       {% else %}
@@ -147,8 +158,11 @@
 
   <footer class="doc-foot">
     <a class="btn btn-outline btn-sm" href="{% url 'purchase_detail' purchase.id %}">👁 {% translate "View" %}</a>
+    {% if purchase.is_cancelled %}<span class="muted small">{% translate "Reason" %}: {{ purchase.cancel_reason }}</span>
+    {% else %}
     {% if purchase.due > 0 %}<a class="btn btn-primary btn-sm" href="{% url 'add_purchase_payment' purchase.id %}">💳 {% translate "Pay this bill" %}</a>{% endif %}
     <a class="btn btn-ghost btn-sm" href="{% url 'edit_purchase' purchase.id %}">✏️ {% translate "Edit" %}</a>
+    {% endif %}
   </footer>
 </article>
 {% empty %}

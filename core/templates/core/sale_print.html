@@ -13,13 +13,18 @@
   .bar button { background: #16a34a; border-color: #16a34a; font-weight: 600; }
   iframe { display: block; width: 100%; height: calc(100% - 58px); border: 0; background: #fff; }
   .note { color: #d1d5db; font-size: 12px; width: 100%; }
+  .bar label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: #e5e7eb; cursor: pointer; }
 </style>
 </head>
 <body>
   <div class="bar">
     <strong>🧾 {{ sale.invoice_no }}</strong>
     <a href="{% url 'sale_detail' sale.id %}">← {% translate "Back" %}</a>
-    <a href="{{ pdf_url }}?download=1">⬇️ {% translate "Download PDF" %}</a>
+    {% with company=sale.company %}
+    {% if company.signature_image %}<label><input type="checkbox" class="print-opt" data-opt="signature" {% if company.show_signature_on_invoice %}checked{% endif %}> {% translate "Signature" %}</label>{% endif %}
+    {% if company.stamp_image %}<label><input type="checkbox" class="print-opt" data-opt="stamp" {% if company.show_stamp_on_invoice %}checked{% endif %}> {% translate "Stamp" %}</label>{% endif %}
+    {% endwith %}
+    <a href="{{ pdf_url }}?download=1" id="downloadLink">⬇️ {% translate "Download PDF" %}</a>
     {% if statement_url %}<a href="{{ statement_url }}" target="_blank" rel="noopener">🧾 {% translate "Settlement statement" %}</a>{% endif %}
     <button type="button" id="printBtn">🖨 {% translate "Print" %}</button>
   </div>
@@ -37,10 +42,28 @@
           frame.contentWindow.print();
           printed = true;
         } catch (e) {
-          window.location.href = "{{ pdf_url|escapejs }}";
+          window.location.href = frame.src;
         }
       }
       document.getElementById("printBtn").addEventListener("click", printPdf);
+
+      // Signature / stamp on or off for this print only.
+      var base = "{{ pdf_url|escapejs }}";
+      function query() {
+        var parts = [];
+        document.querySelectorAll(".print-opt").forEach(function (box) {
+          parts.push(box.dataset.opt + "=" + (box.checked ? "1" : "0"));
+        });
+        return parts.join("&");
+      }
+      document.querySelectorAll(".print-opt").forEach(function (box) {
+        box.addEventListener("change", function () {
+          printed = true;                       // no automatic print dialog after a change
+          var q = query();
+          frame.src = base + (q ? "?" + q : "");
+          document.getElementById("downloadLink").href = base + "?download=1" + (q ? "&" + q : "");
+        });
+      });
       frame.addEventListener("load", function () {
         if (!printed) setTimeout(printPdf, 400);
       });

@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load i18n form_tags %}
+{% load i18n form_tags corrections %}
 {% block back_url %}{% url 'purchase_list' %}{% endblock %}
 {% block page_title %}{% blocktranslate with ref=purchase.purchase_ref|default:purchase.invoice_no %}Purchase {{ ref }}{% endblocktranslate %}{% endblock %}
 
@@ -12,7 +12,7 @@
       <a href="{% url 'purchase_list' %}">{% translate "Purchases" %}</a> ›
       <span>{{ purchase.purchase_ref|default:purchase.invoice_no }}</span>
     </div>
-    <h1>{% blocktranslate with invoice_no=purchase.invoice_no %}Bill {{ invoice_no }}{% endblocktranslate %}</h1>
+    <h1>{% blocktranslate with invoice_no=purchase.invoice_no %}Bill {{ invoice_no }}{% endblocktranslate %}{% if purchase.is_cancelled %} <span class="badge badge-red">✕ {% translate "Cancelled" %}</span>{% endif %}</h1>
     <p class="muted">
       {% translate "From" %} <a href="{% url 'mill_report_detail' purchase.mill.id %}">{{ purchase.mill.mill_name }}</a>
       · {{ purchase.purchase_date|date:"d M Y" }}
@@ -22,13 +22,18 @@
   </div>
   <div class="page-actions">
     {% if purchase.bill_file %}<a class="btn btn-outline" href="{% url 'purchase_bill_file' purchase.id %}" target="_blank" rel="noopener">📎 {% translate "Original bill" %}</a>{% endif %}
+    {% if not purchase.is_cancelled %}
     <a class="btn btn-outline" href="{% url 'edit_purchase' purchase.id %}">✏️ {% translate "Edit" %}</a>
     {% if due > 0 %}
       <a class="btn btn-primary" href="{% url 'add_purchase_payment' purchase.id %}">💳 {% translate "Pay" %} <span class="inr" data-value="{{ due }}">₹ {{ due }}</span></a>
     {% endif %}
+    {% if request|can_correct %}<a class="btn btn-outline" href="{% url 'cancel_purchase' purchase.id %}">✕ {% translate "Cancel bill" %}</a>{% endif %}
+    {% endif %}
     <a class="btn btn-ghost" href="{% url 'delete_purchase' purchase.id %}">🗑</a>
   </div>
 </div>
+
+{% include "core/partials/cancelled_banner.html" with doc=purchase %}
 
 <div class="stats">
   <div class="stat">
@@ -141,6 +146,7 @@
   {% endif %}
 </div>
 
+{% include "core/partials/payment_corrections_card.html" %}
 {% include "core/partials/gst_audit.html" with adjustments=purchase.tax_adjustments.all %}
 {% include "core/partials/cost_revisions.html" with revisions=cost_revisions %}
 
@@ -243,12 +249,13 @@
       <div class="list-title">{% translate "Your expenses on this bill" %}</div>
       <p class="muted">{% translate "Transport, labour, brokerage — money you paid to someone other than the supplier." %}</p>
     </div>
+    <a class="btn btn-outline btn-sm" href="{% url 'hamali_charges' %}">🧺 {% translate "Unloading / hamali charges" %}</a>
   </div>
 
   {% if expenses %}
     <div class="table-wrap">
       <table class="table table-cards">
-        <thead><tr><th>{% translate "Type" %}</th><th>{% translate "Paid to" %}</th><th>{% translate "Date" %}</th><th>{% translate "Note" %}</th><th class="right">{% translate "Amount" %}</th><th></th></tr></thead>
+        <thead><tr><th>{% translate "Type" %}</th><th>{% translate "Paid to" %}</th><th>{% translate "Date" %}</th><th>{% translate "Note" %}</th><th class="right">{% translate "Amount" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead>
         <tbody>
           {% for expense in expenses %}
           <tr>
@@ -257,6 +264,20 @@
             <td data-label="{% translate 'Date' %}">{{ expense.expense_date|date:"d M Y" }}</td>
             <td data-label="{% translate 'Note' %}"><span class="muted">{{ expense.notes|default:"—" }}</span></td>
             <td data-label="{% translate 'Amount' %}" class="right bold inr" data-value="{{ expense.amount }}">₹ {{ expense.amount }}</td>
+            <td data-label="{% translate 'Status' %}">
+              {% if expense.is_paid %}
+                <span class="badge badge-green">{% translate "Paid" %}</span>{% if expense.paid_date %} <span class="row-sub">{{ expense.paid_date|date:"d M Y" }}</span>{% endif %}
+              {% else %}
+                <span class="badge badge-orange">{% translate "Pending" %}</span>
+                {% if request.user.is_superuser or request.user_profile.role == 'owner' or request.user_profile.role == 'manager' %}
+                <form method="POST" action="{% url 'mark_expense_paid' purchase.id expense.id %}" class="inline-paid">
+                  {% csrf_token %}
+                  <input class="input input-sm" type="date" name="paid_date" value="{% now 'Y-m-d' %}" aria-label="{% translate 'Paid on' %}">
+                  <button class="btn btn-outline btn-sm" type="submit">✅ {% translate "Mark paid" %}</button>
+                </form>
+                {% endif %}
+              {% endif %}
+            </td>
             <td>
               <form method="POST" action="{% url 'delete_purchase_expense' purchase.id expense.id %}">
                 {% csrf_token %}
@@ -268,7 +289,7 @@
           </tr>
           {% endfor %}
         </tbody>
-        <tfoot><tr><td colspan="4">{% translate "Total you spent" %}</td><td class="right inr" data-value="{{ costing.own_expenses }}">₹ {{ costing.own_expenses }}</td><td></td></tr></tfoot>
+        <tfoot><tr><td colspan="4">{% translate "Total you spent" %}</td><td class="right inr" data-value="{{ costing.own_expenses }}">₹ {{ costing.own_expenses }}</td><td colspan="2"></td></tr></tfoot>
       </table>
     </div>
   {% else %}
@@ -277,6 +298,7 @@
 
   <div class="divider"></div>
 
+  {% if not purchase.is_cancelled %}
   <form method="POST" action="{% url 'add_purchase_expense' purchase.id %}" class="expense-form">
     {% csrf_token %}
     <select class="select" name="category">
@@ -286,14 +308,16 @@
     <input class="input" type="text" name="paid_to" placeholder="{% translate 'Paid to (transporter, labour…)' %}">
     <input class="input" type="date" name="expense_date" value="{{ purchase.purchase_date|date:'Y-m-d' }}">
     <input class="input" type="text" name="notes" placeholder="{% translate 'Note (optional)' %}">
+    <label class="check-line"><input type="checkbox" name="pending" value="1"> {% translate "Not paid yet" %}</label>
     <button class="btn btn-primary" type="submit">➕ {% translate "Add expense" %}</button>
   </form>
+  {% endif %}
 </div>
 
 <div class="card">
   <div class="list-header">
     <div class="list-title">{% translate "Payments against this bill" %}</div>
-    {% if due > 0 %}
+    {% if due > 0 and not purchase.is_cancelled %}
       <a class="btn btn-primary btn-sm" href="{% url 'add_purchase_payment' purchase.id %}">💳 {% translate "Add payment" %}</a>
     {% endif %}
   </div>
@@ -301,7 +325,7 @@
   {% if payments %}
     <div class="table-wrap">
       <table class="table table-cards">
-        <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Mode" %}</th><th>{% translate "Notes" %}</th><th class="right">{% translate "Amount" %}</th></tr></thead>
+        <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Mode" %}</th><th>{% translate "Notes" %}</th><th class="right">{% translate "Amount" %}</th><th></th></tr></thead>
         <tbody>
           {% for payment in payments %}
           <tr>
@@ -309,6 +333,7 @@
             <td data-label="{% translate 'Mode' %}"><span class="chip">{{ payment.payment_mode }}</span></td>
             <td data-label="{% translate 'Notes' %}"><span class="muted">{{ payment.notes|default:"—" }}</span></td>
             <td data-label="{% translate 'Amount' %}" class="right bold inr" data-value="{{ payment.amount }}">₹ {{ payment.amount }}</td>
+            <td class="right">{% include "core/partials/payment_actions.html" %}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -316,6 +341,7 @@
           <tr>
             <td colspan="3">{% translate "Paid directly against this bill" %}</td>
             <td class="right inr" data-value="{{ entered_against_bill }}">₹ {{ entered_against_bill }}</td>
+            <td></td>
           </tr>
         </tfoot>
       </table>
@@ -412,6 +438,8 @@
   .expense-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .expense-form .input, .expense-form .select { width: auto; min-width: 140px; flex: 1 1 140px; }
   .expense-form button { flex: 0 0 auto; }
+  .inline-paid { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+  .inline-paid .input { width: auto; padding: 4px 6px; }
 
   .applied-box {
     margin-top: 16px; padding: 14px 16px; border-radius: var(--r);

@@ -28,6 +28,22 @@ def _money(value):
     return str(Decimal(value or 0).quantize(Decimal("0.01")))
 
 
+def _require_manager(request):
+    """Corrections and cancellations: owner or manager only (POST is open to staff otherwise)."""
+    if not (request.user.is_superuser or getattr(request.user_profile, "role", None) in WRITE_ROLES):
+        raise PermissionDenied("Only a manager or the owner can do this.")
+
+
+def _status_filter(request, queryset):
+    """?status=active|cancelled (default: both; cancelled ones carry status="cancelled")."""
+    value = request.query_params.get("status")
+    if value == "active":
+        return queryset.active()
+    if value == "cancelled":
+        return queryset.cancelled()
+    return queryset
+
+
 class CompanyScoped:
     """Querysets limited to the request's company; new rows get it too."""
 
@@ -98,6 +114,10 @@ def me(request):
             "industry": company.industry,
             "default_freight_mode": company.default_freight_mode,
             "invoice_prefix": company.invoice_prefix,
+            "purchase_hamali_enabled": company.purchase_hamali_enabled,
+            "sale_hamali_enabled": company.sale_hamali_enabled,
+            "show_cd_on_invoice": company.show_cd_on_invoice,
+            "show_brokerage_on_invoice": company.show_brokerage_on_invoice,
         },
         "subscription": {
             # Free-access mode: never expired, no end date to show.
@@ -283,10 +303,25 @@ class PurchaseViewSet(CompanyScoped, DateRangeMixin, mixins.ListModelMixin, mixi
         if q:
             queryset = queryset.filter(Q(invoice_no__icontains=q) | Q(mill__mill_name__icontains=q)
                                        | Q(purchase_ref__icontains=q))
-        return self.filter_dates(queryset)
+        return self.filter_dates(_status_filter(self.request, queryset))
 
     def perform_create(self, serializer):
         serializer.save()
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        """{reason} - owner / manager. See core/services/cancellation.py for what it does."""
+        from core.services import cancellation
+
+        _require_manager(request)
+        document = self.get_object()
+        try:
+            cancellation.cancel_purchase(request.company, document.pk, request.user, request.data.get("reason"))
+        except cancellation.CancelError as error:
+            return Response({"detail": error.message, "blockers": [str(b) for b in error.blockers]},
+                            status=status.HTTP_400_BAD_REQUEST)
+        document.refresh_from_db()
+        return Response(self.get_serializer(document).data)
 
 
 class SaleViewSet(CompanyScoped, DateRangeMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
@@ -301,7 +336,7 @@ class SaleViewSet(CompanyScoped, DateRangeMixin, mixins.ListModelMixin, mixins.R
         queryset = (
             self.base_queryset()
             .select_related("customer", "broker")
-            .prefetch_related("items__product__unit", "items__product__rate_unit")
+            .prefetch_related("items__product__unit", "items__product__rate_unit", "transport_payments")
             .order_by("-sale_date", "-id")
         )
         customer = self.request.query_params.get("customer")
@@ -311,10 +346,25 @@ class SaleViewSet(CompanyScoped, DateRangeMixin, mixins.ListModelMixin, mixins.R
         if q:
             queryset = queryset.filter(Q(invoice_no__icontains=q) | Q(customer_name__icontains=q)
                                        | Q(vehicle_number__icontains=q))
-        return self.filter_dates(queryset)
+        return self.filter_dates(_status_filter(self.request, queryset))
 
     def perform_create(self, serializer):
         serializer.save()
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        """{reason} - owner / manager. See core/services/cancellation.py for what it does."""
+        from core.services import cancellation
+
+        _require_manager(request)
+        document = self.get_object()
+        try:
+            cancellation.cancel_sale(request.company, document.pk, request.user, request.data.get("reason"))
+        except cancellation.CancelError as error:
+            return Response({"detail": error.message, "blockers": [str(b) for b in error.blockers]},
+                            status=status.HTTP_400_BAD_REQUEST)
+        document.refresh_from_db()
+        return Response(self.get_serializer(document).data)
 
     @action(detail=True, methods=["get"], url_path="invoice-pdf")
     def invoice_pdf(self, request, pk=None):
@@ -363,7 +413,8 @@ class SaleViewSet(CompanyScoped, DateRangeMixin, mixins.ListModelMixin, mixins.R
 
 
 class PaymentViewSet(CompanyScoped, mixins.ListModelMixin, mixins.RetrieveModelMixin,
-                     mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+                     mixins.CreateModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin,
+                     viewsets.GenericViewSet):
     model = Payment
     serializer_class = s.PaymentSerializer
 
@@ -385,10 +436,98 @@ class PaymentViewSet(CompanyScoped, mixins.ListModelMixin, mixins.RetrieveModelM
     def perform_create(self, serializer):
         serializer.save()
 
-    def perform_destroy(self, instance):
-        if not (self.request.user.is_superuser or self.request.user_profile.role in WRITE_ROLES):
-            raise PermissionDenied("Only a manager or the owner can delete a payment.")
-        instance.delete()
+    def destroy(self, request, *args, **kwargs):
+        """DELETE with {reason} (body or ?reason=) - owner / manager; written to the corrections log."""
+        from core.services import payment_corrections as pc
+
+        _require_manager(request)
+        payment = self.get_object()
+        reason = request.data.get("reason") or request.query_params.get("reason")
+        try:
+            pc.delete_payment(request.company, payment.pk, request.user, reason)
+        except pc.CorrectionError as error:
+            return Response(error.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def update(self, request, *args, **kwargs):
+        """
+        PUT / PATCH {amount, payment_mode, payment_date, notes, sale|purchase (id or null), reason}
+        - owner / manager. The party never changes; omitted fields keep their value.
+        """
+        from core.services import payment_corrections as pc
+
+        _require_manager(request)
+        payment = self.get_object()
+        data = request.data
+        invoice = pc.UNSET
+        field = "purchase" if payment.related_type == "purchase" else "sale"
+        if field in data and payment.related_type != "broker":
+            invoice = data.get(field)
+        try:
+            pc.edit_payment(
+                request.company, payment.pk, request.user,
+                amount=pc.parse_amount(data.get("amount", payment.amount)),
+                payment_mode=str(data.get("payment_mode", payment.payment_mode) or ""),
+                payment_date=pc.parse_date(data.get("payment_date", payment.payment_date)),
+                notes=str(data.get("notes", payment.notes) or ""),
+                reason=data.get("reason"),
+                invoice=invoice,
+            )
+        except pc.CorrectionError as error:
+            return Response(error.errors, status=status.HTTP_400_BAD_REQUEST)
+        payment.refresh_from_db()
+        return Response(self.get_serializer(payment).data)
+
+    def partial_update(self, request, *args, **kwargs):
+        return self.update(request, *args, **kwargs)
+
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        """The corrections of this payment, newest first."""
+        from core.models import PaymentAudit
+
+        payment = self.get_object()
+        return Response([_audit_row(a) for a in PaymentAudit.objects.for_company(request.company)
+                         .filter(payment_ref=payment.pk).select_related("user")])
+
+    @action(detail=False, methods=["get"])
+    def corrections(self, request):
+        """Every payment correction (owner / manager). ?customer= ?supplier= ?broker= ?from= ?to="""
+        from core.models import PaymentAudit
+
+        _require_manager(request)
+        rows = PaymentAudit.objects.for_company(request.company).select_related("user")
+        params = request.query_params
+        for name, field in (("customer", "customer_id"), ("supplier", "mill_id"), ("broker", "broker_id")):
+            if (params.get(name) or "").isdigit():
+                rows = rows.filter(**{field: int(params[name])})
+        if params.get("from"):
+            rows = rows.filter(created_at__date__gte=params["from"])
+        if params.get("to"):
+            rows = rows.filter(created_at__date__lte=params["to"])
+        return Response([_audit_row(a) for a in rows[:500]])
+
+
+def _audit_row(audit):
+    return {
+        "id": audit.id,
+        "payment": audit.payment_ref,
+        "kind": audit.kind,
+        "action": audit.action,
+        "related_type": audit.related_type,
+        "party": audit.party_name,
+        "customer": audit.customer_id,
+        "supplier": audit.mill_id,
+        "broker": audit.broker_id,
+        "sale": audit.sale_id,
+        "purchase": audit.purchase_id,
+        "before": audit.before,
+        "after": audit.after,
+        "changed_fields": audit.changed_fields,
+        "reason": audit.reason,
+        "user": audit.user.username if audit.user_id else None,
+        "created_at": audit.created_at,
+    }
 
 
 # --------------------------------------------------------------------------
@@ -431,7 +570,7 @@ def dashboard(request):
             if row["due"] > 0
         ],
         "recent_sales": s.SaleSerializer(
-            Sale.objects.for_company(company).select_related("customer")
+            Sale.objects.for_company(company).active().select_related("customer")
             .prefetch_related("items__product").order_by("-sale_date", "-id")[:5],
             many=True, context={"request": request},
         ).data,

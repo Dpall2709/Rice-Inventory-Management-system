@@ -1,0 +1,75 @@
+{% load i18n form_tags %}{# The "Today" strip. Context: t = core.services.dashboard_today.today_board #}
+{% if t %}
+<h2 class="dash-section-title">{% blocktranslate with day=t.date|date:"d M Y" %}Today · {{ day }}{% endblocktranslate %}</h2>
+<div class="stats today-board">
+  <a class="stat" href="{% url 'purchase_list' %}?from={{ t.date|date:'Y-m-d' }}&to={{ t.date|date:'Y-m-d' }}" style="color:inherit;">
+    <div class="stat-icon">📥</div>
+    <div>
+      <div class="stat-label">{% translate "Purchase bills today" %}</div>
+      <div class="stat-value inr" data-value="{{ t.purchase_amount }}">₹ {{ t.purchase_amount }}</div>
+      <div class="stat-hint">{% blocktranslate count counter=t.purchase_count %}{{ counter }} bill{% plural %}{{ counter }} bills{% endblocktranslate %}</div>
+    </div>
+  </a>
+  <a class="stat" href="{% url 'sale_list' %}?from={{ t.date|date:'Y-m-d' }}&to={{ t.date|date:'Y-m-d' }}" style="color:inherit;">
+    <div class="stat-icon">🚚</div>
+    <div>
+      <div class="stat-label">{% translate "Sales bills today" %}</div>
+      <div class="stat-value inr" data-value="{{ t.sale_amount }}">₹ {{ t.sale_amount }}</div>
+      <div class="stat-hint">{% blocktranslate count counter=t.sale_count %}{{ counter }} invoice{% plural %}{{ counter }} invoices{% endblocktranslate %}</div>
+    </div>
+  </a>
+  <div class="stat">
+    <div class="stat-icon">🏗</div>
+    <div>
+      <div class="stat-label">{% translate "Trucks unloaded today" %}</div>
+      <div class="stat-value">{{ t.trucks_unloaded }}</div>
+      <div class="stat-hint">{% blocktranslate with godown=t.trucks_at_godown buyer=t.trucks_at_buyer %}{{ godown }} at godown · {{ buyer }} at buyers{% endblocktranslate %}</div>
+    </div>
+  </div>
+  <a class="stat {% if t.stock_cleared %}is-success{% else %}is-warning{% endif %}" href="{% url 'sale_list' %}" style="color:inherit;">
+    <div class="stat-icon">{% if t.stock_cleared %}✅{% else %}⏳{% endif %}</div>
+    <div>
+      <div class="stat-label">{% translate "Pending stock" %}</div>
+      {% if t.stock_cleared %}
+        <div class="stat-value">{% translate "Cleared" %}</div>
+        <div class="stat-hint">{% translate "every truck is unloaded" %}</div>
+      {% else %}
+        <div class="stat-value">{% blocktranslate count counter=t.pending_trucks %}{{ counter }} truck{% plural %}{{ counter }} trucks{% endblocktranslate %}</div>
+        <div class="stat-hint">{% blocktranslate with qty=t.pending_bags|qty days=t.pending_days %}not unloaded · qty {{ qty }} · oldest {{ days }} days{% endblocktranslate %}</div>
+      {% endif %}
+    </div>
+  </a>
+  <a class="stat is-success" href="{% url 'hamali_charges' %}" style="color:inherit;">
+    <div class="stat-icon">🧺</div>
+    <div>
+      <div class="stat-label">{% translate "Unloading charges paid today" %}</div>
+      <div class="stat-value inr" data-value="{{ t.hamali_paid_today }}">₹ {{ t.hamali_paid_today }}</div>
+      <div class="stat-hint">{% blocktranslate count counter=t.hamali_paid_count %}{{ counter }} entry{% plural %}{{ counter }} entries{% endblocktranslate %}</div>
+    </div>
+  </a>
+  <a class="stat {% if t.hamali_pending > 0 %}is-warning{% else %}is-success{% endif %}" href="{% url 'hamali_charges' %}?status=pending" style="color:inherit;">
+    <div class="stat-icon">⏱</div>
+    <div>
+      <div class="stat-label">{% translate "Unloading charges pending" %}</div>
+      <div class="stat-value inr" data-value="{{ t.hamali_pending }}">₹ {{ t.hamali_pending }}</div>
+      <div class="stat-hint">{% blocktranslate count counter=t.hamali_pending_count %}{{ counter }} unpaid{% plural %}{{ counter }} unpaid{% endblocktranslate %}</div>
+    </div>
+  </a>
+  <a class="stat {% if t.customers_owe > 0 %}is-danger{% else %}is-success{% endif %}" href="{% url 'customer_list' %}" style="color:inherit;">
+    <div class="stat-icon">👥</div>
+    <div>
+      <div class="stat-label">{% translate "Outstanding from customers" %}</div>
+      <div class="stat-value inr" data-value="{{ t.customers_owe }}">₹ {{ t.customers_owe }}</div>
+      <div class="stat-hint">{% blocktranslate count counter=t.customers_with_dues %}{{ counter }} party{% plural %}{{ counter }} parties{% endblocktranslate %}</div>
+    </div>
+  </a>
+  <a class="stat {% if t.you_owe_suppliers > 0 %}is-warning{% else %}is-success{% endif %}" href="{% url 'mill_list' %}" style="color:inherit;">
+    <div class="stat-icon">🏭</div>
+    <div>
+      <div class="stat-label">{% translate "Outstanding to suppliers" %}</div>
+      <div class="stat-value inr" data-value="{{ t.you_owe_suppliers }}">₹ {{ t.you_owe_suppliers }}</div>
+      <div class="stat-hint">{% blocktranslate count counter=t.suppliers_with_dues %}{{ counter }} supplier{% plural %}{{ counter }} suppliers{% endblocktranslate %}</div>
+    </div>
+  </a>
+</div>
+{% endif %}

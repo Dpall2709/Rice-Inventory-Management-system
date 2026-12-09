@@ -1,0 +1,12 @@
+{% load i18n corrections %}
+{# Edit / delete buttons for one Payment (owner & manager) and its correction history. Needs `payment`, `request`. #}
+{% if request|can_correct %}
+  <a class="btn btn-ghost btn-sm" href="{% url 'edit_payment' payment.id %}?next={{ request.get_full_path|urlencode }}" title="{% translate 'Edit payment' %}">✏️</a>
+  <a class="btn btn-ghost btn-sm" href="{% url 'delete_payment' payment.id %}?next={{ request.get_full_path|urlencode }}" title="{% translate 'Delete payment' %}">🗑</a>
+{% endif %}
+{% with audits=payment.audits.all %}{% if audits %}
+  <details class="row-sub correction-history">
+    <summary>🕘 {% blocktranslate count counter=audits|length %}Corrected {{ counter }} time{% plural %}Corrected {{ counter }} times{% endblocktranslate %}</summary>
+    {% for audit in audits %}{% include "core/partials/audit_line.html" %}{% endfor %}
+  </details>
+{% endif %}{% endwith %}

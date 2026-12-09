@@ -22,7 +22,7 @@ from billing.models import Plan, Subscription, SubscriptionPayment
 from billing.services import start_trial, subscription_for
 from core.models import Company, Mill, Payment, Product, Purchase, PurchaseItem, UserProfile
 from core.services.costing import line_costing, product_costing, purchase_costing
-from core.services.invoice_number import next_sale_invoice_no, number_year
+from core.services.invoice_number import next_sale_invoice_no, year_label
 from core.services.ledger import mill_statement
 
 
@@ -236,12 +236,12 @@ class InvoiceNumberTests(TestCase):
         self.company_b, _ = make_company("Zeta Rice", "zeta")
 
     def test_each_company_starts_at_one(self):
-        year = number_year(self.company_a, timezone.localdate())
+        year = year_label(self.company_a, timezone.localdate())
         self.assertEqual(next_sale_invoice_no(self.company_a), f"SAL-{year}-0001")
         self.assertEqual(next_sale_invoice_no(self.company_b), f"SAL-{year}-0001")
 
     def test_numbers_increase_without_gaps(self):
-        year = number_year(self.company_a, timezone.localdate())
+        year = year_label(self.company_a, timezone.localdate())
         numbers = [next_sale_invoice_no(self.company_a) for _ in range(3)]
         self.assertEqual(
             numbers,
@@ -252,10 +252,10 @@ class InvoiceNumberTests(TestCase):
         from datetime import date
 
         # Financial year (default): April 2026 to March 2027 is one series.
-        self.assertEqual(next_sale_invoice_no(self.company_a, date(2026, 4, 1)), "SAL-2026-0001")
-        self.assertEqual(next_sale_invoice_no(self.company_a, date(2026, 12, 31)), "SAL-2026-0002")
-        self.assertEqual(next_sale_invoice_no(self.company_a, date(2027, 3, 31)), "SAL-2026-0003")
-        self.assertEqual(next_sale_invoice_no(self.company_a, date(2027, 4, 1)), "SAL-2027-0001")
+        self.assertEqual(next_sale_invoice_no(self.company_a, date(2026, 4, 1)), "SAL-2026-27-0001")
+        self.assertEqual(next_sale_invoice_no(self.company_a, date(2026, 12, 31)), "SAL-2026-27-0002")
+        self.assertEqual(next_sale_invoice_no(self.company_a, date(2027, 3, 31)), "SAL-2026-27-0003")
+        self.assertEqual(next_sale_invoice_no(self.company_a, date(2027, 4, 1)), "SAL-2027-28-0001")
 
         # Calendar year: restarts on 1 January.
         self.company_b.numbering_year = "calendar"

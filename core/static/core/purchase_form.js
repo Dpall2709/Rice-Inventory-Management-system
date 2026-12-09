@@ -122,6 +122,9 @@
 
     var transport = charge("transport");
     var labourCharge = charge("labour");
+    // "Hamali paid now" is about YOUR labour - not shown when the supplier billed it.
+    var paidRow = form.querySelector("[data-hamali-paid-row]");
+    if (paidRow) paidRow.style.display = labourCharge.byMill ? "none" : "";
 
     var freight = transport.onBill;
     var labour = labourCharge.onBill;

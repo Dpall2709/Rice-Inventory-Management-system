@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load i18n form_tags %}
+{% load i18n form_tags corrections %}
 {% block back_url %}{% url 'sale_list' %}{% endblock %}
 {% block page_title %}{% blocktranslate with no=sale.invoice_no %}Invoice {{ no }}{% endblocktranslate %}{% endblock %}
 
@@ -12,7 +12,7 @@
       <a href="{% url 'sale_list' %}">{% translate "Sales" %}</a> ›
       <span>{{ sale.invoice_no }}</span>
     </div>
-    <h1>{% blocktranslate with no=sale.invoice_no %}Invoice {{ no }}{% endblocktranslate %}</h1>
+    <h1>{% blocktranslate with no=sale.invoice_no %}Invoice {{ no }}{% endblocktranslate %}{% if sale.is_cancelled %} <span class="badge badge-red">✕ {% translate "Cancelled" %}</span>{% endif %}</h1>
     <p class="muted">
       {% if sale.customer_id %}
         {% translate "To" %} <a href="{% url 'customer_ledger' sale.customer_id %}">{{ sale.customer_name }}</a>
@@ -20,6 +20,7 @@
       · {{ sale.sale_date|date:"d M Y" }}
       · {{ sale.get_tax_type_display }}
       · {% if sale.unload_date %}<span class="badge badge-green">{% blocktranslate with date=sale.unload_date|date:"d M" %}Unloaded {{ date }}{% endblocktranslate %}</span>{% else %}<span class="badge badge-orange">{% translate "On the way / not unloaded" %}</span>{% endif %}
+      {% if sale.order_id %} · {% translate "Order ID" %} <strong>{{ sale.order_id }}</strong>{% endif %}
       {% if sale.due_date %} · {% translate "due by" %} <strong {% if status.overdue %}class="text-danger"{% endif %}>{{ sale.due_date|date:"d M Y" }}</strong>{% endif %}
     </p>
   </div>
@@ -33,14 +34,19 @@
       <a class="btn btn-outline" target="_blank" rel="noopener"
          href="https://wa.me/{{ sale.customer.whatsapp_number }}?text={{ share_text|urlencode }}">💬 WhatsApp</a>
     {% endif %}
+    {% if not sale.is_cancelled %}
     <a class="btn {% if sale.unload_date %}btn-outline{% else %}btn-primary{% endif %}" href="{% url 'settle_sale' sale.id %}">🚚 {% if sale.unload_date %}{% translate "Edit settlement" %}{% else %}{% translate "Record unloading" %}{% endif %}</a>
     <a class="btn btn-outline" href="{% url 'edit_sale' sale.id %}">✏️ {% translate "Edit" %}</a>
     {% if due > 0 %}
       <a class="btn btn-primary" href="{% url 'add_sale_payment' sale.id %}">💰 {% translate "Receive" %} <span class="inr" data-value="{{ due }}">₹ {{ due }}</span></a>
     {% endif %}
+    {% if request|can_correct %}<a class="btn btn-outline" href="{% url 'cancel_sale' sale.id %}">✕ {% translate "Cancel invoice" %}</a>{% endif %}
+    {% endif %}
     <a class="btn btn-ghost" href="{% url 'delete_sale' sale.id %}" title="{% translate 'Delete' %}">🗑</a>
   </div>
 </div>
+
+{% include "core/partials/cancelled_banner.html" with doc=sale %}
 
 {% if status.overdue %}
   <div class="banner is-danger">
@@ -170,6 +176,16 @@
       <span>{% translate "Invoice total" %}</span>
       <span class="num inr" data-value="{{ sale.total_amount }}">₹ {{ sale.total_amount }}</span>
     </div>
+    {% if invoice_less %}
+      <dl class="kv summary" style="margin-top:8px;">
+        {% for line in invoice_less %}
+          <dt>{% if line.kind == 'cd' %}{% translate "Less: Cash discount" %}{{ line.rate }}{% else %}{% translate "Less: Brokerage" %}{% endif %}</dt>
+          <dd class="num">− ₹ <span class="inr-abs" data-value="{{ line.amount }}">{{ line.amount }}</span></dd>
+        {% endfor %}
+      </dl>
+      <div class="due-line"><span class="bold">{% translate "Net payable" %}</span><span class="num bold">₹ <span class="inr-abs" data-value="{{ invoice_net }}">{{ invoice_net }}</span></span></div>
+      <p class="field-hint">🧾 {% translate "Printed on the invoice below the total, for information. GST and the invoice total are unchanged." %}</p>
+    {% endif %}
   </div>
 
   {% if sale.notes %}
@@ -184,7 +200,7 @@
   <div class="card">
     <div class="list-header">
       <div class="list-title">{% translate "Money received" %}</div>
-      {% if due > 0 %}<a class="btn btn-outline btn-sm" href="{% url 'add_sale_payment' sale.id %}">💰 {% translate "Receive payment" %}</a>{% endif %}
+      {% if due > 0 and not sale.is_cancelled %}<a class="btn btn-outline btn-sm" href="{% url 'add_sale_payment' sale.id %}">💰 {% translate "Receive payment" %}</a>{% endif %}
     </div>
     <div class="table-wrap">
       <table class="table table-cards">
@@ -195,7 +211,12 @@
             <td data-label="{% translate 'Date' %}">{{ sale.sale_date|date:"d M Y" }}</td>
             <td data-label="{% translate 'Mode' %}">{% if sale.advance_mode %}{% translate sale.advance_mode %}{% else %}—{% endif %} <span class="row-sub">· {% translate "with the invoice" %}</span></td>
             <td data-label="{% translate 'Amount' %}" class="right inr" data-value="{{ sale.advance_received }}">₹ {{ sale.advance_received }}</td>
-            <td></td>
+            <td class="right">
+              {% if request|can_correct %}
+                <a class="btn btn-ghost btn-sm" href="{% url 'edit_sale_advance' sale.id %}" title="{% translate 'Edit payment' %}">✏️</a>
+                <a class="btn btn-ghost btn-sm" href="{% url 'edit_sale_advance' sale.id %}?remove=1" title="{% translate 'Delete payment' %}">🗑</a>
+              {% endif %}
+            </td>
           </tr>
           {% endif %}
           {% for payment in payments %}
@@ -203,14 +224,7 @@
             <td data-label="{% translate 'Date' %}">{{ payment.payment_date|date:"d M Y" }}</td>
             <td data-label="{% translate 'Mode' %}">{% translate payment.payment_mode %}{% if payment.notes %}<div class="row-sub">{{ payment.notes }}</div>{% endif %}</td>
             <td data-label="{% translate 'Amount' %}" class="right inr" data-value="{{ payment.amount }}">₹ {{ payment.amount }}</td>
-            <td class="right">
-              <form method="POST" action="{% url 'delete_payment' payment.id %}">
-                {% csrf_token %}
-                <button class="btn btn-ghost btn-sm" type="submit" title="{% translate 'Delete payment' %}"
-                        data-confirm="{% translate 'This payment will be removed and the invoice will show as due again.' %}"
-                        data-confirm-title="{% translate 'Delete this payment?' %}">🗑</button>
-              </form>
-            </td>
+            <td class="right">{% include "core/partials/payment_actions.html" %}</td>
           </tr>
           {% endfor %}
           {% if not sale.advance_received and not payments %}
@@ -235,7 +249,7 @@
       <dt>{% translate "Driver" %}</dt><dd>{{ sale.driver_name|default:"—" }}{% if sale.driver_mobile %} · {{ sale.driver_mobile }}{% endif %}</dd>
       <dt>{% translate "Transporter" %}</dt><dd>{{ sale.transporter_name|default:"—" }}</dd>
       <dt>{% translate "Weight" %}</dt><dd>{{ sale.total_ton|floatformat:3 }} {% translate "ton" %}</dd>
-      <dt>{% translate "Total freight" %}</dt><dd>₹ {{ sale.transport_charge }}{% if sale.transport_rate_per_ton %} <span class="muted">(₹ {{ sale.transport_rate_per_ton|qty }} / {% translate "ton" %})</span>{% endif %}</dd>
+      <dt>{% translate "Total freight" %}</dt><dd>₹ {{ sale.transport_charge }}{% if sale.transport_rate_per_ton %} <span class="muted">(₹ {{ sale.transport_rate_per_ton|qty }} / {% if sale.freight_rate_basis == 'bag' %}{% translate "bag" %}{% elif sale.freight_rate_basis == 'quintal' %}{% translate "quintal" %}{% else %}{% translate "ton" %}{% endif %})</span>{% endif %}</dd>
       {% if sale.freight_borne_by == 'shared' %}<dt>{% translate "Buyer's share" %}</dt><dd>₹ {{ sale.freight_customer_share }}</dd>{% endif %}
       {% with s=profit.settlement %}
       {% if sale.freight_borne_by == 'advance' %}
@@ -249,8 +263,47 @@
       {% endif %}
       <dt>{% translate "Your freight cost" %}</dt><dd>₹ {{ s.freight_cost }}</dd>
       {% endwith %}
-      <dt>{% translate "Still due to transporter" %}</dt><dd class="{% if sale.transport_due > 0 %}text-danger{% endif %}">₹ {{ sale.transport_due }}</dd>
     </dl>
+    <div style="margin-top:12px;">{% include "core/partials/transport_account.html" %}</div>
+    {% if transport.in_books %}
+      {% if transport.payments %}
+      <div class="table-wrap" style="margin-top:8px;">
+        <table class="table table-cards">
+          <thead><tr><th>{% translate "Paid to transporter on" %}</th><th>{% translate "Mode" %}</th><th class="right">{% translate "Amount" %}</th><th></th></tr></thead>
+          <tbody>
+            {% for tp in transport.payments %}
+            <tr>
+              <td data-label="{% translate 'Date' %}">{{ tp.payment_date|date:"d M Y" }}</td>
+              <td data-label="{% translate 'Mode' %}">{% if tp.payment_mode %}{% translate tp.payment_mode %}{% else %}—{% endif %}{% if tp.notes %}<div class="row-sub">{{ tp.notes }}</div>{% endif %}</td>
+              <td data-label="{% translate 'Amount' %}" class="right inr" data-value="{{ tp.amount }}">₹ {{ tp.amount }}</td>
+              <td class="right">
+                <form method="POST" action="{% url 'delete_transport_payment' sale.id tp.id %}">
+                  {% csrf_token %}
+                  <button class="btn btn-ghost btn-sm" type="submit" title="{% translate 'Delete payment' %}"
+                          data-confirm="{% translate 'This transporter payment will be removed and the balance goes up again.' %}"
+                          data-confirm-title="{% translate 'Delete this payment?' %}">🗑</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      <details style="margin-top:8px;" {% if transport.balance > 0 %}open{% endif %}>
+        <summary class="small bold">💸 {% translate "Record a payment to the transporter" %}</summary>
+        <form method="POST" action="{% url 'add_transport_payment' sale.id %}" class="form-grid" style="margin-top:8px;">
+          {% csrf_token %}
+          {% for field in transport_form %}
+            <div class="field">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            </div>
+          {% endfor %}
+          <div class="field"><label>&nbsp;</label><button class="btn btn-outline" type="submit">💾 {% translate "Save payment" %}</button></div>
+        </form>
+      </details>
+    {% endif %}
     <p class="field-hint" style="margin-top:8px;">
       {% if sale.freight_on_invoice %}{% translate "The buyer's freight is included in the invoice total." %}
       {% elif sale.has_transport_invoice %}{% blocktranslate with no=sale.transport_invoice_no %}Freight is billed on transport invoice {{ no }}.{% endblocktranslate %}
@@ -260,6 +313,7 @@
   </div>
 </div>
 
+{% include "core/partials/payment_corrections_card.html" %}
 {% include "core/partials/gst_audit.html" with adjustments=sale.tax_adjustments.all %}
 {% include "core/partials/cost_revisions.html" with revisions=sale.cost_revisions.all %}
 
@@ -299,9 +353,17 @@
       <tbody>
         {% for lot in profit.lots %}
         <tr>
+          {% with batch=lot.purchase_item.purchase.production_batch %}
+          {% if lot.purchase_item.purchase.source == "production" and batch %}
+          <td data-label="{% translate 'Lot (supplier bill)' %}"><a href="{% url 'production:batch_detail' batch.id %}">{{ batch.batch_no|default:lot.purchase_item.purchase.invoice_no }}</a>
+            <div class="row-sub">{{ lot.purchase_item.purchase.purchase_date|date:"d M Y" }}</div></td>
+          <td data-label="{% translate 'Supplier' %}">{% translate "Own production" %}</td>
+          {% else %}
           <td data-label="{% translate 'Lot (supplier bill)' %}"><a href="{% url 'purchase_detail' lot.purchase_item.purchase_id %}">{{ lot.purchase_item.purchase.invoice_no }}</a>
             <div class="row-sub">{{ lot.purchase_item.purchase.purchase_date|date:"d M Y" }}</div></td>
           <td data-label="{% translate 'Supplier' %}"><a href="{% url 'mill_report_detail' lot.mill_id %}">{{ lot.mill.mill_name }}</a></td>
+          {% endif %}
+          {% endwith %}
           <td data-label="{% translate 'Product' %}">{{ lot.purchase_item.product.name }} · {{ lot.purchase_item.bag_weight|qty }} {{ lot.purchase_item.product.rate_unit_label }}</td>
           <td data-label="{% translate 'Qty' %}" class="right">{{ lot.bag_count|qty }} {{ lot.purchase_item.product.unit_label }}</td>
           <td data-label="{% translate 'Bill rate' %}" class="right">₹ {{ lot.buy_rate_per_kg|qty }}</td>
@@ -315,7 +377,7 @@
 
   {% endif %}
 
-  <div style="margin-top:16px;">{% include "core/partials/truck_account.html" %}</div>
+  <div style="margin-top:16px;">{% include "core/partials/truck_account.html" with transport=None %}</div>
 
   {% if not profit.lots %}
     <p class="muted">{% translate "This invoice was made before stock lots were tracked, so its cost is not known. Edit and save it once to link it to your purchase lots." %}</p>
