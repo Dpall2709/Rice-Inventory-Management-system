@@ -169,3 +169,13 @@ SET last_number = 52,
 WHERE id = 2
   AND key = 'MBB-2026'
   AND company_id = 3;
+
+  # To Delete duplicate purchase entry
+select * from core_mill where company_id = 5
+select * from core_purchase where company_id = 5 and mill_id = 24
+select * from core_purchaseitem where purchase_id = 58
+select * from core_salelot where purchase_item_id = 60
+
+delete from core_purchase where id = 58
+delete from core_purchaseitem where id = 60
+delete from core_salelot where id = 141
